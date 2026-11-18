@@ -55,6 +55,7 @@ struct AppPreferencesView: View {
     @State private var controlServerEnabled = false
     @State private var controlServerPort = String(KiteloopControlServer.defaultPort)
     @AppStorage("playfulStatusVerbs") private var playfulStatusVerbs = true
+    @AppStorage(ToolCallFoldPreference.key) private var foldToolCalls = true
 
     @State private var confirmingTokenRotation = false
     @State private var pairingPhone = false
@@ -131,6 +132,11 @@ struct AppPreferencesView: View {
     private var generalTab: some View {
         Form {
             Section("Appearance") {
+                Toggle("Fold tool calls in chats", isOn: $foldToolCalls)
+                    .accessibilityIdentifier("fold-tool-calls-toggle")
+                Text("Shows a run of an agent's tool calls as one line (\"12 steps: 7 commands, 3 edits, 2 reads\") that opens when clicked, so a finished turn reads as what the agent said. Folds stay open while the turn runs; a call that failed or is still running always keeps its own row. Turn off to see every call.")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
                 Toggle("Playful status verbs", isOn: $playfulStatusVerbs)
                 Text("Shows action-sports verbs (\"Carving…\", \"Catching air…\") in the activity ticker while agents work. Turn off for a neutral \"Working…\".")
                     .font(.caption)

@@ -53,6 +53,7 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 | [~] | Message bubble (markdown, images, errors) | `Views/Chat/MessageBubble.swift` | — |
 | [~] | Selectable markdown (NSTextView, drag-select) | `Views/Chat/SelectableMarkdownView.swift` | — |
 | [~] | Tool call view (collapsible with diffs/output) | `Views/Chat/ToolCallView.swift` | — |
+| [x] | Folded tool calls (two or more calls in a row are one line naming how many steps and of what kind, opened by a click; open while their turn runs and closed when it ends; a failed call, one not yet answered and one whose task is running keep their own row; the find bar opens the fold its match is in; off in Settings > General) | `Services/ToolCallFolding.swift`, `Views/Chat/ToolCallFoldRow.swift`, `Views/Chat/ChatView.swift` | `Services/ToolCallFoldingTests.swift`, `Views/ChatViewRowTests.swift` |
 | [~] | Input bar (send, stop, attach, local-text perf) | `Views/Chat/InputBar.swift` | — |
 | [~] | Slash command autocomplete (`/` popover) | `Views/Chat/SlashCommandPopover.swift` | — |
 | [~] | Ask-human bubble (agent questions) | `Views/Chat/AskHumanBubble.swift` | — |

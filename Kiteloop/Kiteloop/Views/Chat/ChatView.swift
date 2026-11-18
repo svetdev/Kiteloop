@@ -595,8 +595,11 @@ struct MessageListContainer: View {
     let lastCompletedDuration: Int?
     let elapsedSeconds: Int
 
+    /// `preferences` is where the choice to fold tool calls is read; the
+    /// app's own when nil.
     init(viewModel: ChatViewModel, isTranscriptMode: Bool, isStreaming: Bool,
-         lastCompletedDuration: Int?, elapsedSeconds: Int) {
+         lastCompletedDuration: Int?, elapsedSeconds: Int, preferences: UserDefaults? = nil) {
+        self._foldToolCalls = AppStorage(wrappedValue: true, ToolCallFoldPreference.key, store: preferences)
         self.viewModel = viewModel
         self.isTranscriptMode = isTranscriptMode
         self.isStreaming = isStreaming
@@ -648,19 +651,22 @@ struct MessageListContainer: View {
                             if case .text = $0.content, case .agent = $0.sender { return $0.parentToolUseID == nil }
                             return false
                         })?.id
-                        let dayMarkers = Self.dayMarkers(for: viewModel.messages.filter { Self.shouldDisplay($0) })
-                        let terminal = ChatView.usesTerminalLook(for: viewModel.messages)
-                        let children = SubagentChild.byParent(in: viewModel.messages, results: resultsByCallID)
-                        ForEach(viewModel.messages.filter { Self.shouldDisplay($0) }) { message in
-                            DayMarker(label: dayMarkers[message.id])
-                            row(for: message,
-                                results: resultsByCallID,
-                                children: children,
-                                showsCursor: isStreaming && message.id == lastAgentTextID,
-                                terminal: terminal)
-                            .modifier(SearchMatchMarker(
-                                isMarked: viewModel.isSearching && message.id == viewModel.currentMatchID
-                            ))
+                        let displayed = viewModel.messages.filter { Self.shouldDisplay($0) }
+                        let drawing = RowDrawing(
+                            results: resultsByCallID,
+                            children: SubagentChild.byParent(in: viewModel.messages, results: resultsByCallID),
+                            dayMarkers: Self.dayMarkers(for: displayed),
+                            cursorMessageID: isStreaming ? lastAgentTextID : nil,
+                            terminal: ChatView.usesTerminalLook(for: viewModel.messages))
+                        ForEach(chatRows(displayed, drawing: drawing)) { chatRow in
+                            switch chatRow {
+                            case .message(let message):
+                                DayMarker(label: drawing.dayMarkers[message.id])
+                                markedRow(for: message, drawing: drawing)
+                            case .fold(let fold):
+                                DayMarker(label: drawing.dayMarkers[fold.id])
+                                foldRow(fold, drawing: drawing)
+                            }
                         }
 
                         if isStreaming {
@@ -776,6 +782,64 @@ struct MessageListContainer: View {
         default:
             return true
         }
+    }
+
+    /// Runs of tool calls drawn as one line each; off draws every call's row.
+    @AppStorage private var foldToolCalls: Bool
+    /// The folds the person opened or closed by hand, by the fold's id.
+    @State private var chosenFolds: [UUID: Bool] = [:]
+
+    /// What one pass over the list needs to draw any of its rows.
+    struct RowDrawing {
+        var results: [String: Message.ToolResult] = [:]
+        var children: [String: [SubagentChild]] = [:]
+        var dayMarkers: [UUID: String] = [:]
+        /// The message the streaming cursor is drawn after, while a turn runs.
+        var cursorMessageID: UUID?
+        var terminal = false
+    }
+
+    /// The list's rows: the displayed messages, with runs of tool calls folded
+    /// unless the person turned that off.
+    private func chatRows(_ displayed: [Message], drawing: RowDrawing) -> [ChatRow] {
+        Self.chatRows(displayed, drawing: drawing, folding: foldToolCalls, running: runningCallIDs(in: displayed))
+    }
+
+    static func chatRows(_ displayed: [Message], drawing: RowDrawing, folding: Bool, running: Set<String>) -> [ChatRow] {
+        guard folding else { return displayed.map(ChatRow.message) }
+        let context = ToolCallFolding.Context(
+            results: drawing.results, standsAlone: running, startsAfresh: Set(drawing.dayMarkers.keys))
+        return ToolCallFolding.rows(displayed, context: context)
+    }
+
+    /// The calls whose subagent or background shell is still running.
+    func runningCallIDs(in displayed: [Message]) -> Set<String> {
+        var running: Set<String> = []
+        for message in displayed {
+            guard case .toolCall(let call) = message.content else { continue }
+            if viewModel.task(forCall: call)?.status == .running { running.insert(call.id) }
+        }
+        return running
+    }
+
+    /// A message's row with the find bar's outline around it when it is the
+    /// match the counter is on.
+    private func markedRow(for message: Message, drawing: RowDrawing) -> some View {
+        row(for: message, results: drawing.results, children: drawing.children,
+            showsCursor: message.id == drawing.cursorMessageID, terminal: drawing.terminal)
+            .modifier(SearchMatchMarker(isMarked: viewModel.isSearching && message.id == viewModel.currentMatchID))
+    }
+
+    private func foldRow(_ fold: ToolCallFold, drawing: RowDrawing) -> some View {
+        let expanded = fold.isExpanded(
+            chosen: chosenFolds[fold.id], isStreaming: isStreaming,
+            currentMatch: viewModel.isSearching ? viewModel.currentMatchID : nil)
+        return ToolCallFoldRow(fold: fold, isExpanded: expanded) {
+            chosenFolds[fold.id] = !expanded
+        } calls: {
+            ForEach(fold.calls) { message in markedRow(for: message, drawing: drawing) }
+        }
+        .id("fold-\(fold.id)")
     }
 
     @AppStorage("playfulStatusVerbs") private var playfulStatusVerbs = true

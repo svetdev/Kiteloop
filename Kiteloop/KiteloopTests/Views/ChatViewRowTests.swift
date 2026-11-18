@@ -70,4 +70,51 @@ final class ChatViewRowTests: XCTestCase {
             XCTAssertFalse(holds(drawn, MCPAuthorizationCard.self))
         }
     }
+
+    // MARK: Folded tool calls
+
+    private func answeredCalls(_ ids: [String]) -> (messages: [Message], drawing: MessageListContainer.RowDrawing) {
+        let messages = ids.map { id in
+            Message(id: UUID(), timestamp: .now, sender: .agent("test"),
+                    content: .toolCall(Message.ToolCall(id: id, name: "Bash", input: "{}")))
+        }
+        let results = Dictionary(uniqueKeysWithValues: ids.map { ($0, Message.ToolResult(id: "r-\($0)", toolCallID: $0, output: "ok")) })
+        return (messages, MessageListContainer.RowDrawing(results: results))
+    }
+
+    func testARunOfAnsweredCallsIsOneFoldedRow() {
+        let (messages, drawing) = answeredCalls(["1", "2", "3"])
+
+        let rows = MessageListContainer.chatRows(messages, drawing: drawing, folding: true, running: [])
+
+        XCTAssertEqual(rows.count, 1)
+        guard case .fold(let fold) = rows[0] else { return XCTFail("three answered calls fold") }
+        XCTAssertEqual(fold.calls.map(\.id), messages.map(\.id))
+    }
+
+    func testWithFoldingOffEveryCallKeepsItsRow() {
+        let (messages, drawing) = answeredCalls(["1", "2", "3"])
+
+        let rows = MessageListContainer.chatRows(messages, drawing: drawing, folding: false, running: [])
+
+        XCTAssertEqual(rows.map(\.id), messages.map(\.id))
+    }
+
+    func testACallWithARunningTaskAndOneAtADayMarkerAreNotFoldedAway() {
+        let (messages, drawing) = answeredCalls(["1", "2", "3", "4"])
+        var marked = drawing
+        marked.dayMarkers = [messages[2].id: "Today"]
+
+        let split = MessageListContainer.chatRows(messages, drawing: marked, folding: true, running: [])
+        let running = MessageListContainer.chatRows(messages, drawing: drawing, folding: true, running: ["1", "3"])
+
+        XCTAssertEqual(split.map(\.id), [messages[0].id, messages[2].id], "the day marker's call opens a fold of its own")
+        XCTAssertEqual(running.map(\.id), messages.map(\.id), "a running call stands alone, and one call is not a fold")
+    }
+
+    func testNoCallIsRunningInAChatWhoseSessionStartedNoTask() {
+        let (messages, _) = answeredCalls(["1", "2"])
+
+        XCTAssertEqual(list.runningCallIDs(in: messages), [])
+    }
 }

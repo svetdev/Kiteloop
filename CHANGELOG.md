@@ -9,6 +9,7 @@ entry — see the changelog convention in `CLAUDE.md`.
 ## 0.7.3 — unreleased
 
 ### Added
+- A chat now reads as what the agent said: two or more tool calls in a row are drawn as one line such as **12 steps: 7 commands, 3 edits, 2 reads**, and a click opens it to the calls as before. The steps of a turn stay open while it runs and fold away when it ends. A call that failed, one that has not answered and one whose subagent or background shell is still running always keep their own row, and the find bar opens the steps its match is in. **Settings → General → Fold tool calls in chats** turns it off.
 - The iPhone app shows a project's routines: a **Routines** row on the project's screen lists each one with what fires it, when it next runs and how it last went. Open one to arm or disarm it, send its prompt now, read what it sends and see its recent runs. Routines are still written and edited on the Mac.
 
 ## 0.7.2 — 2026-11-17

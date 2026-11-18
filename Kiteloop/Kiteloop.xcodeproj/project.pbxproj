@@ -433,6 +433,7 @@
 		CB868DF918180B5EC4A67CCF /* RepoResolutionPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60F2A1A1FA8ED26373FCC47C /* RepoResolutionPopover.swift */; };
 		CC489726805D8CD2667ADA2E /* CopyButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAA4F78689382381601A2BE1 /* CopyButton.swift */; };
 		CC78AF4BF296639BA0D47C9A /* ToolCallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE5E995BB87B4B48A4AA28C3 /* ToolCallView.swift */; };
+		A1F0C0DE7001F01D00C0FFEE /* ToolCallFoldRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE7001F01D00C0FFEF /* ToolCallFoldRow.swift */; };
 		CCDEA1F33C1989E20211F8B5 /* KnowledgePathResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EF7ACF306F35DC84C009D27 /* KnowledgePathResolver.swift */; };
 		CE9895F4C0F2224F06CFDC40 /* DailyBudgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 426D18275F288E133D68FAB4 /* DailyBudgetTests.swift */; };
 		904DD20209008208EFB421AD /* ProjectSpendBudgetsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435F9EBD96163C89C5627EC8 /* ProjectSpendBudgetsTests.swift */; };
@@ -594,6 +595,7 @@
 		B8D4F0A26C3E5F9D0B2A4E70 /* SidebarSessionDraftSubtitleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8D4F0A26C3E5F9D0B2A4E71 /* SidebarSessionDraftSubtitleTests.swift */; };
 		C4D2F7A1B8E36F9A2D1C0E51 /* SlashCommandPopoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D2F7A1B8E36F9A2D1C0E52 /* SlashCommandPopoverTests.swift */; };
 		A94FD9EE5D2A5EF03A89427E /* ChatViewRowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A66C96FC6D1A43EEAD2EC663 /* ChatViewRowTests.swift */; };
+		A1F0C0DE7001F01D00C0FFF0 /* ToolCallFoldDrawnTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE7001F01D00C0FFF1 /* ToolCallFoldDrawnTests.swift */; };
 		7442EA60158F28F2A15C6B0E /* InputBarPathCompletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1A8439B3244D03A0854198 /* InputBarPathCompletionTests.swift */; };
 		A1B7C3E5D9F24016B3C5E701 /* ProjectSettingsBudgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B7C3E5D9F24016B3C5E702 /* ProjectSettingsBudgetTests.swift */; };
 		C4D2F7A1B8E36F9A2D1C0E71 /* RepoResolutionPopoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D2F7A1B8E36F9A2D1C0E72 /* RepoResolutionPopoverTests.swift */; };
@@ -1042,6 +1044,7 @@
 		B8D4F0A26C3E5F9D0B2A4E71 /* SidebarSessionDraftSubtitleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarSessionDraftSubtitleTests.swift; sourceTree = "<group>"; };
 		C4D2F7A1B8E36F9A2D1C0E52 /* SlashCommandPopoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlashCommandPopoverTests.swift; sourceTree = "<group>"; };
 		A66C96FC6D1A43EEAD2EC663 /* ChatViewRowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewRowTests.swift; sourceTree = "<group>"; };
+		A1F0C0DE7001F01D00C0FFF1 /* ToolCallFoldDrawnTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolCallFoldDrawnTests.swift; sourceTree = "<group>"; };
 		0C1A8439B3244D03A0854198 /* InputBarPathCompletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputBarPathCompletionTests.swift; sourceTree = "<group>"; };
 		A1B7C3E5D9F24016B3C5E702 /* ProjectSettingsBudgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectSettingsBudgetTests.swift; sourceTree = "<group>"; };
 		C4D2F7A1B8E36F9A2D1C0E72 /* RepoResolutionPopoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepoResolutionPopoverTests.swift; sourceTree = "<group>"; };
@@ -1353,6 +1356,7 @@
 		FE0F0258E0DB9409F0FAC365 /* DebateUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebateUITests.swift; sourceTree = "<group>"; };
 		FE376B700CDFFFFF97ACA918 /* DebateOrchestratorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebateOrchestratorTests.swift; sourceTree = "<group>"; };
 		FE5E995BB87B4B48A4AA28C3 /* ToolCallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolCallView.swift; sourceTree = "<group>"; };
+		A1F0C0DE7001F01D00C0FFEF /* ToolCallFoldRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolCallFoldRow.swift; sourceTree = "<group>"; };
 		FF2B04890D489512A751EAEA /* CoordinatorRunScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinatorRunScheduler.swift; sourceTree = "<group>"; };
 		FF47966FC26B7D61212FB423 /* StreamEventImageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamEventImageTests.swift; sourceTree = "<group>"; };
 		FF736E7DFBFD02BFFD22478B /* TurnTokenUsageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnTokenUsageTests.swift; sourceTree = "<group>"; };
@@ -1589,6 +1593,7 @@
 				B8D4F0A26C3E5F9D0B2A4E71 /* SidebarSessionDraftSubtitleTests.swift */,
 				C4D2F7A1B8E36F9A2D1C0E52 /* SlashCommandPopoverTests.swift */,
 				A66C96FC6D1A43EEAD2EC663 /* ChatViewRowTests.swift */,
+				A1F0C0DE7001F01D00C0FFF1 /* ToolCallFoldDrawnTests.swift */,
 				0C1A8439B3244D03A0854198 /* InputBarPathCompletionTests.swift */,
 				A1B7C3E5D9F24016B3C5E702 /* ProjectSettingsBudgetTests.swift */,
 				C4D2F7A1B8E36F9A2D1C0E72 /* RepoResolutionPopoverTests.swift */,
@@ -1841,6 +1846,7 @@
 				FD32075ED462444C9BBBC782 /* SlashCommandPopover.swift */,
 				16C154A5E72BF99BA0ADE51F /* SystemEventDivider.swift */,
 				FE5E995BB87B4B48A4AA28C3 /* ToolCallView.swift */,
+				A1F0C0DE7001F01D00C0FFEF /* ToolCallFoldRow.swift */,
 				871488A73851527C1C38F943 /* TranscriptView.swift */,
 			);
 			path = Chat;
@@ -2889,6 +2895,7 @@
 				3E27A89C19C64CF3B1A64249 /* TeamConfigWatcher.swift in Sources */,
 				9C01C292CDB6331B3FF4A994 /* TokenUsage.swift in Sources */,
 				CC78AF4BF296639BA0D47C9A /* ToolCallView.swift in Sources */,
+				A1F0C0DE7001F01D00C0FFEE /* ToolCallFoldRow.swift in Sources */,
 				FDC23BAE52458C4603B9926C /* ToolInterceptor.swift in Sources */,
 				57A010BAB19E1D09B7BF18C6 /* TraceDetailView.swift in Sources */,
 				86A31286773E547D414ED139 /* TraceListView.swift in Sources */,
@@ -3309,6 +3316,7 @@
 				B8D4F0A26C3E5F9D0B2A4E70 /* SidebarSessionDraftSubtitleTests.swift in Sources */,
 				C4D2F7A1B8E36F9A2D1C0E51 /* SlashCommandPopoverTests.swift in Sources */,
 				A94FD9EE5D2A5EF03A89427E /* ChatViewRowTests.swift in Sources */,
+				A1F0C0DE7001F01D00C0FFF0 /* ToolCallFoldDrawnTests.swift in Sources */,
 				7442EA60158F28F2A15C6B0E /* InputBarPathCompletionTests.swift in Sources */,
 				A1B7C3E5D9F24016B3C5E701 /* ProjectSettingsBudgetTests.swift in Sources */,
 				C4D2F7A1B8E36F9A2D1C0E71 /* RepoResolutionPopoverTests.swift in Sources */,
