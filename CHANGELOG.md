@@ -6,6 +6,11 @@ The version here is the app's `MARKETING_VERSION` (what `/health` reports and
 what the About panel shows). Every build that ships a behavioural change gets an
 entry — see the changelog convention in `CLAUDE.md`.
 
+## 0.7.3 — unreleased
+
+### Added
+- The iPhone app shows a project's routines: a **Routines** row on the project's screen lists each one with what fires it, when it next runs and how it last went. Open one to arm or disarm it, send its prompt now, read what it sends and see its recent runs. Routines are still written and edited on the Mac.
+
 ## 0.7.2 — 2026-11-17
 
 ### Added

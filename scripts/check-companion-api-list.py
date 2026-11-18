@@ -7,7 +7,9 @@ call no row names is a dependency the Mac can break without anyone knowing; a
 row naming a path the Mac does not serve is a lie. So: the set of `/v1/…` paths
 in `KiteloopMobile/Sources` must equal the set of paths in the table, and every
 one of them must be a route in `ControlRouter.table`. Paths are compared without
-their query strings — the table spells `?project=` for the reader's sake.
+their query strings — the table spells `?project=` for the reader's sake — and
+a segment the source fills in by interpolation is the same path as the table's
+`/v1/routines/{id}/run`, whatever either calls the segment.
 
 Exit 0 with one line when they agree; exit 1 naming each disagreement.
 """
@@ -28,11 +30,16 @@ def strip_query(path):
     return path.split("?", 1)[0].rstrip("/")
 
 
+def templated(path):
+    """`path` with every filled-in segment — a Swift interpolation, `{name}` in the table — spelled `{id}`."""
+    return re.sub(r'\\\([^)]*\)|\{[^}]*\}', "{id}", path)
+
+
 def called_paths(sources):
     paths = set()
     for swift in sources.rglob("*.swift"):
-        for match in re.finditer(r'"(/v1/[A-Za-z0-9/_\-]+)', swift.read_text()):
-            paths.add(strip_query(match.group(1)))
+        for match in re.finditer(r'"(/v1/(?:[A-Za-z0-9/_\-]|\\\([^)"]*\))+)', swift.read_text()):
+            paths.add(strip_query(templated(match.group(1))))
     return paths
 
 
@@ -46,7 +53,7 @@ def listed_paths(readme):
             continue
         match = re.match(r"`([^`]+)`", cells[1])
         if match:
-            paths.add(strip_query(match.group(1)))
+            paths.add(templated(strip_query(match.group(1))))
     return paths
 
 

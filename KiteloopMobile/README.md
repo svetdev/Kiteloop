@@ -62,6 +62,10 @@ new.
 | GET | `/v1/agents/tasks?project=&agent=` | Chat | The subagents and background shells the agent's session has running |
 | POST | `/v1/agents/tasks/stop` | Chat | Stop one of them and leave the session going |
 | POST | `/v1/agents` | Projects | Hire an agent into the project |
+| GET | `/v1/routines?project=` | Routines | A project's routines: what fires each, when it next runs, how it last went |
+| GET | `/v1/routines/runs?routine=` | Routines | One routine's last firings |
+| PUT | `/v1/routines/{id}` | Routines | Arm or disarm a routine, sent back whole with `armed` changed |
+| POST | `/v1/routines/{id}/run` | Routines | Send a routine's prompt now |
 | GET | `/v1/workspace/changes?project=` | Chat, Projects | What the agents have changed so far, before any gate |
 | GET | `/v1/workspace/file?project=&path=` | Chat, Projects | A file a tool line names, or a folder of the project, read-only |
 | GET | `/v1/preview/screenshot?project=` | Projects | The Mac's web preview, as a picture |

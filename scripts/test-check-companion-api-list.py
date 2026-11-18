@@ -47,6 +47,13 @@ with tempfile.TemporaryDirectory(prefix="companion-api-list") as tmp:
     expect("called paths are read without their query strings",
            check.called_paths(sources), {"/v1/projects", "/v1/backlog/approve", "/v1/agents/transcript"})
 
+    (sources / "C.swift").write_text('try await client.post("/v1/routines/\\(routine.id)/run", [:])\n'
+                                     'try await client.put("/v1/routines/\\(id)", body)\n')
+    expect("a segment the source fills in is read as a template",
+           check.called_paths(sources) - {"/v1/projects", "/v1/backlog/approve", "/v1/agents/transcript"},
+           {"/v1/routines/{id}/run", "/v1/routines/{id}"})
+    (sources / "C.swift").unlink()
+
     readme = root / "README.md"
     readme.write_text("| Method | Path | Screen | For |\n|---|---|---|---|\n"
                       "| GET | `/v1/projects` | Projects | list |\n"
@@ -55,12 +62,18 @@ with tempfile.TemporaryDirectory(prefix="companion-api-list") as tmp:
     expect("listed paths are read off the table's second column, query stripped",
            check.listed_paths(readme), {"/v1/projects", "/v1/agents/transcript", "/v1/backlog/approve"})
 
+    readme.write_text("| Method | Path | Screen | For |\n|---|---|---|---|\n"
+                      "| POST | `/v1/routines/{routine}/run` | Routines | run now |\n")
+    expect("a templated row is the same path whatever it calls the segment",
+           check.listed_paths(readme), {"/v1/routines/{id}/run"})
+
     router = root / "ControlRouter.swift"
     router.write_text('Row("GET",  "/v1/projects")  { _ in .listProjects },\n'
                       'Row("POST", "/v1/runs/:id/approve") { id in .approveRun(runID: id) },\n')
     served = check.served_paths(router)
     expect("a literal route serves its own path", check.route_serves("/v1/projects", served), True)
     expect("a templated route serves a concrete spelling", check.route_serves("/v1/runs/abc/approve", served), True)
+    expect("a templated route serves a templated path", check.route_serves("/v1/runs/{id}/approve", served), True)
     expect("an unknown path is not served", check.route_serves("/v1/nothing", served), False)
     expect("a path with the wrong segment count is still not served",
            check.route_serves("/v1/runs/abc/extra/approve", served), False)

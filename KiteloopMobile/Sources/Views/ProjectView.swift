@@ -120,6 +120,12 @@ struct ProjectView: View {
                 }
             }
             queueSection
+            Section {
+                NavigationLink(value: RoutinesRoute(project: model.selected)) {
+                    Label("Routines", systemImage: "clock.arrow.2.circlepath")
+                }
+                .accessibilityIdentifier("project-routines")
+            }
             agentsSection
             Section("Workspace") {
                 NavigationLink(value: WorkspaceDestination.changes) {
@@ -139,6 +145,9 @@ struct ProjectView: View {
         }
         .navigationDestination(for: String.self) { project in
             QueueListView(connection: connection, project: project)
+        }
+        .navigationDestination(for: RoutinesRoute.self) { route in
+            RoutinesView(connection: connection, project: route.project)
         }
         .navigationDestination(for: WorkspaceDestination.self) { destination in
             switch destination {

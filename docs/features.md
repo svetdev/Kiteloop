@@ -417,6 +417,7 @@ covered.
 | [~] | Approval gates surfaced per project | `Sources/ViewModels/NowViewModel.swift` | — |
 | [~] | Queue list (backlog items, pushed from the project): now items first under their own header, each tagged with its epic, and a swipe that flips an item's lane through `POST /v1/backlog/lane` | `Sources/ViewModels/QueueViewModel.swift`, `Sources/Views/QueueListView.swift` | — |
 | [~] | Agent conversation as prose, tool calls one line each, spinner while the agent works | `Sources/ViewModels/AgentsViewModel.swift`, `Sources/Views/ChatView.swift` | — |
+| [x] | Routines (pushed from the project): each routine's trigger in words, next run and last outcome; one routine's page arms or disarms it — sent back whole so its check and budget are kept — sends its prompt now after a confirmation, and lists its recent firings | `Sources/Models/RoutineModels.swift`, `Sources/ViewModels/RoutinesViewModel.swift`, `Sources/Views/RoutinesView.swift` | `Tests/RoutineModelsTests.swift` |
 | [~] | Fleet tab (quiesce state and its one lever, planner passes, daily budget, connection) | `Sources/ViewModels/LeversViewModel.swift`, `Sources/Views/FleetView.swift` | — |
 | [~] | Approval gate review | `Sources/Views/GateReviewView.swift` | — |
 | [~] | App entry and tab bar | `Sources/KiteloopMobileApp.swift` | — |
