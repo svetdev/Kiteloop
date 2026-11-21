@@ -167,6 +167,13 @@ class GlobalConfigStore {
         save()
     }
 
+    /// The time of day the routines' digest is delivered, `HH:mm`. The
+    /// default is stored as unset.
+    func setRoutineDigestAt(_ time: String) {
+        config.routineDigestAt = time == RoutineDigest.defaultTime ? nil : time
+        save()
+    }
+
     /// The phone's one-tap replies; an empty list clears them for good.
     func setQuickReplies(_ replies: [String]) {
         config.quickReplies = replies

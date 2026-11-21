@@ -24,6 +24,13 @@ struct RoutineAgent {
     /// busy agent's queue: `true` when that turn begins, `false` when it ends.
     /// Nil when the agent cannot say; the queued turn then goes unseen.
     var whenQueuedTurnRuns: (@MainActor (@escaping @MainActor (Bool) -> Void) -> Void)? = nil
+    /// Tells the person, wherever they are, that a turn ended and what it
+    /// said. Nil when nobody can be told.
+    var announce: (@MainActor (String) -> Void)? = nil
+    /// Gives the agent's chat what answers a `follow_up` call for the length
+    /// of a routine's turn, and takes it back with nil. Nil for an agent that
+    /// cannot set one.
+    var followUps: (@MainActor ((@MainActor (String) -> String)?) -> Void)? = nil
 }
 
 /// How a routine's turn ended.
@@ -69,6 +76,16 @@ struct RoutineTurn: Equatable {
 /// * **Nothing is dropped in silence.** Every firing — started, queued behind
 ///   a turn, skipped by its check, refused — is a line in
 ///   `~/.kiteloop/routine-runs.jsonl` with its reason.
+/// * **A webhook's delivery waits for its turn.** It is kept on disk first
+///   (`RoutineInbox`): one whose agent cannot be reached is sent when it can,
+///   every delivery waiting when the routine's turn starts is answered by
+///   that turn, and one its sender repeats is taken once.
+/// * **A follow-up is its routine's.** An agent may ask, inside a routine's
+///   turn, to be sent a note later (`RoutineFollowUp`). It fires only while
+///   that routine is armed, under the budgets that bound the routine.
+/// * **Quiet when asked.** A routine may ask that a run with nothing to
+///   report is announced to nobody, or that what it reports waits for the
+///   digest (`RoutineQuiet`, `RoutineDigest`).
 ///
 /// It wakes for the next occurrence and for nothing else: one sleep, to the
 /// earliest moment any armed routine falls. A Mac that slept through that
@@ -96,9 +113,11 @@ final class RoutineRunner {
     /// Files a finished turn's cost against the day, attributed to the routine.
     var charge: (@MainActor (_ costUSD: Double, _ folder: URL, _ attribution: SpendAttribution) -> Void)?
 
-    private let store: RoutineStore
-    private let clock: () -> Date
-    private let calendar: () -> Calendar
+    let store: RoutineStore
+    let clock: () -> Date
+    let calendar: () -> Calendar
+    /// What waits beside the schedules (`RoutineRunner+Waiting.swift`).
+    var kept: RoutineKept
     /// The latest occurrence each routine has had handled.
     private var handled: [String: Date] = [:]
     /// The occurrence each routine is waiting to have taken, already on record.
@@ -127,6 +146,7 @@ final class RoutineRunner {
 
     init(store: RoutineStore = RoutineStore(), clock: @escaping () -> Date = Date.init,
          calendar: @escaping () -> Calendar = { .current }, feed: AppEventFeed = .shared) {
+        self.kept = RoutineKept(directory: store.directory)
         self.store = store
         self.clock = clock
         self.calendar = calendar
@@ -143,6 +163,7 @@ final class RoutineRunner {
         routines = store.routines()
         armHandWrittenRoutines()
         runs = store.runs(now: clock())
+        kept.followUps = kept.followUpStore.load()
         // A `waiting` line is an occurrence nobody took: still owed.
         for run in runs where run.outcome != .waiting {
             guard let occurrence = run.scheduledFor else { continue }
@@ -225,12 +246,13 @@ final class RoutineRunner {
     /// gets, so what that turn does is known for a routine's doing, as a turn
     /// the runner started itself is. A prompt taken back out of the queue
     /// gets no turn and is never heard of again.
-    private func queue(_ text: String, for target: RoutineAgent, chain: Set<String>) async {
+    private func queue(_ text: String, for target: RoutineAgent, chain: Set<String>, routine: String) async {
         let project = Self.project(target)
         let agent = target.agentID
         let id = UUID()
         target.whenQueuedTurnRuns? { [weak self] running in
             guard let self else { return }
+            target.followUps?(running ? self.followUpSetter(for: routine) : nil)
             if running {
                 let began = self.clock()
                 self.queuedTurns[id] = began
@@ -285,12 +307,13 @@ final class RoutineRunner {
                 fired.append(Task { await self.fire(routine, from: .schedule(occurrence), target: target) })
             }
         }
+        fired += takeWhatWaits(now: now)
         syncWatchers()
         syncWake(now: now)
         return fired
     }
 
-    private func resolve(_ routine: Routine) -> Result<RoutineAgent, Routine.Refusal> {
+    func resolve(_ routine: Routine) -> Result<RoutineAgent, Routine.Refusal> {
         agent?(routine) ?? .failure(Routine.Refusal(problems: ["Kiteloop has no projects open yet"]))
     }
 
@@ -304,7 +327,7 @@ final class RoutineRunner {
     /// The earliest moment an armed routine next falls; nil with none armed.
     var nextWake: Date? {
         let now = clock()
-        return routines.filter(\.armed).compactMap { next(for: $0, after: now) }.min()
+        return (routines.filter(\.armed).compactMap { next(for: $0, after: now) } + waitingWakes(after: now)).min()
     }
 
     /// When `routine` next falls after `moment`, armed or not.
@@ -312,7 +335,7 @@ final class RoutineRunner {
         routine.schedule?.nextOccurrence(after: moment ?? clock(), calendar: calendar())
     }
 
-    private func syncWake(now: Date) {
+    func syncWake(now: Date) {
         wake?.cancel()
         wake = nil
         guard isStarted, let next = nextWake else { return }
@@ -341,21 +364,14 @@ final class RoutineRunner {
         }
     }
 
-    /// Runs `id` because an outside service called its webhook `hook`, with
-    /// `body` under the prompt. Not a person: it needs no arming, but the
-    /// day's budget can refuse it and the check can skip it. Nil for an id
-    /// nobody has.
+    /// Takes a call of `id`'s webhook `hook`, with `body` under the prompt,
+    /// and sends it as soon as the routine's agent can take it. Not a person:
+    /// it needs no arming, but the day's budget can refuse it and the check
+    /// can skip it. Nil for an id nobody has, and for a delivery the hook
+    /// already took (`deliver`, which tells the two apart).
     func runFromHook(_ id: String, hook: String, body: Data) -> Task<Void, Never>? {
-        guard let routine = routines.first(where: { $0.id == id }) else { return nil }
-        return Task {
-            switch self.resolve(routine) {
-            case .failure(let refusal):
-                self.record(RoutineRun(routine: id, scheduledFor: nil, at: self.clock(), outcome: .refused, hook: hook),
-                            refused: refusal.reason)
-            case .success(let target):
-                await self.fire(routine, from: .hook(hook, body: body), target: target)
-            }
-        }
+        guard case .taken(let firing) = deliver(id, hook: hook, body: body) else { return nil }
+        return firing
     }
 
     // MARK: - A watched folder
@@ -434,13 +450,16 @@ final class RoutineRunner {
     }
 
     /// What started a firing.
-    private enum Source {
+    enum Source {
         /// The occurrence the schedule owed.
         case schedule(Date)
         /// A person pressing Run now.
         case person
-        /// An outside service calling the routine's webhook.
-        case hook(String, body: Data)
+        /// An outside service calling the routine's webhook: every delivery
+        /// that waited for this turn, oldest first.
+        case hooks([RoutineDelivery])
+        /// A follow-up the agent set inside one of the routine's turns.
+        case followUp(RoutineFollowUp)
         /// An event of the kind the routine's trigger names, and what is
         /// known of how it came about.
         case event(AppEventFeed.Event, RoutineCause)
@@ -453,15 +472,19 @@ final class RoutineRunner {
             return nil
         }
 
-        var hook: String? {
-            if case .hook(let name, _) = self { return name }
+        var deliveries: [RoutineDelivery] {
+            if case .hooks(let deliveries) = self { return deliveries }
+            return []
+        }
+
+        var followUp: RoutineFollowUp? {
+            if case .followUp(let followUp) = self { return followUp }
             return nil
         }
 
-        var body: Data? {
-            if case .hook(_, let body) = self { return body }
-            return nil
-        }
+        /// Whether the routine's check has a say. A follow-up is not the
+        /// poll the check guards: the agent asked for it.
+        var runsCheck: Bool { followUp == nil }
 
         var event: AppEventFeed.Event? {
             if case .event(let event, _) = self { return event }
@@ -476,7 +499,7 @@ final class RoutineRunner {
         /// What set the firing off, for `RoutineLoopGuard`.
         var cause: RoutineCause {
             switch self {
-            case .schedule, .person, .hook: return .outside
+            case .schedule, .person, .hooks, .followUp: return .outside
             case .event(_, let cause), .watch(_, let cause): return cause
             }
         }
@@ -489,87 +512,106 @@ final class RoutineRunner {
         }
     }
 
-    private func fire(_ routine: Routine, from source: Source, target: RoutineAgent) async {
+    func fire(_ routine: Routine, from source: Source, target: RoutineAgent) async {
+        let deliveries = source.deliveries
         var run = RoutineRun(routine: routine.id, scheduledFor: source.scheduledFor, at: clock(), outcome: .refused,
-                             hook: source.hook, event: source.event?.kind, watch: source.watch)
+                             hook: deliveries.first?.hook, event: source.event?.kind, watch: source.watch,
+                             followUp: source.followUp?.note, deliveries: deliveries.count > 1 ? deliveries.count : nil)
         if source.isAutonomous, let refusal = budgetRefusal(for: routine, target: target) {
             return record(run, refused: refusal)
         }
 
-        let check = await check(routine, in: target.folder)
+        let check = source.runsCheck ? await check(routine, in: target.folder) : Check()
         if source.isAutonomous, let nothing = check.nothingToDo {
             run.outcome = .skipped
             run.reason = nothing
             return record(run)
-        }
-        let text = { (note: String?) in
-            Self.text(prompt: routine.prompt, command: routine.precheck, output: check.output,
-                      body: source.body, event: source.event, watch: source.watch, note: note)
         }
         let project = Self.project(target)
         let chain = loops.sent(routine.id, in: project, cause: source.cause)
         guard !target.isBusy() else {
             run.outcome = .queued
             record(run)
-            return await queue(text(nil), for: target, chain: chain)
+            return await queue(text(for: routine, from: source, check: check, note: nil), for: target,
+                               chain: chain, routine: routine.id)
         }
-        let note = await startFreshIfAsked(routine, target: target)
+        let note = source.followUp == nil ? await startFreshIfAsked(routine, target: target) : nil
         run.outcome = .started
         record(run)
         turns.begin(in: project, at: run.at, agent: target.agentID, chain: chain)
-        let turn = await target.send(text(note))
+        target.followUps?(followUpSetter(for: routine.id))
+        let turn = await target.send(text(for: routine, from: source, check: check, note: note))
+        target.followUps?(nil)
         turns.end(in: project, from: run.at, at: clock(), agent: target.agentID)
-        finish(run, with: turn, in: target.folder)
+        finish(run, with: turn, of: routine, target: target)
+    }
+
+    /// What `routine`'s agent is sent for a firing from `source`: the prompt,
+    /// or the follow-up's note in its place, with what fired it under it and,
+    /// for a routine that asked to be quiet, how to say there is nothing.
+    func text(for routine: Routine, from source: Source, check: Check, note: String?) -> String {
+        var text = Self.text(prompt: source.followUp?.prompt ?? routine.prompt, command: routine.precheck,
+                             output: check.output, bodies: source.deliveries.map(\.body), event: source.event,
+                             watch: source.watch, note: note)
+        if routine.maySayNothing { text += "\n\n" + RoutineQuiet.instruction }
+        return text
     }
 
     /// Why an autonomous firing of `routine` is refused: the day's budget
     /// first, then its project's and its agent's, then the routine's own once
     /// its day or month is spent. Nil when none stands in the way.
-    private func budgetRefusal(for routine: Routine, target: RoutineAgent) -> String? {
+    func budgetRefusal(for routine: Routine, target: RoutineAgent) -> String? {
         if let refusal = budgetRefusal?(target.folder) ?? ownerBudgetRefusal?(target) { return refusal }
         guard let budget = routine.budget, let spent = routineSpend?(routine, budget) else { return nil }
         return routine.budgetRefusal(spentUSD: spent)
     }
 
-    /// For a routine that starts each run in a new chat: the note of how its
-    /// last run went, read before this run is on record, and then the new
+    /// For a routine that starts each run in a new chat: the note of what it
+    /// already reported, read before this run is on record, and then the new
     /// chat. Nil, and the open chat left as it is, for one that continues.
     private func startFreshIfAsked(_ routine: Routine, target: RoutineAgent) async -> String? {
         guard routine.startsFresh else { return nil }
-        let note = Self.note(lastRun: runs.last { $0.routine == routine.id && $0.outcome == .started })
+        let note = reported(by: routine)
         await target.startFresh()
         return note
     }
 
-    /// What a fresh chat is told of the routine's previous run: when it ended
-    /// and the first line of its reply. Nil when there is no started run with
-    /// a reply to tell of.
-    static func note(lastRun: RoutineRun?) -> String? {
-        guard let lastRun, lastRun.outcome == .started, let reply = lastRun.reply, !reply.isEmpty else { return nil }
-        let when = ISO8601DateFormatter().string(from: lastRun.finishedAt ?? lastRun.at)
-        return "Last run (\(when)): \(reply)"
+    /// What a fresh chat is told `routine` already reported (`RoutineReported`).
+    func reported(by routine: Routine) -> String? {
+        RoutineReported.note(runs: runs.filter { $0.routine == routine.id }, now: clock())
     }
 
-    private func finish(_ started: RoutineRun, with turn: RoutineTurn, in folder: URL) {
+    /// Writes down how the turn ended and tells the person of it as the
+    /// routine asked: at once, not at all for a run that said it had nothing
+    /// to report, or later, in the digest.
+    private func finish(_ started: RoutineRun, with turn: RoutineTurn, of routine: Routine, target: RoutineAgent) {
         var run = started
         run.finishedAt = clock()
         run.reply = turn.reply.split(separator: "\n").first.map(String.init)
         if turn.costUSD > 0 {
             run.costUSD = turn.costUSD
-            charge?(turn.costUSD, folder, SpendAttribution(source: .routine, agent: turn.agentID,
-                                                           routine: run.routine, model: turn.model))
+            charge?(turn.costUSD, target.folder, SpendAttribution(source: .routine, agent: turn.agentID,
+                                                                  routine: run.routine, model: turn.model))
+        }
+        if routine.maySayNothing, RoutineQuiet.says(turn.reply) {
+            run.quiet = true
+        } else if routine.notify == .digest, run.reply != nil {
+            run.held = true
+        } else {
+            target.announce?(turn.reply)
         }
         record(run)
+        if run.held == true { syncWake(now: clock()) }
     }
 
-    private func record(_ run: RoutineRun, refused reason: String) {
+    func record(_ run: RoutineRun, refused reason: String) {
         var refused = run
         refused.outcome = .refused
         refused.reason = reason
         record(refused)
     }
 
-    private func record(_ run: RoutineRun) {
+    func record(_ run: RoutineRun) {
         if let index = runs.firstIndex(where: { $0.id == run.id }) { runs[index] = run } else { runs.append(run) }
         store.append(run)
         routineLog.info("routine \(run.routine, privacy: .public) \(run.outcome.rawValue, privacy: .public)")
@@ -586,7 +628,7 @@ final class RoutineRunner {
 
     /// Runs the routine's check in the project's folder, off the main actor.
     /// It has until the routine next falls: a check still running then is hung.
-    private func check(_ routine: Routine, in folder: URL) async -> Check {
+    func check(_ routine: Routine, in folder: URL) async -> Check {
         guard let command = routine.precheck else { return Check() }
         let now = clock()
         let deadline = next(for: routine, after: now)?.timeIntervalSince(now) ?? Self.day
@@ -612,13 +654,13 @@ final class RoutineRunner {
     /// there is one, under the prompt what the check printed, and under that
     /// the body of the webhook call, the event or the watched folder that
     /// fired it, if one did.
-    static func text(prompt: String, command: String?, output: String, body: Data? = nil,
+    static func text(prompt: String, command: String?, output: String, bodies: [Data] = [],
                      event: AppEventFeed.Event? = nil, watch: String? = nil, note: String? = nil) -> String {
         var text = note.map { $0 + "\n\n" + prompt } ?? prompt
         if let command, !output.isEmpty {
             text += "\n\nOutput of this routine's check (`\(command)`):\n\n```\n\(output)\n```"
         }
-        if let body { text += "\n\n" + hookBody(body) }
+        if !bodies.isEmpty { text += "\n\n" + hookBodies(bodies) }
         if let event { text += "\n\n" + eventBlock(event) }
         if let watch { text += "\n\n" + WatchedFolder.block(watch) }
         return text
@@ -644,6 +686,14 @@ final class RoutineRunner {
         return "Body of the webhook call that fired this routine:\n\n```\n\(text)\n```"
     }
 
+    /// The bodies of the webhook calls a turn answers: one as it always was,
+    /// several numbered, oldest first.
+    static func hookBodies(_ bodies: [Data]) -> String {
+        guard bodies.count > 1 else { return bodies.first.map(hookBody) ?? "" }
+        let calls = bodies.enumerated().map { index, body in "Call \(index + 1). " + hookBody(body) }
+        return "\(bodies.count) webhook calls fired this routine, oldest first.\n\n" + calls.joined(separator: "\n\n")
+    }
+
     // MARK: - Changing routines
 
     /// Adds `routine`, or replaces the one with its id. Arming it, or changing
@@ -664,6 +714,7 @@ final class RoutineRunner {
         try save(routines.filter { $0.id != id })
         handled[id] = nil
         waiting[id] = nil
+        forgetWhatWaits(for: id)
         return true
     }
 

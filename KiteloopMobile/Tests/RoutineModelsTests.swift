@@ -81,7 +81,8 @@ final class RoutineModelsTests: XCTestCase {
     /// `"budget": null` clears a budget on the Mac, so a null the listing
     /// carries is left out rather than sent.
     func testArmingLeavesOutANullRatherThanSendingIt() throws {
-        let body = RoutineInfo.armingBody(listed: ["id": "x", "budget": NSNull(), "next": NSNull(), "armed": false], armed: true)
+        let body = RoutineInfo.armingBody(listed: ["id": "x", "budget": NSNull(), "next": NSNull(), "armed": false,
+                                                   "followUps": [["id": "f1"]]], armed: true)
 
         XCTAssertEqual(Set(body.keys), ["id", "armed"])
         XCTAssertEqual(body["armed"] as? Bool, true)
@@ -101,12 +102,15 @@ final class RoutineModelsTests: XCTestCase {
            "reason": "routine budget $5.00 per day exhausted ($5.20 spent today)", "hook": "deploys"},
           {"id": "d", "routine": "pr-watch", "at": "2026-11-13T08:00:00Z", "outcome": "started",
            "finishedAt": "2026-11-13T08:01:00Z", "reply": "Two drafts.", "costUSD": 0.2, "event": "error"},
-          {"id": "e", "routine": "pr-watch", "at": "2026-11-13T07:30:00.250Z", "outcome": "later-kind"}
+          {"id": "e", "routine": "pr-watch", "at": "2026-11-13T07:30:00.250Z", "outcome": "later-kind"},
+          {"id": "f", "routine": "pr-watch", "at": "2026-11-13T07:00:00Z", "outcome": "started",
+           "finishedAt": "2026-11-13T07:01:00Z", "reply": "Staging stayed green.", "followUp": "Check staging."}
         ]}
         """
         let runs = try XCTUnwrap(JSONDecoder().decode(RoutineRunsReply.self, from: Data(json.utf8)).runs)
 
-        XCTAssertEqual(runs.map(\.headline), ["Skipped", "Running", "Refused", "Ran", "later-kind"])
+        XCTAssertEqual(runs.map(\.headline), ["Skipped", "Running", "Refused", "Ran", "later-kind", "Ran"])
+        XCTAssertEqual(runs[5].timeLine(time: { _ in "07:00" }), "07:00 · a follow-up its agent set")
         XCTAssertEqual(runs[0].detail, "its check found nothing")
         XCTAssertTrue(runs[1].isRunning)
         XCTAssertNil(runs[1].detail)

@@ -6,7 +6,19 @@ import KiteloopCore
 struct RoutineEndpoints {
     let routines: RoutineRunner
 
-    func answer(_ route: ControlRoute, _ req: HTTPServer.Request) -> HTTPServer.Response {
+    func answer(_ route: ControlRoute, _ req: HTTPServer.Request) async -> HTTPServer.Response {
+        switch route {
+        case .rehearseRoutine(let id):
+            guard let rehearsal = await routines.rehearse(id) else { return Self.noRoutine(id) }
+            return .json(rehearsal.json)
+        case .cancelFollowUp(let id):
+            guard routines.cancelFollowUp(id) else { return .error("No follow-up '\(id)' is waiting", status: 404) }
+            return .json(["cancelled": id])
+        default: return answerAtOnce(route, req)
+        }
+    }
+
+    private func answerAtOnce(_ route: ControlRoute, _ req: HTTPServer.Request) -> HTTPServer.Response {
         switch route {
         case .listRoutines: return listRoutines(project: req.query["project"])
         case .listRoutineRuns: return listRoutineRuns(query: req.query)
@@ -35,6 +47,7 @@ struct RoutineEndpoints {
         out["when"] = routine.schedule?.words ?? ""
         out["next"] = routines.next(for: routine).map { ISO8601DateFormatter().string(from: $0) } ?? NSNull()
         out["lastRun"] = routines.lastRun(of: routine.id)?.json ?? NSNull()
+        out["followUps"] = routines.followUps.filter { $0.routine == routine.id }.sorted { $0.due < $1.due }.map(\.json)
         return out
     }
 
@@ -105,10 +118,15 @@ struct RoutineHookEndpoints {
         guard req.body.count <= Self.bodyLimit else {
             return .error("A hook's body may be at most \(Self.bodyLimit / 1024) KB", status: 413)
         }
-        guard routines.runFromHook(hook.routine, hook: hook.name, body: req.body) != nil else {
+        let key = RoutineInbox.keyHeaders.lazy.compactMap { req.header($0) }.first { !$0.isEmpty }
+        switch routines.deliver(hook.routine, hook: hook.name, body: req.body, key: key) {
+        case .noRoutine:
             return .error("Hook '\(name)' fires routine '\(hook.routine)', which no longer exists", status: 404)
+        case .duplicate:
+            return .json(["routine": hook.routine, "hook": hook.name, "duplicate": true])
+        case .taken:
+            return .json(["routine": hook.routine, "hook": hook.name], status: 202)
         }
-        return .json(["routine": hook.routine, "hook": hook.name], status: 202)
     }
 
     /// `POST /v1/hooks`: `{name, routine}`, answered with the secret this once.
@@ -168,16 +186,18 @@ extension KiteloopControlServer {
                 chat.queuedTurnObserver = nil
                 guard !wasStreaming else { return RoutineTurn(reply: "", costUSD: 0) }
                 let reply = Self.lastAgentReply(in: chat.messages, since: countBefore)
-                if chat.waitingStatus == nil {
-                    PushRelay.shared.turnFinished(project: project.lastPathComponent, agentID: agent.id,
-                                                  agentName: agent.name, reply: reply)
-                }
                 return RoutineTurn(reply: reply, costUSD: max(0, chat.costUSD - costBefore),
                                    agentID: agent.id, model: chat.resolvedModel)
             },
             startFresh: { await chat.startNewChat() },
             agentID: agent.id,
-            whenQueuedTurnRuns: { chat.queuedTurnObserver = $0 }
+            whenQueuedTurnRuns: { chat.queuedTurnObserver = $0 },
+            announce: { reply in
+                guard chat.waitingStatus == nil else { return }
+                PushRelay.shared.turnFinished(project: project.lastPathComponent, agentID: agent.id,
+                                              agentName: agent.name, reply: reply)
+            },
+            followUps: { chat.followUpSetter = $0 }
         ))
     }
 

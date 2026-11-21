@@ -22,6 +22,7 @@ struct RoutinesView: View {
 
     @State private var editing: RoutineEditorSheet.Target?
     @State private var pendingDelete: Routine?
+    @State private var rehearsing: Routine?
     @State private var failure: String?
 
     private var sections: [RoutineSection] {
@@ -38,6 +39,9 @@ struct RoutinesView: View {
         .accessibilityIdentifier("routines-page")
         .sheet(item: $editing) { target in
             RoutineEditorSheet(target: target, agentNames: editorAgents(for: target.routine)) { save($0, editing: target.routine) }
+        }
+        .sheet(item: $rehearsing) { routine in
+            RoutineRehearsalSheet(routine: routine) { await runner.rehearse(routine.id) }
         }
         .confirmationDialog(
             "Delete “\(pendingDelete?.name ?? "")”?",
@@ -123,7 +127,10 @@ struct RoutinesView: View {
             setArmed: { arm(routine, $0) },
             runNow: { _ = runner.runNow(routine.id) },
             edit: { editing = .existing(routine) },
-            delete: { pendingDelete = routine })
+            delete: { pendingDelete = routine },
+            followUps: runner.followUps.filter { $0.routine == routine.id }.sorted { $0.due < $1.due },
+            rehearse: { rehearsing = routine },
+            cancelFollowUp: { runner.cancelFollowUp($0) })
     }
 
     /// The agents the editor offers: the tab's team for a new routine, the

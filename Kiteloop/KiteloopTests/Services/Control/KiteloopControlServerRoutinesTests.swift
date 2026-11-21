@@ -322,6 +322,150 @@ final class KiteloopControlServerRoutinesTests: XCTestCase {
         XCTAssertEqual(response.status, 404)
     }
 
+    func testADeliveryItsSenderRepeatsFiresOnceAndTheRepeatSaysSo() async throws {
+        let session = try registerProject(named: "vault")
+        addAgent(named: "Chief", to: session)
+        runtime.events = [.assistantText("On it."), .result(Self.done("On it."))]
+        _ = await send("PUT", "/v1/routines/brief", brief)
+        let secret = try await mintHook("deploys", routine: "brief")
+        let headers = ["x-kiteloop-hook-secret": secret, "x-github-delivery": "d-1"]
+
+        let first = await request("POST", "/v1/hooks/deploys", headers: headers)
+        try await eventually("the turn ended") { self.routines.lastRun(of: "brief")?.finishedAt != nil }
+        let again = await request("POST", "/v1/hooks/deploys", headers: headers)
+
+        XCTAssertEqual(first.status, 202)
+        XCTAssertNil(json(first)["duplicate"])
+        XCTAssertEqual(again.status, 200)
+        XCTAssertEqual(json(again)["duplicate"] as? Bool, true)
+        XCTAssertEqual(routines.runs.count, 1)
+    }
+
+    func testADeliveryForAProjectThatIsNotOpenWaitsForIt() async throws {
+        _ = await send("PUT", "/v1/routines/brief", brief)
+        let secret = try await mintHook("deploys", routine: "brief")
+
+        let fired = await fire("deploys", secret: secret, body: Data("deploy 42 finished".utf8))
+
+        XCTAssertEqual(fired.status, 202)
+        XCTAssertEqual(routines.lastRun(of: "brief")?.outcome, .waiting)
+        let session = try registerProject(named: "vault")
+        let agentID = addAgent(named: "Chief", to: session)
+        runtime.events = [.assistantText("On it."), .result(Self.done("On it."))]
+        routines.look()
+        try await eventually("the turn ended") { self.routines.lastRun(of: "brief")?.finishedAt != nil }
+        let chat = try XCTUnwrap(session.chatViewModels[agentID])
+        XCTAssertTrue(chat.messages.contains { message in
+            if case .text(let text) = message.content { return text.contains("deploy 42 finished") }
+            return false
+        }, "the body that waited went into the agent's chat")
+    }
+
+    // MARK: - Rehearsing
+
+    func testARehearsalSaysWhatWouldBeSentAndStartsNoTurn() async throws {
+        let session = try registerProject(named: "vault")
+        let agentID = addAgent(named: "Chief", to: session)
+        var quiet = brief
+        quiet["notify"] = "quiet"
+        _ = await send("PUT", "/v1/routines/brief", quiet)
+
+        let response = await send("POST", "/v1/routines/brief/rehearse")
+
+        XCTAssertEqual(response.status, 200)
+        let rehearsal = json(response)
+        XCTAssertEqual(rehearsal["wouldSend"] as? Bool, true)
+        XCTAssertEqual(rehearsal["verdict"] as? String, "Would send, once it is armed")
+        XCTAssertEqual(rehearsal["text"] as? String, "Write the brief.\n\n" + RoutineQuiet.instruction)
+        XCTAssertEqual(session.chatViewModels[agentID]?.messages.count ?? 0, 0)
+        XCTAssertEqual(routines.runs, [])
+        let missing = await send("POST", "/v1/routines/nobody/rehearse")
+        XCTAssertEqual(missing.status, 404)
+    }
+
+    func testARehearsalOfARoutineWhoseProjectIsNotOpenSaysSo() async throws {
+        _ = await send("PUT", "/v1/routines/brief", brief)
+
+        let rehearsal = json(await send("POST", "/v1/routines/brief/rehearse"))
+
+        XCTAssertEqual(rehearsal["wouldSend"] as? Bool, false)
+        XCTAssertEqual(rehearsal["why"] as? String, "project not open in Kiteloop: vault")
+        XCTAssertNil(rehearsal["text"])
+    }
+
+    // MARK: - Follow-ups and quiet runs
+
+    func testAFollowUpAnAgentSetsInARoutinesTurnIsListedAndCanBeTakenBack() async throws {
+        let session = try registerProject(named: "vault")
+        addAgent(named: "Chief", to: session)
+        runtime.events = [
+            .mcpToolCall(.init(requestID: "mcp-1", toolName: "follow_up",
+                               input: #"{"in_minutes": 25, "note": "Check staging stayed green."}"#)),
+            .assistantText("Deployed; I will look again."), .result(Self.done("Deployed; I will look again."))]
+        _ = await send("PUT", "/v1/routines/brief", brief)
+
+        _ = await send("POST", "/v1/routines/brief/run")
+        try await eventually("the turn ended") { self.routines.lastRun(of: "brief")?.finishedAt != nil }
+
+        XCTAssertEqual(runtime.mcpToolResults.last?.hasPrefix("Follow-up set."), true, runtime.mcpToolResults.last ?? "")
+        let listing = json(await send("GET", "/v1/routines"))["routines"] as? [[String: Any]]
+        let listed = try XCTUnwrap(listing?.first)
+        let followUps = try XCTUnwrap(listed["followUps"] as? [[String: Any]])
+        XCTAssertEqual(followUps.map { $0["note"] as? String }, ["Check staging stayed green."])
+        let id = try XCTUnwrap(followUps.first?["id"] as? String)
+
+        let cancelled = await send("DELETE", "/v1/routines/followups/\(id)")
+        let again = await send("DELETE", "/v1/routines/followups/\(id)")
+
+        XCTAssertEqual(cancelled.status, 200)
+        XCTAssertEqual(json(cancelled)["cancelled"] as? String, id)
+        XCTAssertEqual(again.status, 404)
+        XCTAssertEqual(routines.followUps, [])
+    }
+
+    func testAFollowUpOutsideARoutinesTurnIsRefusedAndNothingIsSet() async throws {
+        let session = try registerProject(named: "vault")
+        let agentID = addAgent(named: "Chief", to: session)
+        runtime.events = [
+            .mcpToolCall(.init(requestID: "mcp-1", toolName: "follow_up",
+                               input: #"{"in_minutes": 25, "note": "Check staging stayed green."}"#)),
+            .result(Self.done("Done."))]
+        try await session.orchestrator.startAgent(agentID, cwd: session.project.rootURL)
+
+        let chat = session.chatViewModel(for: agentID)
+        chat.inputText = "deploy it"
+        await chat.send()
+
+        XCTAssertEqual(runtime.mcpToolResults.last, ChatViewModel.noFollowUpHere)
+        XCTAssertEqual(routines.followUps, [])
+    }
+
+    func testOnlyAnAgentGivenTheToolIsOfferedIt() {
+        func agent(_ tools: [String]) -> Agent {
+            Agent(name: "Chief", model: "sonnet", systemPrompt: "", tools: tools, denied: [], permissionMode: "default")
+        }
+
+        XCTAssertEqual(KiteloopToolSchemas.schemasForAgent(agent(["Read", "follow_up"])).map(\.name), ["follow_up"])
+        XCTAssertEqual(KiteloopToolSchemas.schemasForAgent(agent(["Read", "ask_human"])).map(\.name), ["ask_human"])
+        XCTAssertEqual(ToolAppearance.icon(for: "follow_up"), "alarm")
+    }
+
+    func testANotifyChoiceIsKeptListedAndRefusedWhenItIsNoChoice() async throws {
+        var digest = brief
+        digest["notify"] = "digest"
+        let kept = json(await send("PUT", "/v1/routines/brief", digest))["routine"] as? [String: Any]
+        let silent = json(await send("PUT", "/v1/routines/brief", brief))["routine"] as? [String: Any]
+        _ = await send("PUT", "/v1/routines/plain", brief)
+        digest["notify"] = "loudly"
+        let refused = await send("PUT", "/v1/routines/other", digest)
+
+        XCTAssertEqual(kept?["notify"] as? String, "digest")
+        XCTAssertEqual(silent?["notify"] as? String, "digest", "a body that does not say keeps the choice")
+        XCTAssertEqual(routines.routines.last?.json["notify"] as? String, "each")
+        XCTAssertEqual(refused.status, 400)
+        XCTAssertEqual(json(refused)["error"] as? String, "\"notify\" is \"each\", \"quiet\" or \"digest\"")
+    }
+
     // MARK: - Reaching the agent
 
     func testWhatStandsBetweenARoutineAndItsAgentIsNamed() async throws {

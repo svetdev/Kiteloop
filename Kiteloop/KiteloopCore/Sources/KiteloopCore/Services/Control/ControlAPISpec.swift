@@ -212,7 +212,8 @@ package enum ControlAPISpec {
         case .getCoordinatorRefill, .setCoordinatorRefill,
              .getCoordinatorScheduling, .setCoordinatorScheduling,
              .listProposals, .approveProposal, .dismissProposal,
-             .listRoutines, .listRoutineRuns, .putRoutine, .deleteRoutine, .runRoutine:
+             .listRoutines, .listRoutineRuns, .putRoutine, .deleteRoutine, .runRoutine,
+             .rehearseRoutine, .cancelFollowUp:
             return loopDetail(for: route)
         case .startRun, .approveRun, .cancelRun, .steerRun,
              .listRuns, .runStatus, .runResult, .runEvents, .runLog, .manage:
@@ -231,6 +232,8 @@ package enum ControlAPISpec {
         switch route {
         case .listRoutines, .listRoutineRuns, .putRoutine, .deleteRoutine, .runRoutine:
             return routineDetail(for: route)
+        case .rehearseRoutine: return rehearseRoutineDetail()
+        case .cancelFollowUp: return cancelFollowUpDetail()
         default:
             return coordinatorDetail(for: route)
         }
@@ -300,6 +303,7 @@ package enum ControlAPISpec {
             "trigger": routineTrigger,
             "precheck": described(string, "A shell command run in the project's folder first. Failing or printing nothing skips the turn; what it prints goes to the agent under the prompt."),
             "armed": described(bool, "Whether it fires on its schedule. Off unless set; kept as it was when a replacement does not say."),
+            "notify": described(string, "When the person hears of a run: each (every finished run, the default), quiet (the agent is told how to say there is nothing to report, and a run that does is announced to nobody) or digest (as quiet, and what it does report waits for the daily digest). Kept as it was when a replacement does not say."),
             "budget": described(nullable(routineBudget), "The routine's own ceiling. Once its turns have cost this much in the current day or month, a scheduled or webhook firing is refused; Run now is not. Absent on a replacement keeps the one it had; null clears it. Returned only for a routine that has one.")
         ]
     }
@@ -316,8 +320,24 @@ package enum ControlAPISpec {
             "reply": described(string, "The first line of what the agent said."),
             "costUSD": number,
             "hook": described(string, "The webhook that fired it; absent for a scheduled run or one started by hand."),
-            "event": described(string, "The kind of event that fired it; absent for a run no event started.")
+            "event": described(string, "The kind of event that fired it; absent for a run no event started."),
+            "watch": described(string, "The watched folder whose change fired it; absent for a run no folder started."),
+            "followUp": described(string, "What the agent asked to be reminded of, for a run a follow-up started."),
+            "deliveries": described(integer, "How many webhook deliveries the run answers, when more than one waited for it."),
+            "quiet": described(bool, "True for a turn whose agent said there was nothing to report; nobody was told of it."),
+            "held": described(bool, "True for a turn whose reply is kept for the digest."),
+            "digestedAt": described(string, "When a digest carried a held reply, ISO 8601.")
         ], required: ["id", "routine", "at", "outcome"])
+    }
+
+    private static var routineFollowUp: [String: Any] {
+        object([
+            "id": string,
+            "routine": string,
+            "note": described(string, "What the agent asked to be reminded of."),
+            "setAt": described(string, "When it was set, ISO 8601."),
+            "due": described(string, "When it is sent, ISO 8601.")
+        ], required: ["id", "routine", "note", "setAt", "due"])
     }
 
     private static var routineListed: [String: Any] {
@@ -326,6 +346,7 @@ package enum ControlAPISpec {
         fields["when"] = described(string, "The trigger in words.")
         fields["next"] = described(nullable(string), "When it next falls, ISO 8601 — armed or not.")
         fields["lastRun"] = described(nullable(routineRun), "Its newest firing.")
+        fields["followUps"] = described(array(of: routineFollowUp), "The follow-ups its agent set that have not been sent yet, earliest first.")
         return object(fields, required: ["id", "name", "project", "agent", "prompt", "trigger", "armed", "when"])
     }
 
@@ -419,6 +440,50 @@ package enum ControlAPISpec {
         )
     }
 
+    private static func rehearseRoutineDetail() -> Detail {
+        Detail(
+            id: "rehearseRoutine",
+            summary: "What a routine would do if its trigger fired now",
+            description: """
+            Sends nothing and starts no turn. The routine's agent is looked for, its \
+            budgets are asked and its check is run in the project's folder; the answer \
+            says whether a firing would reach the agent, why not when it would not, and \
+            the text the agent would be sent.
+            """,
+            responses: [
+                Status(code: 200, description: "The rehearsal.", schema: object([
+                    "wouldSend": described(bool, "Whether a firing by its trigger would reach the agent."),
+                    "verdict": described(string, "The rehearsal in a sentence."),
+                    "why": described(string, "What stands in the way, when something does."),
+                    "armed": bool,
+                    "agentBusy": described(bool, "Whether the agent is mid-turn, so the prompt would wait behind it."),
+                    "check": described(string, "The routine's check, when it has one."),
+                    "checkOutput": described(string, "What the check printed."),
+                    "text": described(string, "What the agent would be sent; absent when the agent cannot be reached.")
+                ], required: ["wouldSend", "verdict", "armed", "agentBusy"])),
+                errorStatus(404, "No routine with this id."),
+                errorStatus(503, "This Kiteloop keeps no routines.")
+            ]
+        )
+    }
+
+    private static func cancelFollowUpDetail() -> Detail {
+        Detail(
+            id: "cancelFollowUp",
+            summary: "Take back a follow-up an agent set",
+            description: """
+            A follow-up is a note an agent asked, inside a routine's turn, to be sent \
+            later. It belongs to that routine: it is sent only while the routine is \
+            armed, under the routine's budgets. GET /v1/routines lists the ones waiting.
+            """,
+            responses: [
+                Status(code: 200, description: "Taken back.", schema: object(["cancelled": string], required: ["cancelled"])),
+                errorStatus(404, "No follow-up with this id is waiting."),
+                errorStatus(503, "This Kiteloop keeps no routines.")
+            ]
+        )
+    }
+
     // MARK: - Meta: the liveness probe and this document
 
     /// The two routes that describe the app rather than its work.
@@ -470,12 +535,20 @@ package enum ControlAPISpec {
             routine's prompt goes to its agent with the request body under it. It needs \
             no arming; the daily budget can refuse it and the routine's check can skip \
             it. Answered at once; how the turn went is in GET /v1/routines/runs, where \
-            the run names the hook.
+            the run names the hook. A delivery is kept until the routine's agent can \
+            take it, and every delivery waiting when its turn starts is answered by that \
+            one turn. A sender that names its delivery — in Idempotency-Key, Webhook-Id \
+            or X-GitHub-Delivery — is taken once: a repeat fires nothing.
             """,
             requestBody: ["description": "Whatever the service sends, up to 64 KB. UTF-8 text goes to the agent as it is; anything else is noted as not text."],
             requestBodyRequired: false,
             responses: [
-                Status(code: 202, description: "The firing has begun.", schema: object([
+                Status(code: 200, description: "A delivery this hook already took; nothing was sent.", schema: object([
+                    "routine": string,
+                    "hook": string,
+                    "duplicate": bool
+                ], required: ["routine", "hook", "duplicate"])),
+                Status(code: 202, description: "The delivery is kept and will be sent.", schema: object([
                     "routine": string,
                     "hook": string
                 ], required: ["routine", "hook"])),

@@ -40,10 +40,13 @@ package struct Routine: Codable, Equatable, Sendable, Identifiable {
     /// Nil — every routine saved before it could have one — is no ceiling of
     /// its own: only the day's budgets bound it.
     package var budget: SpendBudget?
+    /// When the person hears of a run. Nil — every routine saved before
+    /// there was a choice — is each run, as it finishes.
+    package var notify: Notify?
 
     package init(id: String, name: String, project: String, agent: String, prompt: String,
                  trigger: Trigger, precheck: String? = nil, armed: Bool = false, armedAt: Date? = nil,
-                 conversation: Conversation? = nil, budget: SpendBudget? = nil) {
+                 conversation: Conversation? = nil, budget: SpendBudget? = nil, notify: Notify? = nil) {
         self.id = id
         self.name = name
         self.project = project
@@ -55,7 +58,23 @@ package struct Routine: Codable, Equatable, Sendable, Identifiable {
         self.armedAt = armedAt
         self.conversation = conversation
         self.budget = budget
+        self.notify = notify
     }
+
+    /// When the person hears of a routine's run.
+    package enum Notify: String, Codable, Sendable, CaseIterable {
+        /// Every finished run, as it finishes.
+        case each
+        /// Only a run with something to say: the agent is told how to say it
+        /// has nothing (`RoutineQuiet`), and a run that does is not announced.
+        case quiet
+        /// As `quiet`, and what it does say is kept for the digest
+        /// (`RoutineDigest`) and not announced by itself.
+        case digest
+    }
+
+    /// Whether its agent is told how to say there is nothing to report.
+    package var maySayNothing: Bool { notify == .quiet || notify == .digest }
 
     /// Which chat a routine's prompt goes into.
     package enum Conversation: String, Codable, Sendable {
@@ -124,6 +143,7 @@ package struct Routine: Codable, Equatable, Sendable, Identifiable {
         if let precheck { out["precheck"] = precheck }
         out["conversation"] = (conversation ?? .continues).rawValue
         if let budget { out["budget"] = budget.json }
+        out["notify"] = (notify ?? .each).rawValue
         return out
     }
 }
@@ -165,6 +185,19 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
     /// The watched folder whose change fired it, as the trigger writes it;
     /// nil for a run no folder started.
     package var watch: String?
+    /// True for a turn whose agent said there was nothing to report
+    /// (`RoutineQuiet`): it was announced to nobody.
+    package var quiet: Bool?
+    /// True for a turn whose reply is kept for the digest; `digestedAt` says
+    /// when a digest carried it.
+    package var held: Bool?
+    package var digestedAt: Date?
+    /// What the agent asked to be reminded of, for a run a follow-up it set
+    /// started (`RoutineFollowUp`).
+    package var followUp: String?
+    /// How many webhook deliveries the run answers, when more than one
+    /// waited for it (`RoutineInbox`).
+    package var deliveries: Int?
 
     package enum Outcome: String, Codable, Sendable {
         /// The turn began; `finishedAt` says when it ended.
@@ -184,7 +217,8 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
     package init(id: String = UUID().uuidString, routine: String, scheduledFor: Date?, at: Date,
                  outcome: Outcome, reason: String? = nil, finishedAt: Date? = nil,
                  reply: String? = nil, costUSD: Double? = nil, hook: String? = nil,
-                event: String? = nil, watch: String? = nil) {
+                event: String? = nil, watch: String? = nil, followUp: String? = nil,
+                 deliveries: Int? = nil) {
         self.id = id
         self.routine = routine
         self.scheduledFor = scheduledFor
@@ -197,6 +231,8 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
         self.hook = hook
         self.event = event
         self.watch = watch
+        self.followUp = followUp
+        self.deliveries = deliveries
     }
 
     /// The run as the API returns it.
@@ -212,6 +248,11 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
         if let hook { out["hook"] = hook }
         if let event { out["event"] = event }
         if let watch { out["watch"] = watch }
+        if quiet == true { out["quiet"] = true }
+        if held == true { out["held"] = true }
+        if let digestedAt { out["digestedAt"] = stamp.string(from: digestedAt) }
+        if let followUp { out["followUp"] = followUp }
+        if let deliveries { out["deliveries"] = deliveries }
         return out
     }
 }

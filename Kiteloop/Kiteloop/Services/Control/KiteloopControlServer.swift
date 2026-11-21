@@ -638,8 +638,9 @@ final class KiteloopControlServer {
              .getCoordinatorScheduling, .setCoordinatorScheduling,
              .listProposals, .approveProposal, .dismissProposal,
              .listRoutines, .listRoutineRuns, .putRoutine, .deleteRoutine, .runRoutine,
+             .rehearseRoutine, .cancelFollowUp,
              .fireHook, .mintHook, .revokeHook:
-            return loopsRoute(route, req)
+            return await loopsRoute(route, req)
         case .fleetStatus, .quiesceFleet, .resumeFleet, .usage, .spend, .spendForecast, .attention, .appEvents,
              .answerConfigChange, .listConfigChanges, .configChangeOutcome:
             return await fleetRoute(route, req)
@@ -656,12 +657,13 @@ final class KiteloopControlServer {
     }
 
     /// What runs on its own clock: the Planner's two loops, and routines.
-    private func loopsRoute(_ route: ControlRoute, _ req: HTTPServer.Request) -> HTTPServer.Response {
+    private func loopsRoute(_ route: ControlRoute, _ req: HTTPServer.Request) async -> HTTPServer.Response {
         switch route {
-        case .listRoutines, .listRoutineRuns, .putRoutine, .deleteRoutine, .runRoutine:
+        case .listRoutines, .listRoutineRuns, .putRoutine, .deleteRoutine, .runRoutine,
+             .rehearseRoutine, .cancelFollowUp:
             // 503 from a server no app gave routines to.
             guard let routines else { return .error("This Kiteloop keeps no routines", status: 503) }
-            return RoutineEndpoints(routines: routines).answer(route, req)
+            return await RoutineEndpoints(routines: routines).answer(route, req)
         case .fireHook, .mintHook, .revokeHook:
             return RoutineHookEndpoints(routines: routines, hooks: routineHooks).answer(route, req)
         default:

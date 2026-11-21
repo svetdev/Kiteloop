@@ -415,6 +415,8 @@ Status codes used: 200, 201, 202, 400, 401, 403, 404, 409, 413, 422, 500, 503.
 | PUT | `/v1/routines/{id}` | Add a routine, or replace the one with this id |
 | DELETE | `/v1/routines/{id}` | Remove a routine |
 | POST | `/v1/routines/{id}/run` | Send a routine's prompt now |
+| POST | `/v1/routines/{id}/rehearse` | What a routine would do if its trigger fired now; nothing is sent |
+| DELETE | `/v1/routines/followups/{id}` | Take back a follow-up an agent set |
 | GET | `/v1/routines/runs` | The ledger of firings, newest first |
 | GET | `/v1/tokens` | The scoped tokens: id, name, scope, when minted (control token only) |
 | POST | `/v1/tokens` | Mint a scoped token; the token is in this answer only (control token only) |
@@ -6089,7 +6091,36 @@ alone: a prompt names what it is about.
   is owed only until the next one would have come.
 - **An agent that cannot be reached** — its project is not open, the fleet is
   held for a restart — leaves the occurrence `waiting`, written down once, and
-  it runs when the project opens.
+  it runs when the project opens. A webhook delivery and a follow-up wait the
+  same way.
+
+**What a routine's agent may ask for, and when you hear of a run:**
+
+- **A follow-up.** An agent whose tools include `follow_up` may ask, inside a
+  routine's turn, to be sent a note later — `{"in_minutes": 25, "note": "Check
+  staging stayed green."}`. The follow-up is the routine's: it is sent into the
+  chat it was set in, once, without the routine's check, only while the
+  routine is still armed, and it is refused by the budgets that would refuse
+  the routine. Its turn is charged to the routine and is a line in the ledger
+  carrying `followUp`. Outside a routine's turn the call is refused and nothing
+  is set. Follow-ups are kept in `~/.kiteloop/routine-follow-ups.json`, so they
+  outlive a relaunch, and one that fell due while the Mac slept is sent when it
+  wakes. A follow-up may wait at most 30 days. `GET /v1/routines` lists the
+  ones waiting; [`DELETE /v1/routines/followups/{id}`](#delete-v1routinesfollowupsid)
+  takes one back. No template is given the tool: add `follow_up` to an agent's
+  tools to let it set one.
+- **`notify`.** `each`, the default, announces every finished run as it ends.
+  `quiet` adds a line under the prompt telling the agent to answer `Nothing to
+  report.` when nothing needs you; a run whose reply opens with that line is
+  marked `quiet` in the ledger and announced to nobody. `digest` does the
+  same, and a reply that does report something is marked `held` and kept for
+  the daily digest: one notice, on the Mac and the phone, with a line per
+  report, at the time set in Settings → General (08:00 unless changed). A day
+  with nothing held sends nothing; a Mac asleep at that time delivers late.
+- **What it already said.** A `fresh` routine's new chat opens with what the
+  routine reported in the last day, oldest first — the same thing said run
+  after run as one line with its count — or with its last run when that was
+  longer ago. A `quiet` run is not listed.
 
 ### Routines firing routines
 
@@ -6163,7 +6194,9 @@ curl -s -H "$H" "$B/routines?project=vault"
 
 `project` narrows the list to the routines naming that project. `next` is when
 the routine next falls whether or not it is armed; `lastRun` is null for one
-that has never fired.
+that has never fired. `notify` is `each`, `quiet` or `digest`. `followUps` is
+the follow-ups the routine's agent set that have not been sent, earliest
+first — each `{"id", "routine", "note", "setAt", "due"}` — and empty for most.
 
 **Status:** 200 · 401 · 503 (this Kiteloop keeps no routines)
 
@@ -6182,6 +6215,7 @@ letters, digits and hyphens.
 | `precheck` | no | A shell command run in the project's folder before the turn. Failing, or printing nothing, skips the turn at no model cost; what it prints goes to the agent under the prompt. It has until the routine next falls |
 | `conversation` | no | `continues` (the default, and what a routine saved without the field reads as) sends the prompt into the agent's open chat; `fresh` starts the agent a new chat before each run, opened with a line giving the last started run's time and the first line of its reply. An agent mid-turn gets the prompt in its running chat either way. Absent on a replace keeps the routine's choice; any other value is refused with 400. Every routine is returned with it |
 | `budget` | no | The routine's own ceiling: `{"ceilingUSD": 5, "period": "day"}`. `ceilingUSD` is required and above zero; `period` is `day` (the default) or `month`, the Mac's local calendar day or month; `warnAtFraction` is the share of the ceiling at which the budget counts as nearly spent, above 0 and at most 1 (0.8 when absent); `consequence` is `refuse`, which is also what an absent one reads as — `ask` and `pause` are not yet available for routines and are refused with 400. Once the routine's turns have cost `ceilingUSD` in the current day or month, as the spend ledger has them (`GET /v1/spend?by=routine`), a scheduled or webhook firing is recorded `refused` with a reason such as `routine budget $5.00 per day exhausted ($5.20 spent today)`; Run now is never refused. Absent on a replace keeps the routine's budget; `null` clears it. A routine is returned with `budget` only when it has one |
+| `notify` | no | When you hear of a run: `each` (the default), `quiet` or `digest` — see above. A replacement that does not say keeps what it had; any other value is a problem |
 | `armed` | no | `false` for a new routine. A replacement that does not say keeps what it had |
 
 ```bash
@@ -6234,6 +6268,50 @@ curl -s -X POST -H "$H" $B/routines/morning-brief/run
 
 **Status:** 202 · 401 · 404 (no routine with this id) · 503
 
+### POST /v1/routines/{id}/rehearse
+
+What the routine would do if its trigger fired now. **Nothing is sent and no
+turn starts**: the routine's agent is looked for, its budgets are asked, and
+its check is run in the project's folder — so a check with side effects has
+them here too. No line is added to the ledger.
+
+```bash
+curl -s -X POST -H "$H" $B/routines/pr-watch/rehearse
+```
+
+```json
+{ "wouldSend": false, "verdict": "Would not send: its check found nothing", "why": "its check found nothing",
+  "armed": true, "agentBusy": false, "check": "gh pr list --search review-requested:@me", "checkOutput": "",
+  "text": "Draft a review for each of these." }
+```
+
+| Field | Meaning |
+|---|---|
+| `wouldSend` | Whether a firing by its trigger would reach the agent |
+| `verdict` | The rehearsal in a sentence |
+| `why` | What stands in the way — the agent out of reach, a budget, the check — when something does |
+| `armed` | Whether the routine is armed; an unarmed one that would otherwise send says so in `verdict` |
+| `agentBusy` | The agent is mid-turn, so the prompt would wait behind that turn |
+| `check`, `checkOutput` | The routine's check and what it printed; `checkOutput` is absent when the agent could not be reached, so the check was not run |
+| `text` | What the agent would be sent: the prompt, the check's output, the note a `fresh` chat opens with and the quiet instruction. Absent when the agent cannot be reached. A webhook's body, an event or a watched folder is not in it — a rehearsal has none |
+
+**Status:** 200 · 401 · 404 (no routine with this id) · 503
+
+### DELETE /v1/routines/followups/{id}
+
+Takes back a follow-up before it is sent. The id is the follow-up's, from
+`followUps` in [`GET /v1/routines`](#get-v1routines).
+
+```bash
+curl -s -X DELETE -H "$H" $B/routines/followups/7C1E…
+```
+
+```json
+{ "cancelled": "7C1E…" }
+```
+
+**Status:** 200 · 401 · 404 (no follow-up with this id is waiting) · 503
+
 ### GET /v1/routines/runs
 
 The ledger, newest first. `routine` narrows it to one routine's; `limit` is how
@@ -6254,12 +6332,15 @@ curl -s -H "$H" "$B/routines/runs?routine=pr-watch&limit=5"
 | `started` | The turn began; `finishedAt`, `reply` (the agent's first line) and `costUSD` are filled in when it ends. A start with no `finishedAt` is a turn the app did not see end |
 | `queued` | The agent was mid-turn, so the prompt waits behind that turn |
 | `skipped` | The check failed, timed out or printed nothing; `reason` says which |
-| `refused` | The day's budget, the budget of the routine, its agent or its project, a Run now or webhook call with nobody to send it to, or an event or folder change that would have a routine fire itself or two fire each other ([routines firing routines](#routines-firing-routines)). Final |
+| `refused` | The day's budget, the budget of the routine, its agent or its project, a Run now with nobody to send it to, a follow-up whose routine was disarmed, or an event or folder change that would have a routine fire itself or two fire each other ([routines firing routines](#routines-firing-routines)). Final |
 | `waiting` | The agent could not be reached. The occurrence stays owed and a later line records it running |
 
 **Status:** 200 · 401 · 503
 
-A run a webhook fired carries `hook`, the hook's name, whatever its outcome. A run an event fired carries
+A run a webhook fired carries `hook`, the hook's name, whatever its outcome, and `deliveries` when
+it answers more than one call. A run a follow-up started carries `followUp`, the note. A turn that
+said it had nothing to report carries `quiet: true`; one whose reply is kept for the digest carries
+`held: true`, and `digestedAt` once a digest has carried it. A run an event fired carries
 `event`, the event's kind — also when it was refused because a turn the routine started or led to raised the event. A run a
 watched folder fired carries `watch`, the folder as the trigger writes it, whatever its outcome.
 
@@ -6278,6 +6359,21 @@ the routine's check can skip it, as a scheduled firing would. Answered at once;
 how the turn went is in [`GET /v1/routines/runs`](#get-v1routinesruns), where
 the run names the hook.
 
+**A delivery waits for its turn.** It is written to
+`~/.kiteloop/routine-inbox.json` before anything else. If the routine's agent
+cannot be reached — its project is not open, the fleet is held — the delivery
+stays there, a `waiting` line is written once, and it is sent when the project
+opens, a relaunch in between included. Every delivery waiting when the
+routine's turn starts is answered by **that one turn**, bodies numbered oldest
+first; deliveries that arrive while that turn runs get one turn after it. An
+agent busy with something else gets the prompt in its queue, as before.
+
+**A repeated delivery is taken once.** A sender that names its delivery in
+`Idempotency-Key`, `Webhook-Id` or `X-GitHub-Delivery` — the first of them
+present — is remembered for 30 days per hook: the same id again answers **200**
+with `"duplicate": true` and fires nothing. A delivery with none of these
+headers is always new.
+
 ```bash
 curl -s -X POST -H "X-Kiteloop-Hook-Secret: $SECRET" --data-binary @payload.json $B/hooks/deploys
 ```
@@ -6290,7 +6386,7 @@ A missing secret, a wrong one and a name no hook has all get **the same 401**,
 so a caller without the secret cannot learn which hooks exist. A body over
 **64 KB** answers **413** and sends nothing.
 
-**Status:** 202 · 401 (missing or wrong secret, or no such hook) · 404 (the
+**Status:** 200 (a delivery this hook already took) · 202 · 401 (missing or wrong secret, or no such hook) · 404 (the
 hook's routine has been deleted) · 413 (body over 64 KB) · 503 (this Kiteloop
 keeps no routines or no hooks)
 

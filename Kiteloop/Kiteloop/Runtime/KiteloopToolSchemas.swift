@@ -150,6 +150,19 @@ enum KiteloopToolSchemas {
         ]
     )
 
+    static let followUp = ToolSchema(
+        name: "follow_up",
+        description: "Ask to be sent a note later, in this chat: to look again at something that is not finished yet — a deploy, a reply you are waiting for. Works only inside a routine's turn, and the note is sent only while that routine is armed. You may not be able to see this conversation then, so write the note to stand on its own. End your turn after setting one; do not wait.",
+        inputSchema: [
+            "type": "object",
+            "properties": [
+                "in_minutes": ["type": "integer", "description": "How many minutes from now to be sent the note"],
+                "note": ["type": "string", "description": "What to look at then, and what to do about it"]
+            ],
+            "required": ["in_minutes", "note"]
+        ]
+    )
+
     static let taskCreate = ToolSchema(
         name: "TaskCreate",
         description: "Create a task in the shared task list",
@@ -425,7 +438,7 @@ enum KiteloopToolSchemas {
 
     static let commonAgentTools: [ToolSchema] = [
         messageAgent, broadcastAgents, publishEvent, proposeMemory, askHuman, hireAgent, fireAgent,
-        recallKnowledge, saveKnowledge, taskCreate, taskUpdate, requestMCPServer, startImprovementLoop,
+        recallKnowledge, saveKnowledge, followUp, taskCreate, taskUpdate, requestMCPServer, startImprovementLoop,
         startCleanCodeLoop, startDebate, webNavigate, webScreenshot, webReadText, webConsole, webInspectHead, webListElements,
         webClick, webType, webScroll
     ]

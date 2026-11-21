@@ -54,6 +54,8 @@ package struct RoutineDraft: Equatable, Sendable {
     package var armed = false
     /// Which chat each run's prompt goes into.
     package var conversation = Routine.Conversation.continues
+    /// When the person hears of a run.
+    package var notify = Routine.Notify.each
     /// Whether the routine has a budget of its own.
     package var limitsSpend = false
     /// The budget's ceiling in dollars, as typed.
@@ -89,6 +91,7 @@ package struct RoutineDraft: Equatable, Sendable {
         precheck = routine.precheck ?? ""
         armed = routine.armed
         conversation = routine.conversation ?? .continues
+        notify = routine.notify ?? .each
         read(routine.trigger)
         if let budget = routine.budget { read(budget) }
     }
@@ -175,7 +178,8 @@ package struct RoutineDraft: Equatable, Sendable {
             // A routine saved before there was a choice keeps having none
             // until the choice is changed: nil already means `continues`.
             conversation: conversation == (existing?.conversation ?? .continues) ? existing?.conversation : conversation,
-            budget: budget)
+            budget: budget,
+            notify: notify == (existing?.notify ?? .each) ? existing?.notify : notify)
     }
 
     /// An id for a routine called `name` that none of `taken` has: the name in

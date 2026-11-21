@@ -125,6 +125,12 @@ class ChatViewModel {
     /// queue; the message takes it with it, and one handed back to the input
     /// box or sent as a command gets no turn and tells nobody.
     @ObservationIgnored var queuedTurnObserver: QueuedTurn.Observer?
+    /// What answers a `follow_up` call, for the length of a routine's turn:
+    /// the routine runner sets it when the turn begins and takes it back when
+    /// it ends, so a follow-up is always some armed routine's.
+    @ObservationIgnored var followUpSetter: (@MainActor (String) -> String)?
+    /// What `follow_up` is answered outside a routine's turn.
+    static let noFollowUpHere = "Error: a follow-up can be set only inside a routine's turn. Nothing was set."
     /// Which queued message's turn is about to begin or is running.
     @ObservationIgnored private var queuedTurn = QueuedTurn()
     /// The attachments of the queued or forwarded message `send()` is replaying,
@@ -2784,6 +2790,7 @@ class ChatViewModel {
         case "TaskUpdate": return handleTaskUpdate(input: input)
         case "recall_knowledge": return await handleRecallKnowledge(input: input)
         case "save_knowledge": return await handleSaveKnowledge(input: input)
+        case "follow_up": return followUpSetter?(input) ?? Self.noFollowUpHere
         default: return nil
         }
     }

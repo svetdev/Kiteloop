@@ -109,6 +109,7 @@ extension Routine {
         let trigger = json["trigger"] as? [String: Any] ?? [:]
         let conversation = parseConversation(json["conversation"], existing: existing)
         let budget = parseBudget(json["budget"], existing: existing)
+        let notify = parseNotify(json["notify"], existing: existing)
         let routine = Routine(
             id: id,
             name: json["name"] as? String ?? existing?.name ?? id,
@@ -123,9 +124,10 @@ extension Routine {
             armed: json["armed"] as? Bool ?? existing?.armed ?? false,
             armedAt: existing?.armedAt,
             conversation: conversation.value,
-            budget: budget.value
+            budget: budget.value,
+            notify: notify.value
         )
-        let problems = routine.problems + conversation.problems + budget.problems
+        let problems = routine.problems + conversation.problems + budget.problems + notify.problems
         return problems.isEmpty ? .success(routine) : .failure(Refusal(problems: problems))
     }
 
@@ -135,6 +137,14 @@ extension Routine {
         guard let value else { return (existing?.conversation, []) }
         if let text = value as? String, let conversation = Conversation(rawValue: text) { return (conversation, []) }
         return (existing?.conversation, ["\"conversation\" is \"continues\" or \"fresh\""])
+    }
+
+    /// The `notify` a body gives: absent keeps `existing`'s, and a value that
+    /// is none of the choices is a problem.
+    private static func parseNotify(_ value: Any?, existing: Routine?) -> (value: Notify?, problems: [String]) {
+        guard let value else { return (existing?.notify, []) }
+        if let text = value as? String, let notify = Notify(rawValue: text) { return (notify, []) }
+        return (existing?.notify, ["\"notify\" is \"each\", \"quiet\" or \"digest\""])
     }
 
     /// The `budget` a body gives: absent keeps `existing`'s, `null` clears it,

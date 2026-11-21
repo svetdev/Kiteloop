@@ -249,4 +249,127 @@ final class RoutinesViewTests: XCTestCase {
         XCTAssertGreaterThan(budget, folder)
         XCTAssertGreaterThan(webhook, budget)
     }
+
+    // MARK: - What waits, quiet runs and a rehearsal
+
+    func testAPastRunSaysWhatStartedItAndWhatBecameOfItsReply() {
+        var quiet = run(.started, finished: true, reply: "Nothing to report.")
+        quiet.quiet = true
+        var held = run(.started, finished: true, reply: "Two reviews wait.")
+        held.held = true
+        var carried = held
+        carried.digestedAt = Date()
+        var followUp = run(.started, finished: true, reply: "Staging stayed green.")
+        followUp.followUp = "Check staging."
+        var batch = run(.started, finished: true, reply: "Both deploys finished.")
+        batch.deliveries = 2
+
+        XCTAssertEqual(RoutineCard.historyLine(for: quiet), "Nothing to report")
+        XCTAssertEqual(RoutineCard.historyLine(for: held), "Two reviews wait. · waiting for the digest")
+        XCTAssertEqual(RoutineCard.historyLine(for: carried), "Two reviews wait. · in the digest")
+        XCTAssertEqual(RoutineCard.historyLine(for: followUp), "Follow-up: Staging stayed green.")
+        XCTAssertEqual(RoutineCard.historyLine(for: batch), "2 webhook calls: Both deploys finished.")
+        XCTAssertEqual(RoutineCard.cause(of: run(.started)), "")
+    }
+
+    func testAFollowUpReadsAsWhenItIsDueAndWhatItIsFor() {
+        let due = Date(timeIntervalSince1970: 1_800_001_500)
+        let followUp = RoutineFollowUp(routine: "a", note: "Check staging stayed green.", setAt: due, due: due)
+
+        XCTAssertEqual(RoutineFollowUpList.line(for: followUp),
+                       "Follow-up \(due.formatted(date: .omitted, time: .shortened)) — Check staging stayed green.")
+    }
+
+    /// A card with a follow-up waiting is taller by its line, and the line's
+    /// Cancel names the follow-up it takes back.
+    func testACardDrawsTheFollowUpsItsAgentSet() async throws {
+        let followUp = RoutineFollowUp(id: "f1", routine: "a", note: "Check staging.", setAt: Date(),
+                                       due: Date().addingTimeInterval(600))
+        func card(_ followUps: [RoutineFollowUp]) -> RoutineCard {
+            RoutineCard(routine: routine("a"), next: nil, runs: [], setArmed: { _ in }, runNow: {}, edit: {},
+                        delete: {}, followUps: followUps)
+        }
+        let bare = try await drawnHeight(of: card([]))
+        let waiting = try await drawnHeight(of: card([followUp]))
+        var cancelled: [String] = []
+        let list = RoutineFollowUpList(followUps: [followUp]) { cancelled.append($0) }
+        list.cancel(followUp.id)
+
+        XCTAssertGreaterThan(waiting, bare)
+        XCTAssertEqual(cancelled, ["f1"])
+        let listed = try await drawnHeight(of: list)
+        XCTAssertGreaterThan(listed, 0)
+    }
+
+    /// The rehearsal sheet waits on the check, then shows the verdict with
+    /// the check and the text under it; a rehearsal with neither is shorter.
+    func testARehearsalDrawsItsVerdictItsCheckAndItsText() async throws {
+        let full = RoutineRehearsal(wouldSend: true, armed: true, check: "gh pr list", checkOutput: "#42 Fix it",
+                                    text: "Brief me on the day.")
+        let stopped = RoutineRehearsal(wouldSend: false, why: "project not open in Kiteloop: vault", armed: true)
+
+        let shown = try await drawnHeight(of: RoutineRehearsalResult(rehearsal: full), width: 520)
+        let bare = try await drawnHeight(of: RoutineRehearsalResult(rehearsal: stopped), width: 520)
+        var asked = 0
+        let sheet = RoutineRehearsalSheet(routine: routine("a")) {
+            asked += 1
+            return full
+        }
+        let waiting = try await drawnHeight(of: sheet, width: 560)
+        try await eventually("the rehearsal was asked for") { asked == 1 }
+        let gone = try await drawnHeight(of: RoutineRehearsalSheet(routine: routine("a")) { nil }, width: 560)
+
+        XCTAssertGreaterThan(shown, bare)
+        XCTAssertGreaterThan(waiting, 0)
+        XCTAssertGreaterThan(gone, 0)
+        XCTAssertEqual(RoutineRehearsalResult.checkWords(nil), "Not run: the routine's agent could not be reached.")
+        XCTAssertEqual(RoutineRehearsalResult.checkWords(""), "It printed nothing.")
+        XCTAssertEqual(RoutineRehearsalResult.checkWords("#42"), "#42")
+    }
+
+    /// The page hands a card its routine's follow-ups and opens a rehearsal
+    /// from the card's menu.
+    func testThePageDrawsACardWithItsFollowUps() async throws {
+        let home = try makeTemporaryDirectory(prefix: "routines-page")
+        let runner = RoutineRunner(store: RoutineStore(directory: home))
+        try runner.put(routine("brief"))
+        let page = RoutinesView(runner: runner, projectRoot: URL(fileURLWithPath: "/tmp/work/vault"), agentNames: ["Chief"])
+        let before = try await drawnHeight(of: page.frame(height: 500))
+
+        XCTAssertTrue(runner.setFollowUp(#"{"in_minutes": 30, "note": "Look again."}"#, for: "brief").hasPrefix("Follow-up set."))
+        let after = try await drawnHeight(of: page.frame(height: 500))
+
+        XCTAssertGreaterThan(before, 0)
+        XCTAssertGreaterThan(after, 0)
+        XCTAssertEqual(runner.followUps.map(\.routine), ["brief"])
+    }
+
+    /// The digest's time in Settings reads the stored time, shows the default
+    /// when none is stored, and stores the default as unset.
+    func testTheDigestTimeIsReadFromAndWrittenToTheSettings() async throws {
+        let store = GlobalConfigStore(storageURL: try makeTemporaryDirectory(prefix: "digest").appending(path: "global.json"))
+
+        XCTAssertEqual(RoutineDigestSection.minute(of: nil), 8 * 60)
+        XCTAssertEqual(RoutineDigestSection.minute(of: "18:30"), 18 * 60 + 30)
+        XCTAssertEqual(RoutineDigestSection.minute(of: "soon"), 8 * 60)
+        store.setRoutineDigestAt("18:30")
+        XCTAssertEqual(store.config.routineDigestAt, "18:30")
+        store.setRoutineDigestAt(RoutineDigest.defaultTime)
+        XCTAssertNil(store.config.routineDigestAt)
+        let drawn = try await drawnHeight(of: Form { RoutineDigestSection(globalConfigStore: store) }, width: 520)
+        XCTAssertGreaterThan(drawn, 0)
+    }
+
+    func testADraftKeepsARoutinesNotifyChoiceAndLeavesAnUnsetOneUnset() {
+        var digest = routine("a")
+        digest.notify = .digest
+        var draft = RoutineDraft(routine: routine("b"))
+
+        XCTAssertEqual(RoutineDraft(routine: digest).notify, .digest)
+        XCTAssertEqual(draft.notify, .each)
+        XCTAssertNil(draft.routine(id: "b", project: "vault", existing: routine("b")).notify,
+                     "a routine saved before there was a choice keeps having none")
+        draft.notify = .quiet
+        XCTAssertEqual(draft.routine(id: "b", project: "vault", existing: routine("b")).notify, .quiet)
+    }
 }

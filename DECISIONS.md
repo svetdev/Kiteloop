@@ -492,3 +492,24 @@ Entry format:
 **Why:** An agent's HTTP client gives up after about two minutes and a person may take longer, so answering the card after that only logged `abandoned` and the agent had to ask again, filing a second card. The approved call is exactly what the person read on the card, so applying it without the caller changes nothing about what was consented to. The id is found by listing rather than sent in an early response header because `HTTPServer` writes status, headers and body in one piece: a held response has nothing to send until it is answered. The read is keyed on the credential because the outcome carries the handler's response, which is what that caller — and no other token — would have been sent.
 **Evidence:** `HeldConfigChanges.answer`, `ConfigChangeReader`, `ConfigChangeReport`, `ConfigChangeEndpoints.held`; `HeldConfigChangesTests`, `ConfigChangeReportTests`.
 **Status:** holds — supersedes "answering a card whose caller hung up applies nothing" in [2026-11-17] An agent's configuration change over the API is held, keyed on the credential. The operator token is one credential shared by every agent with Operator tools, so they can read each other's changes. A crash or force quit drops waiting cards without a log line.
+
+## [2026-11-20] A follow-up an agent sets belongs to a routine a person armed
+**Kind:** decision
+**What:** `follow_up` — an agent asking to be sent a note later — works only inside a routine's turn. The follow-up is that routine's: sent only while the routine is armed, refused by the budgets that would refuse the routine, charged to it, and dropped when the routine is. No template lists the tool; an agent has it when a person adds it to that agent's tools.
+**Why:** A follow-up is an agent arranging its own future turn, and a turn that can arrange the next is a loop with no person in it. Tying it to a routine means every such turn is under something a person switched on and can switch off, with a ceiling already on it, and needs no new setting or count.
+**Evidence:** `RoutineFollowUp`, `RoutineRunner.setFollowUp`, `ChatViewModel.noFollowUpHere`; `RoutineRunnerTests` (disarmed lapses, budget refuses), `KiteloopControlServerRoutinesTests` (refused outside a routine's turn).
+**Status:** holds — a person chatting with an agent cannot have it set a follow-up; that would need its own arming.
+
+## [2026-11-20] A webhook delivery is kept before it is a turn; a watched folder's change is not
+**Kind:** decision
+**What:** A call of a routine's webhook is written to `routine-inbox.json` first. It waits for an agent that cannot be reached, every delivery waiting is answered by one turn, and a delivery its sender names twice is taken once, remembered for as long as the ledger keeps a run. Events and watched-folder changes do not go through the inbox.
+**Why:** A webhook comes from outside and its body exists nowhere else, so refusing it lost it. A folder change made while a routine's turn runs in the project is taken for that turn's own doing — a watcher cannot say who changed a file — and is refused so a routine cannot fire itself; holding such a change to replay after the turn would undo that.
+**Evidence:** `RoutineInbox`, `RoutineRunner.drainInbox`; `RoutineInboxTests`, `RoutineRunnerTests.testAHookFiringWithNobodyToSendToWaitsAndIsSentWhenItsAgentCanBeReached`.
+**Status:** holds — a delivery whose routine names an agent that does not exist waits for ever, as a scheduled occurrence does; it shows as `waiting` on `/health`.
+
+## [2026-11-20] A rehearsal stops before the model
+**Kind:** decision
+**What:** Rehearsing a routine looks for its agent, asks its budgets, runs its check and shows the text the agent would be sent. It starts no turn, so it does not show what the agent would answer.
+**Why:** A turn cannot be run "without sending anything": the agent's tools act. What can be shown without side effects of the agent's is everything up to the turn, which is also where most routines fail — a closed project, a spent budget, a check that prints nothing.
+**Evidence:** `RoutineRunner.rehearse`, `RoutineRehearsal`; `RoutineRunnerTests.testARehearsalSaysWhatWouldBeSentAndSendsNothing`.
+**Status:** holds — the check itself is run, so a check with side effects has them in a rehearsal too.

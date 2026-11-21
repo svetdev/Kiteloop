@@ -167,6 +167,10 @@ package enum ControlRoute: Equatable {
     case deleteRoutine(id: String)
     /// `POST /v1/routines/{id}/run` — send its prompt now.
     case runRoutine(id: String)
+    /// `POST /v1/routines/{id}/rehearse` — what it would do now, sending nothing.
+    case rehearseRoutine(id: String)
+    /// `DELETE /v1/routines/followups/{id}` — take back a follow-up an agent set.
+    case cancelFollowUp(id: String)
 
     // Description
     case openAPIDocument
@@ -272,7 +276,8 @@ package enum ControlRoute: Equatable {
              .groomBacklogItem, .moveBacklogItem, .setBacklogItemLane, .fileBacklogItem,
              .pauseAutopilot, .resumeAutopilot, .quiesceFleet, .resumeFleet,
              .approveMemoryProposal, .rejectMemoryProposal, .approveProposal, .dismissProposal,
-             .runRoutine, .fireHook, .startRun, .approveRun, .cancelRun, .steerRun,
+             .runRoutine, .rehearseRoutine, .cancelFollowUp,
+             .fireHook, .startRun, .approveRun, .cancelRun, .steerRun,
              .answerConfigChange:
             return .operate
         case .reorderProjects, .pinProjectDocument, .hireAgent, .updateAgent, .removeAgent,
@@ -319,7 +324,8 @@ package enum ControlRoute: Equatable {
              .reorderProjects, .pinProjectDocument,
              .pauseAutopilot, .resumeAutopilot, .quiesceFleet, .resumeFleet,
              .approveProposal, .dismissProposal,
-             .runRoutine, .fireHook, .startRun, .cancelRun, .steerRun,
+             .runRoutine, .rehearseRoutine, .cancelFollowUp,
+             .fireHook, .startRun, .cancelRun, .steerRun,
              // Human gates: refused for these credentials, never held.
              .approveBacklogItem, .landBacklogItem, .approveRun, .answerConfigChange,
              .answerAgentPlan, .answerAgentQuestion, .answerAgentPermission, .answerAgentChoices,
@@ -532,6 +538,8 @@ package enum ControlRouter {
         Row("PUT",  "/v1/routines/:id")         { .putRoutine(id: $0[0]) },
         Row("DELETE", "/v1/routines/:id")       { .deleteRoutine(id: $0[0]) },
         Row("POST", "/v1/routines/:id/run")     { .runRoutine(id: $0[0]) },
+        Row("POST", "/v1/routines/:id/rehearse") { .rehearseRoutine(id: $0[0]) },
+        Row("DELETE", "/v1/routines/followups/:id") { .cancelFollowUp(id: $0[0]) },
 
         Row("GET",  "/v1/openapi.json")         { _ in .openAPIDocument },
 

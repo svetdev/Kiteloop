@@ -527,6 +527,7 @@
 		F32A7476A6ADF260BA78B7B9 /* examples in Resources */ = {isa = PBXBuildFile; fileRef = 775AF51C1DF64189BCA4091A /* examples */; };
 		F38C6B5ED3C64333B4719075 /* RunScheduling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F1C86CCD13AC3AF6336C017 /* RunScheduling.swift */; };
 		0F31837E9FB813140FE71E55 /* RoutineRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0AD1DCACEA86D4B6A42E48 /* RoutineRunner.swift */; };
+		A1F0C0DE7002F01D00C0FFEE /* RoutineRunner+Waiting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE7002F01D00C0FFEF /* RoutineRunner+Waiting.swift */; };
 		D4767BB637E3D386E64AE11C /* ProjectSpendBudgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 706BAC85CA4783AAC8974FEA /* ProjectSpendBudgets.swift */; };
 		DF3CFDBA69751236696034DE /* AgentFirstTurn.swift in Sources */ = {isa = PBXBuildFile; fileRef = C17F7CBB1CE595F616ED9B2C /* AgentFirstTurn.swift */; };
 		F3A9BF4E5D23D0EFD48E9245 /* KiteloopControlServerSchedulingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A4846B87C61D8C24E83190 /* KiteloopControlServerSchedulingTests.swift */; };
@@ -716,6 +717,7 @@
 		B1A1680BB1654B09E5104671 /* RoutinesViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00624246D4A59149406888DA /* RoutinesViewTests.swift */; };
 		8E248E601D13535DBEBB38FC /* RoutinesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7020135F83662233B78A0870 /* RoutinesView.swift */; };
 		DAB1CF1EC018755B1E2D85A8 /* RoutineCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B28C60C5B7A340CCE299D6D3 /* RoutineCard.swift */; };
+		A1F0C0DE7002F01D00C0FFF0 /* RoutineRehearsalSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE7002F01D00C0FFF1 /* RoutineRehearsalSheet.swift */; };
 		2C41A2DEB9E0ADFF9C2F3E66 /* RoutineEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A470094EEBA04D29AD84FC89 /* RoutineEditorSheet.swift */; };
 /* End PBXBuildFile section */
 
@@ -885,6 +887,7 @@
 		3E2394E17F22ECBB22EC9B62 /* MemoryBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryBrowserView.swift; sourceTree = "<group>"; };
 		3F1C86CCD13AC3AF6336C017 /* RunScheduling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunScheduling.swift; sourceTree = "<group>"; };
 		FE0AD1DCACEA86D4B6A42E48 /* RoutineRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineRunner.swift; sourceTree = "<group>"; };
+		A1F0C0DE7002F01D00C0FFEF /* RoutineRunner+Waiting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoutineRunner+Waiting.swift"; sourceTree = "<group>"; };
 		706BAC85CA4783AAC8974FEA /* ProjectSpendBudgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectSpendBudgets.swift; sourceTree = "<group>"; };
 		C17F7CBB1CE595F616ED9B2C /* AgentFirstTurn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentFirstTurn.swift; sourceTree = "<group>"; };
 		40758D27B5B863E9BD66FB34 /* SettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsUITests.swift; sourceTree = "<group>"; };
@@ -1448,6 +1451,7 @@
 		00624246D4A59149406888DA /* RoutinesViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesViewTests.swift; sourceTree = "<group>"; };
 		7020135F83662233B78A0870 /* RoutinesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesView.swift; sourceTree = "<group>"; };
 		B28C60C5B7A340CCE299D6D3 /* RoutineCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineCard.swift; sourceTree = "<group>"; };
+		A1F0C0DE7002F01D00C0FFF1 /* RoutineRehearsalSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineRehearsalSheet.swift; sourceTree = "<group>"; };
 		A470094EEBA04D29AD84FC89 /* RoutineEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineEditorSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -1698,6 +1702,7 @@
 				136F2EF6822067FDDCB8A514 /* RunQualityJudge.swift */,
 				3F1C86CCD13AC3AF6336C017 /* RunScheduling.swift */,
 				FE0AD1DCACEA86D4B6A42E48 /* RoutineRunner.swift */,
+				A1F0C0DE7002F01D00C0FFEF /* RoutineRunner+Waiting.swift */,
 				706BAC85CA4783AAC8974FEA /* ProjectSpendBudgets.swift */,
 				C17F7CBB1CE595F616ED9B2C /* AgentFirstTurn.swift */,
 				917ECCEF15B9C71E5890CA1E /* RunWorkEvidence.swift */,
@@ -2172,6 +2177,7 @@
 			children = (
 				A470094EEBA04D29AD84FC89 /* RoutineEditorSheet.swift */,
 				B28C60C5B7A340CCE299D6D3 /* RoutineCard.swift */,
+				A1F0C0DE7002F01D00C0FFF1 /* RoutineRehearsalSheet.swift */,
 				7020135F83662233B78A0870 /* RoutinesView.swift */,
 			);
 			path = Routines;
@@ -2676,6 +2682,7 @@
 			files = (
 				2C41A2DEB9E0ADFF9C2F3E66 /* RoutineEditorSheet.swift in Sources */,
 				DAB1CF1EC018755B1E2D85A8 /* RoutineCard.swift in Sources */,
+				A1F0C0DE7002F01D00C0FFF0 /* RoutineRehearsalSheet.swift in Sources */,
 				8E248E601D13535DBEBB38FC /* RoutinesView.swift in Sources */,
 				D7DE27303A37B11546D82CDE /* QuickRepliesSection.swift in Sources */,
 				50C0DE0000000000000000B2 /* SoundSettingsSection.swift in Sources */,
@@ -2871,6 +2878,7 @@
 				71686EE4719268DEF4F073B5 /* RunQualityJudge.swift in Sources */,
 				F38C6B5ED3C64333B4719075 /* RunScheduling.swift in Sources */,
 				0F31837E9FB813140FE71E55 /* RoutineRunner.swift in Sources */,
+				A1F0C0DE7002F01D00C0FFEE /* RoutineRunner+Waiting.swift in Sources */,
 				D4767BB637E3D386E64AE11C /* ProjectSpendBudgets.swift in Sources */,
 				DF3CFDBA69751236696034DE /* AgentFirstTurn.swift in Sources */,
 				88FF61AB05ACCA63248CC6BB /* RunWorkEvidence.swift in Sources */,

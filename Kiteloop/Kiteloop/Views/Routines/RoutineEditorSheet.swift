@@ -122,6 +122,7 @@ struct RoutineEditorFields: View {
             field("Trigger") { RoutineTriggerFields(draft: $draft) }
             precheck
             conversation
+            notify
             field("Budget", note: "Optional. Once its runs have cost this much in the day or the month, the runs it starts by itself are refused until the next one. Run Now still works.") {
                 RoutineBudgetFields(draft: $draft)
             }
@@ -171,6 +172,19 @@ struct RoutineEditorFields: View {
             .labelsHidden()
             .fixedSize()
             .accessibilityIdentifier("routine-editor-conversation")
+        }
+    }
+
+    private var notify: some View {
+        field("Tell me", note: "A routine that may stay quiet is told how to say it found nothing, and such a run is announced to nobody. The digest hands over what your routines reported once a day, at the time set in Settings.") {
+            Picker("Tell me", selection: $draft.notify) {
+                Text("After every run").tag(Routine.Notify.each)
+                Text("Only when there is something to report").tag(Routine.Notify.quiet)
+                Text("In the daily digest").tag(Routine.Notify.digest)
+            }
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityIdentifier("routine-editor-notify")
         }
     }
 

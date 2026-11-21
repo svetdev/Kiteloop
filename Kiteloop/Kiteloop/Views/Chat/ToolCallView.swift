@@ -211,6 +211,7 @@ enum ToolAppearance {
         "publish_event": "bell",
         "recall_knowledge": "brain.head.profile", "save_knowledge": "brain.head.profile",
         "propose_memory": "tray.and.arrow.down",
+        "follow_up": "alarm",
         "hire_agent": "person.badge.plus",
         "fire_agent": "person.badge.minus",
     ]

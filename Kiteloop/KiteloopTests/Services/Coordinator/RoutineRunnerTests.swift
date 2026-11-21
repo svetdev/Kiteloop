@@ -28,6 +28,11 @@ final class RoutineRunnerTests: XCTestCase {
     private var queuedTurn: (@MainActor (Bool) -> Void)?
     /// The project's folder, as the agent reports it.
     private var folder = URL(fileURLWithPath: "/tmp/vault")
+    /// The replies the person was told of, and what answers a `follow_up`
+    /// call while a routine's turn runs.
+    private var announced: [String] = []
+    private var followUp: (@MainActor (String) -> String)?
+    private var digests: [String] = []
 
     private let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -45,9 +50,10 @@ final class RoutineRunnerTests: XCTestCase {
     }
 
     private func brief(armed: Bool = true, precheck: String? = nil,
-                       conversation: Routine.Conversation? = nil) -> Routine {
+                       conversation: Routine.Conversation? = nil, notify: Routine.Notify? = nil) -> Routine {
         Routine(id: "brief", name: "Morning brief", project: "vault", agent: "Chief", prompt: "Write the brief.",
-                trigger: .init(at: "07:00"), precheck: precheck, armed: armed, conversation: conversation)
+                trigger: .init(at: "07:00"), precheck: precheck, armed: armed, conversation: conversation,
+                notify: notify)
     }
 
     /// A started runner holding `routines`, armed as of the clock's reading.
@@ -67,8 +73,11 @@ final class RoutineRunnerTests: XCTestCase {
                 },
                 startFresh: { self.calls.append("fresh") },
                 agentID: self.agentIDs[routine.id],
-                whenQueuedTurnRuns: { self.queuedTurn = $0 }))
+                whenQueuedTurnRuns: { self.queuedTurn = $0 },
+                announce: { self.announced.append($0) },
+                followUps: { self.followUp = $0 }))
         }
+        runner.deliverDigest = { [unowned self] title, body in self.digests.append("\(title)\n\(body)") }
         runner.charge = { [unowned self] cost, _, attribution in
             self.charged.append(cost)
             self.attributions.append(attribution)
@@ -196,17 +205,6 @@ final class RoutineRunnerTests: XCTestCase {
             "Write the brief.",
             "Last run (2026-11-16T07:00:00Z): Three things today.\n\nWrite the brief."
         ])
-    }
-
-    func testARunThatWasSkippedOrRefusedLeavesNoNote() {
-        let at = date(16, 7)
-        for outcome in [RoutineRun.Outcome.skipped, .refused, .queued] {
-            XCTAssertNil(RoutineRunner.note(lastRun: RoutineRun(routine: "brief", scheduledFor: at, at: at,
-                                                                outcome: outcome, reply: "Said something.")))
-        }
-        XCTAssertNil(RoutineRunner.note(lastRun: nil))
-        XCTAssertNil(RoutineRunner.note(lastRun: RoutineRun(routine: "brief", scheduledFor: at, at: at,
-                                                            outcome: .started, reply: "")))
     }
 
     func testAFreshRoutineAfterARefusedRunSendsOnlyThePrompt() async throws {
@@ -557,15 +555,349 @@ final class RoutineRunnerTests: XCTestCase {
         XCTAssertEqual(runner.lastRun(of: "brief")?.hook, "deploys")
     }
 
-    func testAHookFiringWithNobodyToSendToIsRefusedAndNamesTheHook() async throws {
-        unreachable = "no agent 'Chief' in vault"
+    func testAHookFiringWithNobodyToSendToWaitsAndIsSentWhenItsAgentCanBeReached() async throws {
+        unreachable = "project not open in Kiteloop: vault"
+        let runner = try runner([brief(armed: false)])
+
+        await runner.runFromHook("brief", hook: "deploys", body: Data("first".utf8))?.value
+        await runner.runFromHook("brief", hook: "deploys", body: Data("second".utf8))?.value
+
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(runner.runs.map(\.outcome), [.waiting], "written down once, however many wait")
+        XCTAssertEqual(runner.lastRun(of: "brief")?.reason, "project not open in Kiteloop: vault")
+        XCTAssertEqual(runner.lastRun(of: "brief")?.hook, "deploys")
+
+        unreachable = nil
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(sent.count, 1, "one turn answers everything that waited")
+        XCTAssertTrue(sent[0].contains("2 webhook calls fired this routine, oldest first."), sent[0])
+        XCTAssertTrue(sent[0].contains("Call 1. Body of the webhook call that fired this routine:\n\n```\nfirst\n```"), sent[0])
+        XCTAssertTrue(sent[0].contains("Call 2. Body of the webhook call"), sent[0])
+        XCTAssertEqual(runner.lastRun(of: "brief")?.outcome, .started)
+        XCTAssertEqual(runner.lastRun(of: "brief")?.deliveries, 2)
+        XCTAssertTrue(runner.look().isEmpty, "and they are sent once")
+    }
+
+    func testDeliveriesThatArriveDuringTheRoutinesTurnAreAnsweredByOneTurnAfterIt() async throws {
+        let runner = try runner([brief(armed: false)])
+        var arrived = false
+        duringTurn = { [unowned self] in
+            guard !arrived else { return }
+            arrived = true
+            _ = runner.runFromHook("brief", hook: "deploys", body: Data("second".utf8))
+            _ = runner.runFromHook("brief", hook: "deploys", body: Data("third".utf8))
+            XCTAssertEqual(self.sent.count, 1, "neither starts a turn of its own while the first runs")
+        }
+
+        await runner.runFromHook("brief", hook: "deploys", body: Data("first".utf8))?.value
+
+        XCTAssertEqual(sent.count, 2)
+        XCTAssertTrue(sent[1].contains("2 webhook calls fired this routine"), sent[1])
+        XCTAssertEqual(runner.runs.map(\.deliveries), [nil, 2])
+        XCTAssertEqual(runner.runs.last?.json["deliveries"] as? Int, 2)
+    }
+
+    func testADeliveryItsSenderRepeatsIsTakenOnce() async throws {
+        let runner = try runner([brief(armed: false)])
+
+        guard case .taken(let firing) = runner.deliver("brief", hook: "deploys", body: Data(), key: "d-1") else {
+            return XCTFail("a first delivery is taken")
+        }
+        await firing.value
+        guard case .duplicate = runner.deliver("brief", hook: "deploys", body: Data(), key: "d-1") else {
+            return XCTFail("the same key is a repeat")
+        }
+        guard case .noRoutine = runner.deliver("nobody", hook: "deploys", body: Data(), key: "d-2") else {
+            return XCTFail("no routine has that id")
+        }
+
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(runner.runs.count, 1)
+    }
+
+    func testADeliveryThatWaitedOutlivesARelaunch() async throws {
+        unreachable = "project not open in Kiteloop: vault"
+        let first = try runner([brief(armed: false)])
+        await first.runFromHook("brief", hook: "deploys", body: Data("kept".utf8))?.value
+
+        let relaunched = RoutineRunner(store: store, clock: { [unowned self] in self.now },
+                                       calendar: { [calendar] in calendar }, feed: AppEventFeed())
+        relaunched.agent = first.agent
+        relaunched.start()
+        XCTAssertEqual(sent, [], "its project is still closed")
+        unreachable = nil
+        for firing in relaunched.look() { await firing.value }
+
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertTrue(sent[0].contains("```\nkept\n```"), sent[0])
+    }
+
+    func testRemovingARoutineForgetsWhatWaitedForIt() async throws {
+        unreachable = "project not open in Kiteloop: vault"
+        let runner = try runner([brief()])
+        await runner.runFromHook("brief", hook: "deploys", body: Data())?.value
+        XCTAssertTrue(runner.setFollowUp(#"{"in_minutes": 5, "note": "Look again."}"#, for: "brief").hasPrefix("Follow-up set."))
+
+        XCTAssertTrue(try runner.remove("brief"))
+        unreachable = nil
+        now = date(16, 12)
+
+        XCTAssertTrue(runner.look().isEmpty)
+        XCTAssertEqual(runner.followUps, [])
+        XCTAssertEqual(sent, [])
+    }
+
+    // MARK: - A follow-up
+
+    func testAFollowUpSetInsideARoutinesTurnIsSentWhenItFallsDue() async throws {
+        let runner = try runner([brief(precheck: "gh pr list")])
+        var answer = ""
+        duringTurn = { [unowned self] in
+            answer = self.followUp?(#"{"in_minutes": 25, "note": "Check staging stayed green."}"#) ?? "no setter"
+            self.duringTurn = nil
+        }
+        now = date(16, 7)
+        try await withScriptedSubprocesses(ScriptedSubprocessRunner { _ in .init(output: "#42") }) {
+            for firing in runner.look() { await firing.value }
+        }
+
+        XCTAssertEqual(answer, "Follow-up set. At 2026-11-16T07:25:00Z you will be sent this note in this chat, "
+                       + "if the routine is still armed then.")
+        XCTAssertNil(followUp, "taken back when the turn ends, so only a routine's turn can set one")
+        XCTAssertEqual(runner.followUps.map(\.note), ["Check staging stayed green."])
+        XCTAssertEqual(runner.nextWake, date(16, 7, 25))
+        XCTAssertTrue(runner.look().isEmpty, "not before it is due")
+
+        now = date(16, 7, 25)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(sent.last, "A follow-up you set at 2026-11-16T07:00:00Z is due. You asked to be reminded of:"
+                       + "\n\nCheck staging stayed green.", "the note, without the routine's check")
+        let run = try XCTUnwrap(runner.lastRun(of: "brief"))
+        XCTAssertEqual(run.outcome, .started)
+        XCTAssertEqual(run.followUp, "Check staging stayed green.")
+        XCTAssertEqual(run.json["followUp"] as? String, "Check staging stayed green.")
+        XCTAssertNil(run.scheduledFor)
+        XCTAssertEqual(runner.followUps, [])
+        XCTAssertEqual(calls.filter { $0 == "fresh" }, [], "it goes into the chat it was set in")
+        XCTAssertEqual(charged, [0.25, 0.25], "its turn is charged to the routine")
+        XCTAssertEqual(attributions.last?.routine, "brief")
+    }
+
+    func testAFollowUpIsRefusedByTheBudgetsThatBoundItsRoutine() async throws {
+        let runner = try runner([brief()])
+        _ = runner.setFollowUp(#"{"in_minutes": 5, "note": "Look again."}"#, for: "brief")
+        runner.budgetRefusal = { _ in "daily budget $5.00 exhausted ($5.20 spent today)" }
+
+        now = date(16, 6, 5)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(runner.lastRun(of: "brief")?.outcome, .refused)
+        XCTAssertEqual(runner.lastRun(of: "brief")?.reason, "daily budget $5.00 exhausted ($5.20 spent today)")
+        XCTAssertEqual(runner.lastRun(of: "brief")?.followUp, "Look again.")
+    }
+
+    func testAFollowUpLapsesWhenItsRoutineWasDisarmed() async throws {
+        let runner = try runner([brief()])
+        _ = runner.setFollowUp(#"{"in_minutes": 5, "note": "Look again."}"#, for: "brief")
+        try runner.setArmed("brief", false)
+        XCTAssertNil(runner.nextWake, "a disarmed routine's follow-up wakes nothing")
+
+        now = date(16, 6, 5)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(runner.lastRun(of: "brief")?.outcome, .refused)
+        XCTAssertEqual(runner.lastRun(of: "brief")?.reason, RoutineRunner.notArmed)
+        XCTAssertEqual(runner.followUps, [])
+    }
+
+    func testAFollowUpWhoseAgentCannotBeReachedStaysDueAndIsWrittenDownOnce() async throws {
+        let runner = try runner([brief()])
+        _ = runner.setFollowUp(#"{"in_minutes": 5, "note": "Look again."}"#, for: "brief")
+        unreachable = "the fleet is being held for a restart"
+
+        now = date(16, 6, 5)
+        XCTAssertTrue(runner.look().isEmpty)
+        XCTAssertTrue(runner.look().isEmpty)
+
+        XCTAssertEqual(runner.runs.map(\.outcome), [.waiting])
+        XCTAssertEqual(runner.runs.first?.reason, "the fleet is being held for a restart")
+        XCTAssertEqual(runner.followUps.count, 1)
+
+        unreachable = nil
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(runner.followUps, [])
+    }
+
+    func testAFollowUpOutlivesARelaunchAndCanBeTakenBack() async throws {
+        let first = try runner([brief()])
+        _ = first.setFollowUp(#"{"in_minutes": 5, "note": "Look again."}"#, for: "brief")
+
+        let relaunched = RoutineRunner(store: store, clock: { [unowned self] in self.now },
+                                       calendar: { [calendar] in calendar }, feed: AppEventFeed())
+        relaunched.agent = first.agent
+        relaunched.start()
+        let kept = try XCTUnwrap(relaunched.followUps.first)
+
+        XCTAssertEqual(kept.note, "Look again.")
+        XCTAssertTrue(relaunched.cancelFollowUp(kept.id))
+        XCTAssertFalse(relaunched.cancelFollowUp(kept.id))
+        now = date(16, 6, 5)
+        XCTAssertTrue(relaunched.look().isEmpty)
+        XCTAssertEqual(sent, [])
+    }
+
+    func testAFollowUpCallThatCannotStandIsAnsweredWithWhatIsWrong() throws {
         let runner = try runner([brief()])
 
-        await runner.runFromHook("brief", hook: "deploys", body: Data())?.value
+        XCTAssertEqual(runner.setFollowUp(#"{"in_minutes": 5}"#, for: "brief"),
+                       "Error: \"note\" says what to look at, and is required")
+        XCTAssertEqual(runner.followUps, [])
+    }
 
-        XCTAssertEqual(runner.lastRun(of: "brief")?.outcome, .refused)
-        XCTAssertEqual(runner.lastRun(of: "brief")?.reason, "no agent 'Chief' in vault")
-        XCTAssertEqual(runner.lastRun(of: "brief")?.hook, "deploys")
+    func testAFollowUpCanBeSetInsideTheTurnOfAPromptThatWaitedInTheQueue() async throws {
+        let runner = try runner([brief()])
+        busy = true
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+        XCTAssertNil(followUp, "queued is not running")
+
+        queuedTurn?(true)
+        XCTAssertEqual(followUp?(#"{"in_minutes": 10, "note": "Look again."}"#).hasPrefix("Follow-up set."), true)
+        queuedTurn?(false)
+
+        XCTAssertNil(followUp)
+        XCTAssertEqual(runner.followUps.map(\.routine), ["brief"])
+    }
+
+    // MARK: - Quiet runs and the digest
+
+    func testEveryRunIsAnnouncedUnlessTheRoutineAskedToBeQuiet() async throws {
+        turn = RoutineTurn(reply: "Nothing to report.", costUSD: 0)
+        let runner = try runner([brief()])
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(sent, ["Write the brief."], "it is not told how to say nothing")
+        XCTAssertEqual(announced, ["Nothing to report."])
+        XCTAssertNil(runner.lastRun(of: "brief")?.quiet)
+    }
+
+    func testAQuietRoutineIsToldHowToSayNothingAndSuchARunIsAnnouncedToNobody() async throws {
+        turn = RoutineTurn(reply: "Nothing to report.", costUSD: 0)
+        let runner = try runner([brief(notify: .quiet)])
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(sent, ["Write the brief.\n\n" + RoutineQuiet.instruction])
+        XCTAssertEqual(announced, [])
+        XCTAssertEqual(runner.lastRun(of: "brief")?.quiet, true)
+        XCTAssertEqual(runner.lastRun(of: "brief")?.json["quiet"] as? Bool, true)
+
+        turn = RoutineTurn(reply: "CI is failing on the release branch.", costUSD: 0)
+        now = date(17, 7)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(announced, ["CI is failing on the release branch."])
+        XCTAssertNil(runner.lastRun(of: "brief")?.quiet)
+        XCTAssertNil(runner.lastRun(of: "brief")?.held)
+    }
+
+    func testAReplyKeptForTheDigestIsHandedOverOnceWhenItsTimeComesRound() async throws {
+        let runner = try runner([brief(notify: .digest)])
+        runner.digestTime = { "12:30" }
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(announced, [], "kept, not announced")
+        XCTAssertEqual(runner.lastRun(of: "brief")?.held, true)
+        XCTAssertEqual(runner.nextWake, date(16, 12, 30), "the digest's time, ahead of tomorrow's brief")
+        now = date(16, 12)
+        XCTAssertTrue(runner.look().isEmpty)
+        XCTAssertEqual(digests, [])
+
+        now = date(16, 12, 30)
+        _ = runner.look()
+        _ = runner.look()
+
+        XCTAssertEqual(digests, ["Routines: 1 report\nMorning brief: Three things today."])
+        XCTAssertEqual(runner.lastRun(of: "brief")?.digestedAt, date(16, 12, 30))
+        XCTAssertEqual(runner.runs.count, 1, "the run is marked, not written again")
+        XCTAssertEqual(runner.nextWake, date(17, 7))
+        XCTAssertEqual(store.runs(now: now).first?.digestedAt, date(16, 12, 30))
+    }
+
+    func testADigestRoutineWithNothingToReportHoldsNothing() async throws {
+        turn = RoutineTurn(reply: "**Nothing to report.**", costUSD: 0)
+        let runner = try runner([brief(notify: .digest)])
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+        now = date(17, 8)
+        _ = runner.look()
+
+        XCTAssertEqual(digests, [], "a day with nothing to report sends nothing")
+        XCTAssertEqual(announced, [])
+        XCTAssertEqual(runner.runs.first?.quiet, true)
+    }
+
+    // MARK: - A rehearsal
+
+    func testARehearsalSaysWhatWouldBeSentAndSendsNothing() async throws {
+        let runner = try runner([brief(armed: false, precheck: "gh pr list", notify: .quiet)])
+        runner.budgetRefusal = { _ in nil }
+
+        let rehearsal = try await withScriptedSubprocesses(ScriptedSubprocessRunner { _ in .init(output: "#42 Fix it\n") }) {
+            await runner.rehearse("brief")
+        }
+
+        XCTAssertEqual(rehearsal, RoutineRehearsal(
+            wouldSend: true, armed: false, check: "gh pr list", checkOutput: "#42 Fix it",
+            text: "Write the brief.\n\nOutput of this routine's check (`gh pr list`):\n\n```\n#42 Fix it\n```\n\n"
+                + RoutineQuiet.instruction))
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(runner.runs, [], "a rehearsal is not a firing")
+    }
+
+    func testARehearsalNamesWhatStandsInTheWay() async throws {
+        let runner = try runner([brief(precheck: "gh pr list")])
+        let nothing = try await withScriptedSubprocesses(ScriptedSubprocessRunner { _ in .init(output: "") }) {
+            await runner.rehearse("brief")
+        }
+        XCTAssertEqual(nothing?.wouldSend, false)
+        XCTAssertEqual(nothing?.why, "its check found nothing")
+        XCTAssertEqual(nothing?.checkOutput, "")
+
+        runner.budgetRefusal = { _ in "daily budget $5.00 exhausted ($5.20 spent today)" }
+        busy = true
+        let spent = try await withScriptedSubprocesses(ScriptedSubprocessRunner { _ in .init(output: "#42") }) {
+            await runner.rehearse("brief")
+        }
+        XCTAssertEqual(spent?.why, "daily budget $5.00 exhausted ($5.20 spent today)")
+        XCTAssertEqual(spent?.agentBusy, true)
+
+        unreachable = "no agent 'Chief' in vault"
+        let nobody = await runner.rehearse("brief")
+        XCTAssertEqual(nobody, RoutineRehearsal(wouldSend: false, why: "no agent 'Chief' in vault", armed: true,
+                                                check: "gh pr list"))
+        let missing = await runner.rehearse("nobody")
+        XCTAssertNil(missing)
+    }
+
+    func testARehearsalOfAFreshRoutineShowsTheNoteItWouldOpenWith() async throws {
+        let runner = try runner([brief(conversation: .fresh)])
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+        calls = []
+
+        let rehearsal = await runner.rehearse("brief")
+
+        XCTAssertEqual(rehearsal?.text, "Last run (2026-11-16T07:00:00Z): Three things today.\n\nWrite the brief.")
+        XCTAssertEqual(calls, [], "no new chat is started for a rehearsal")
     }
 
     func testAHookBodyThatIsNotTextIsNotedAndAnEmptyOneSaysSo() {

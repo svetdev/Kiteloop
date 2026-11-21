@@ -80,6 +80,10 @@ package struct GlobalConfig: Codable, Sendable {
     /// applies (`ConfigChangeGate`). Nil is the shipped default: it does.
     /// Only `false` lets those changes apply at once.
     package var agentAPIChangesNeedApproval: Bool?
+    /// The time of day, `HH:mm`, the routines' digest is delivered — what
+    /// routines that asked for the digest reported since the last one
+    /// (`RoutineDigest`). Nil is the shipped default, `RoutineDigest.defaultTime`.
+    package var routineDigestAt: String?
 
     /// The memberwise init, spelled out: a `package` type's synthesised one is
     /// internal to the package, and the app constructs this.

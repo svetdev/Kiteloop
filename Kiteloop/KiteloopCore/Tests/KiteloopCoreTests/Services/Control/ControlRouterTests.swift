@@ -129,6 +129,8 @@ final class ControlRouterTests: XCTestCase {
             ("PUT",  "/v1/routines/brief",      .putRoutine(id: "brief")),
             ("DELETE", "/v1/routines/brief",    .deleteRoutine(id: "brief")),
             ("POST", "/v1/routines/brief/run",  .runRoutine(id: "brief")),
+            ("POST", "/v1/routines/brief/rehearse", .rehearseRoutine(id: "brief")),
+            ("DELETE", "/v1/routines/followups/f1", .cancelFollowUp(id: "f1")),
             ("GET",  "/v1/tokens",              .listTokens),
             ("POST", "/v1/tokens",              .mintToken),
             ("DELETE", "/v1/tokens/tok-1",      .revokeToken(id: "tok-1")),

@@ -69,7 +69,7 @@ struct RoutineInfo: Decodable, Identifiable, Hashable {
         return body
     }
 
-    private static let listingOnly: Set<String> = ["when", "next", "lastRun"]
+    private static let listingOnly: Set<String> = ["when", "next", "lastRun", "followUps"]
 }
 
 /// `GET /v1/routines/runs`: one firing, as the Mac's ledger keeps it.
@@ -88,6 +88,8 @@ struct RoutineRun: Decodable, Identifiable, Hashable {
     var hook: String?
     var event: String?
     var watch: String?
+    /// What the agent asked to be reminded of, for a run a follow-up it set started.
+    var followUp: String?
 
     /// A turn that started and has not been seen to end.
     var isRunning: Bool { outcome == "started" && finishedAt == nil }
@@ -117,6 +119,7 @@ struct RoutineRun: Decodable, Identifiable, Hashable {
         if let hook { return "webhook \(hook)" }
         if let event { return "event \(event)" }
         if let watch { return "folder \(watch)" }
+        if followUp != nil { return "a follow-up its agent set" }
         return nil
     }
 

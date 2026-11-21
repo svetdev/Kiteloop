@@ -144,6 +144,7 @@ struct AppPreferencesView: View {
             }
 
             SoundSettingsSection()
+            RoutineDigestSection(globalConfigStore: globalConfigStore)
 
             Section("Knowledge Repository") {
                 HStack {

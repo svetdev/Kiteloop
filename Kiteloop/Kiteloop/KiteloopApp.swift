@@ -290,6 +290,13 @@ struct KiteloopApp: App {
         runner.charge = { cost, folder, attribution in
             ledger.charge(costUSD: cost, project: folder.path(percentEncoded: false), attribution: attribution)
         }
+        runner.digestTime = { configStore.config.routineDigestAt }
+        runner.deliverDigest = { title, body in
+            // A banner whether or not the app is in front, as a notice the
+            // person set up is, and the phone's "finished" push.
+            NotificationService.shared.notifyHookFired(ruleID: "routine-digest", title: title, body: body)
+            PushRelay.shared.relay(NotificationItem(agentID: "", type: .complete, title: title, body: body))
+        }
         controlRegistry.projectOpened = { [weak runner] in runner?.look() }
         runner.start()
     }

@@ -13,6 +13,10 @@ struct RoutineCard: View {
     let runNow: () -> Void
     let edit: () -> Void
     let delete: () -> Void
+    /// The follow-ups its agent set that have not been sent, earliest first.
+    var followUps: [RoutineFollowUp] = []
+    var rehearse: () -> Void = {}
+    var cancelFollowUp: (String) -> Void = { _ in }
 
     @State private var showsHistory = false
 
@@ -29,6 +33,7 @@ struct RoutineCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Divider()
             footer
+            if !followUps.isEmpty { RoutineFollowUpList(followUps: followUps, cancel: cancelFollowUp) }
             if showsHistory { history }
         }
         .padding(KiteloopTokens.Spacing.xl)
@@ -75,6 +80,7 @@ struct RoutineCard: View {
         Menu {
             Button("Edit…", action: edit)
             Button("Run Now", action: runNow)
+            Button("Rehearse…", action: rehearse)
             Divider()
             Button("Delete…", role: .destructive, action: delete)
         } label: {
@@ -83,7 +89,7 @@ struct RoutineCard: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Edit, run or delete this routine")
+        .help("Edit, run, rehearse or delete this routine")
         .accessibilityIdentifier("routine-menu-\(routine.id)")
     }
 
@@ -172,7 +178,7 @@ struct RoutineCard: View {
     static func historyLine(for run: RoutineRun) -> String {
         let what: String
         switch run.outcome {
-        case .started: what = spoken(in: run)
+        case .started: what = cause(of: run) + spoken(in: run)
         case .queued: what = "Queued behind a turn"
         case .skipped: what = "Skipped — \(run.reason ?? "its check found nothing")"
         case .refused: what = "Refused — \(run.reason ?? "no reason given")"
@@ -185,8 +191,23 @@ struct RoutineCard: View {
     /// A turn that ran, as what the agent said — or, when it said nothing
     /// that was kept, whether it is still going.
     private static func spoken(in run: RoutineRun) -> String {
-        if let reply = run.reply, !reply.isEmpty { return reply }
+        if run.quiet == true { return "Nothing to report" }
+        if let reply = run.reply, !reply.isEmpty { return reply + digestMark(for: run) }
         return run.finishedAt == nil ? "In progress" : "Finished"
+    }
+
+    /// What started a run that no schedule did, when the line should say:
+    /// a follow-up the agent set, or several webhook calls answered at once.
+    static func cause(of run: RoutineRun) -> String {
+        if run.followUp != nil { return "Follow-up: " }
+        if let deliveries = run.deliveries { return "\(deliveries) webhook calls: " }
+        return ""
+    }
+
+    /// Whether a reply kept for the digest has been handed over yet.
+    private static func digestMark(for run: RoutineRun) -> String {
+        guard run.held == true else { return "" }
+        return run.digestedAt == nil ? " · waiting for the digest" : " · in the digest"
     }
 
     /// The dot beside a run: green for a turn that ran, orange for one held up
