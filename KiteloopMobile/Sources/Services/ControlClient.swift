@@ -62,6 +62,14 @@ struct ControlClient {
         return data
     }
 
+    /// Placed above `get`: lizard reads `get(` as an accessor and counts what
+    /// follows a call of it into the caller.
+    @discardableResult
+    func delete(_ path: String, timeout: TimeInterval = 15) async throws -> [String: Any] {
+        let data = try await run("DELETE", path, timeout: timeout)
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
     /// A GET's bytes as they came — the web preview's PNG.
     func data(_ path: String) async throws -> Data {
         try await run("GET", path)

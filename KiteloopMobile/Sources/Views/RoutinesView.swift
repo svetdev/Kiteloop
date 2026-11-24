@@ -30,6 +30,12 @@ struct RoutinesView: View {
                     ContentUnavailableView("No routines", systemImage: "clock.arrow.2.circlepath",
                                            description: Text("Make one on the Mac, on \(project)'s Routines page, and it appears here."))
                 }
+                if !model.digest.isEmpty {
+                    NavigationLink(value: RoutineDigestRoute(project: project)) {
+                        Label(Self.digestLine(model.digest), systemImage: "tray.full")
+                    }
+                    .accessibilityIdentifier("routines-digest")
+                }
                 ForEach(model.routines) { routine in
                     NavigationLink(value: RoutineDetailRoute(id: routine.id)) { RoutineRow(routine: routine) }
                         .accessibilityIdentifier("routine-\(routine.id)")
@@ -42,12 +48,26 @@ struct RoutinesView: View {
         .navigationDestination(for: RoutineDetailRoute.self) { route in
             RoutineDetailView(model: model, client: client, id: route.id)
         }
+        .navigationDestination(for: RoutineDigestRoute.self) { _ in
+            RoutineDigestView(model: model, client: client)
+        }
         .task {
             model.project = project
             while !Task.isCancelled {
                 await model.refresh(client)
+                await model.loadDigest(client)
                 try? await Task.sleep(for: .seconds(15))
             }
+        }
+    }
+
+    /// The Digest row: how many replies wait for the next one, or that the
+    /// last has been delivered.
+    static func digestLine(_ digest: RoutineDigestPage) -> String {
+        switch digest.waiting.count {
+        case 0: "Digest — delivered"
+        case 1: "Digest — 1 reply waiting"
+        default: "Digest — \(digest.waiting.count) replies waiting"
         }
     }
 }
@@ -74,19 +94,32 @@ struct RoutineRow: View {
     }
 }
 
-/// One routine: the switch that arms it, Run now, what it sends, and its
-/// last firings.
+/// One routine: the switch that arms it, Run now and Rehearse, when its runs
+/// are announced, the follow-ups its agent set, what it sends, and its last
+/// firings.
 struct RoutineDetailView: View {
     let model: RoutinesViewModel
     let client: ControlClient
     let id: String
     @State private var confirmingRun = false
+    @State private var showsRehearsal = false
 
     var body: some View {
         List {
             if let routine = model.routine(id) {
                 notices
                 controls(routine)
+                RoutineNotifySection(routine: routine, isBusy: model.acting == id) { choice in
+                    Task {
+                        await model.setNotify(client, routine, to: choice)
+                        await model.refresh(client)
+                    }
+                }
+                if let followUps = routine.followUps, !followUps.isEmpty {
+                    RoutineFollowUpsSection(followUps: followUps, isBusy: model.acting == id) { followUp in
+                        Task { await model.cancelFollowUp(client, routine, followUp) }
+                    }
+                }
                 facts(routine)
                 if let prompt = routine.prompt {
                     Section("Prompt") { Text(prompt).font(.callout).textSelection(.enabled) }
@@ -104,6 +137,11 @@ struct RoutineDetailView: View {
         }
         .navigationTitle(model.routine(id)?.title ?? id)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showsRehearsal) {
+            if let rehearsal = model.rehearsal {
+                RoutineRehearsalSheet(title: model.routine(id)?.title ?? id, rehearsal: rehearsal)
+            }
+        }
         .refreshable { await reload() }
         .task {
             model.runs = []
@@ -154,6 +192,17 @@ struct RoutineDetailView: View {
             } message: {
                 Text("It runs whether or not the routine is armed, and its budget does not stop it.")
             }
+            Button {
+                Task {
+                    await model.rehearse(client, routine)
+                    showsRehearsal = model.rehearsal != nil
+                }
+            } label: {
+                Label("Rehearse", systemImage: "eye").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .disabled(model.acting == id)
+            .accessibilityIdentifier("routine-rehearse")
         } footer: {
             Text(routine.isArmed ? routine.nextLine() : "Off: it fires only when you run it.")
         }
@@ -181,6 +230,9 @@ struct RoutineDetailView: View {
                     }
                     if let detail = run.detail {
                         Text(detail).font(.caption).foregroundStyle(run.outcome == "refused" ? .orange : .secondary)
+                    }
+                    if let digest = run.digestLine {
+                        Text(digest).font(.caption2).foregroundStyle(.secondary)
                     }
                     Text(run.timeLine()).font(.caption2).foregroundStyle(.tertiary)
                 }

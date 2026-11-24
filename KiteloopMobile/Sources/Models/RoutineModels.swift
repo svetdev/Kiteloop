@@ -26,6 +26,11 @@ struct RoutineInfo: Decodable, Identifiable, Hashable {
     var precheck: String?
     var conversation: String?
     var budget: Budget?
+    /// When its runs are announced: `each`, `quiet` or `digest`.
+    var notify: String?
+    /// What its agent asked to be reminded of and has not been sent yet,
+    /// earliest first.
+    var followUps: [RoutineFollowUp]?
     /// The schedule in words; empty for a routine an event or a folder fires.
     var when: String?
     var next: String?
@@ -59,17 +64,88 @@ struct RoutineInfo: Decodable, Identifiable, Hashable {
         return String(format: "$%.2f per %@", ceiling, budget?.period ?? "day")
     }
 
+    /// When the person hears of its runs; a routine that does not say is told of each.
+    var notifyChoice: RoutineNotify { RoutineNotify(rawValue: notify ?? "") ?? .each }
+
     /// `PUT /v1/routines/{id}` replaces the routine, and a field left out is
-    /// not always kept — a check left out is removed. So arming sends the
-    /// routine back as the Mac listed it, every field it has, with only
-    /// `armed` changed; what the listing adds beside the routine stays out.
-    static func armingBody(listed: [String: Any], armed: Bool) -> [String: Any] {
+    /// not always kept — a check left out is removed. So a change sends the
+    /// routine back as the Mac listed it, every field it has, with only the
+    /// one field changed; what the listing adds beside the routine stays out.
+    static func replacement(listed: [String: Any], setting field: String, to value: Any) -> [String: Any] {
         var body = listed.filter { !(($0.value) is NSNull) && !listingOnly.contains($0.key) }
-        body["armed"] = armed
+        body[field] = value
         return body
     }
 
+    static func armingBody(listed: [String: Any], armed: Bool) -> [String: Any] {
+        replacement(listed: listed, setting: "armed", to: armed)
+    }
+
     private static let listingOnly: Set<String> = ["when", "next", "lastRun", "followUps"]
+}
+
+/// When a routine's runs reach the person.
+enum RoutineNotify: String, CaseIterable, Identifiable {
+    case each, quiet, digest
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .each: "After every run"
+        case .quiet: "Only when there is something to report"
+        case .digest: "In the daily digest"
+        }
+    }
+
+    /// What the choice means, under the picker.
+    var explanation: String {
+        switch self {
+        case .each: "You are told as each run finishes."
+        case .quiet: "A run that has nothing to report is kept in the list below and announced to nobody."
+        case .digest: "Replies are held and delivered together, once a day, at the time set on the Mac."
+        }
+    }
+}
+
+/// Something a routine's agent asked, inside a turn, to be sent later.
+struct RoutineFollowUp: Decodable, Identifiable, Hashable {
+    var id: String
+    var routine: String?
+    var note: String?
+    var setAt: String?
+    var due: String?
+
+    /// When it will be sent, as the list says it.
+    func dueLine(time: (Date) -> String = RoutineStamp.words) -> String {
+        RoutineStamp.date(due).map { "Due \(time($0))" } ?? "Due when its time comes"
+    }
+}
+
+/// `POST /v1/routines/{id}/rehearse`: what the routine would do if its
+/// trigger fired now, found without sending anything.
+struct RoutineRehearsal: Decodable, Hashable {
+    var wouldSend: Bool?
+    var armed: Bool?
+    var agentBusy: Bool?
+    var verdict: String?
+    var why: String?
+    var check: String?
+    var checkOutput: String?
+    var text: String?
+
+    /// The rehearsal in a sentence: the Mac's own, or one made from what it sent.
+    var headline: String {
+        if let verdict, !verdict.isEmpty { return verdict }
+        return wouldSend == true ? "Would send" : "Would not send"
+    }
+
+    /// Reads the Mac's answer; nil when it is not a rehearsal at all.
+    static func read(_ reply: [String: Any]) -> RoutineRehearsal? {
+        guard reply["wouldSend"] != nil || reply["verdict"] != nil,
+              let data = try? JSONSerialization.data(withJSONObject: reply) else { return nil }
+        return try? JSONDecoder().decode(RoutineRehearsal.self, from: data)
+    }
 }
 
 /// `GET /v1/routines/runs`: one firing, as the Mac's ledger keeps it.
@@ -90,6 +166,13 @@ struct RoutineRun: Decodable, Identifiable, Hashable {
     var watch: String?
     /// What the agent asked to be reminded of, for a run a follow-up it set started.
     var followUp: String?
+    /// A turn that said it had nothing to report.
+    var quiet: Bool?
+    /// A reply kept for the daily digest, and when a digest carried it.
+    var held: Bool?
+    var digestedAt: String?
+    /// How many webhook calls the one turn answered, when more than one.
+    var deliveries: Int?
 
     /// A turn that started and has not been seen to end.
     var isRunning: Bool { outcome == "started" && finishedAt == nil }
@@ -97,7 +180,7 @@ struct RoutineRun: Decodable, Identifiable, Hashable {
     /// The outcome the way a person says it.
     var headline: String {
         switch outcome {
-        case "started": isRunning ? "Running" : "Ran"
+        case "started": isRunning ? "Running" : (quiet == true ? "Ran — nothing to report" : "Ran")
         case "queued": "Queued behind the agent's turn"
         case "skipped": "Skipped"
         case "refused": "Refused"
@@ -109,14 +192,21 @@ struct RoutineRun: Decodable, Identifiable, Hashable {
     /// What there is to say under the headline: the agent's first line for a
     /// turn that ran, the reason for one that did not.
     var detail: String? {
+        guard quiet != true else { return nil }
         let text = outcome == "started" ? reply : reason
         guard let text, !text.isEmpty else { return nil }
         return text
     }
 
+    /// Where a reply kept for the digest stands; nil for a run that was not held.
+    var digestLine: String? {
+        guard held == true else { return nil }
+        return digestedAt == nil ? "Waiting for the digest" : "In the digest"
+    }
+
     /// What set it off when that was not its schedule or a person.
     var cause: String? {
-        if let hook { return "webhook \(hook)" }
+        if let hook { return deliveries.map { "\($0) calls of webhook \(hook)" } ?? "webhook \(hook)" }
         if let event { return "event \(event)" }
         if let watch { return "folder \(watch)" }
         if followUp != nil { return "a follow-up its agent set" }
@@ -146,5 +236,32 @@ enum RoutineStamp {
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         return formatter.string(from: date)
+    }
+}
+
+/// A project's digest as a page: every reply kept for it, in full, split into
+/// what the next digest will carry and what one already has.
+struct RoutineDigestPage: Equatable {
+    struct Entry: Identifiable, Equatable {
+        let run: RoutineRun
+        /// The routine's name, or its id when the listing no longer has it.
+        let routine: String
+
+        var id: String { run.id }
+    }
+
+    var waiting: [Entry] = []
+    var delivered: [Entry] = []
+
+    var isEmpty: Bool { waiting.isEmpty && delivered.isEmpty }
+
+    /// The held replies among `runs` that belong to `routines`, in the order given.
+    init(runs: [RoutineRun] = [], routines: [RoutineInfo] = []) {
+        let names = Dictionary(routines.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        for run in runs where run.held == true && !(run.reply ?? "").isEmpty {
+            guard let id = run.routine, let name = names[id] else { continue }
+            let entry = Entry(run: run, routine: name)
+            if run.digestedAt == nil { waiting.append(entry) } else { delivered.append(entry) }
+        }
     }
 }

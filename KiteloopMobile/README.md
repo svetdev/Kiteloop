@@ -63,9 +63,11 @@ new.
 | POST | `/v1/agents/tasks/stop` | Chat | Stop one of them and leave the session going |
 | POST | `/v1/agents` | Projects | Hire an agent into the project |
 | GET | `/v1/routines?project=` | Routines | A project's routines: what fires each, when it next runs, how it last went |
-| GET | `/v1/routines/runs?routine=` | Routines | One routine's last firings |
-| PUT | `/v1/routines/{id}` | Routines | Arm or disarm a routine, sent back whole with `armed` changed |
+| GET | `/v1/routines/runs?routine=` | Routines | One routine's last firings; without `routine`, the ledger the Digest page reads the held replies from |
+| PUT | `/v1/routines/{id}` | Routines | Arm or disarm a routine, or change when its runs are announced, sent back whole with that one field changed |
 | POST | `/v1/routines/{id}/run` | Routines | Send a routine's prompt now |
+| POST | `/v1/routines/{id}/rehearse` | Routines | What a routine would do if its trigger fired now; nothing is sent |
+| DELETE | `/v1/routines/followups/{id}` | Routines | Take back a follow-up the routine's agent set |
 | GET | `/v1/workspace/changes?project=` | Chat, Projects | What the agents have changed so far, before any gate |
 | GET | `/v1/workspace/file?project=&path=` | Chat, Projects | A file a tool line names, or a folder of the project, read-only |
 | GET | `/v1/preview/screenshot?project=` | Projects | The Mac's web preview, as a picture |
