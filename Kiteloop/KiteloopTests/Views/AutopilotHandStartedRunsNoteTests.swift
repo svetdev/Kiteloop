@@ -1,10 +1,11 @@
+import KiteloopCore
 import XCTest
 @testable import Kiteloop
 
 /// Project Settings › Autopilot's note under the autonomy dial: the one pair the
 /// dial reads as Off while a run started by hand still lands itself.
 final class AutopilotHandStartedRunsNoteTests: XCTestCase {
-    private func note(_ work: Bool, _ gate: BacklogAutopilot.ApprovalGate) -> String? {
+    private func note(_ work: Bool, _ gate: ApprovalGate) -> String? {
         AutopilotRunSettingsForm.handStartedRunsNote(autonomousWorkEnabled: work, approvalGate: gate)
     }
 

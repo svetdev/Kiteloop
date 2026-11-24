@@ -63,7 +63,7 @@ final class BacklogAutopilotAutoMergeToggleTests: XCTestCase {
     /// switches. Both on loads as `land`; every other pair — the half-set
     /// ones included — as `propose`, and absent keys as `propose` too.
     func testAnOldConfigLoadsAsLandOnlyWhenBothSwitchesAreOn() throws {
-        let cases: [(json: String, expected: BacklogAutopilot.ApprovalGate)] = [
+        let cases: [(json: String, expected: ApprovalGate)] = [
             (#"{"approveReviewPassedRuns": true, "autoMergeOnApproval": true}"#, .land),
             (#"{"approveReviewPassedRuns": true, "autoMergeOnApproval": false}"#, .propose),
             (#"{"approveReviewPassedRuns": false, "autoMergeOnApproval": true}"#, .propose),

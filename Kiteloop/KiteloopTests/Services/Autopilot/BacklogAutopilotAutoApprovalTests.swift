@@ -302,7 +302,7 @@ final class BacklogAutopilotAutoApprovalTests: XCTestCase {
     /// apart from the other.
     func testEveryRungWritesTheGateAndReadsBack() {
         let autopilot = makeAutopilot(configURL: tempDir.appendingPathComponent("config.json"))
-        let expected: [BacklogAutopilot.Autonomy: (work: Bool, gate: BacklogAutopilot.ApprovalGate)] = [
+        let expected: [BacklogAutopilot.Autonomy: (work: Bool, gate: ApprovalGate)] = [
             .off: (false, .propose), .propose: (true, .propose), .land: (true, .land)
         ]
         for rung in BacklogAutopilot.Autonomy.allCases {

@@ -992,84 +992,12 @@ struct AutopilotView: View {
                     .padding(.vertical, 2)
             }
             ForEach(visibleSpans, id: \.id) { span in
-                spanRow(span, isLast: span.id == lastID)
+                AutopilotSpanRow(span: span, isLast: span.id == lastID)
             }
         }
         .padding(.leading, 20)
         .padding(.trailing, 12)
         .padding(.vertical, 4)
-    }
-
-    private func spanRow(_ span: BacklogAutopilot.ExecutionSpan, isLast: Bool) -> some View {
-        HStack(spacing: 6) {
-            // Tree connector
-            VStack(spacing: 0) {
-                Rectangle()
-                    .fill(.quaternary)
-                    .frame(width: 1, height: 8)
-                Circle()
-                    .fill(spanColor(span))
-                    .frame(width: 6, height: 6)
-                if !isLast {
-                    Rectangle()
-                        .fill(.quaternary)
-                        .frame(width: 1, height: 8)
-                } else {
-                    Spacer().frame(height: 8)
-                }
-            }
-            .frame(width: 6)
-
-            // Node label
-            Text(span.nodeID.capitalized)
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .foregroundStyle(span.isRunning ? .primary : .secondary)
-                .frame(width: 52, alignment: .leading)
-
-            // Agent name
-            Text(span.agentName)
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
-
-            Spacer()
-
-            // Duration
-            if span.isRunning {
-                ProgressView()
-                    .controlSize(.mini)
-                    .scaleEffect(0.6)
-            }
-            Text(formatDuration(span.duration))
-                .font(.system(size: 9, design: .monospaced))
-                .foregroundColor(span.isRunning ? .blue : .gray)
-
-            // Outcome icon
-            if let outcome = span.outcome {
-                switch outcome {
-                case .success:
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 7, weight: .bold))
-                        .foregroundStyle(.green)
-                case .failed:
-                    Image(systemName: "xmark")
-                        .font(.system(size: 7, weight: .bold))
-                        .foregroundStyle(.red)
-                case .running:
-                    EmptyView()
-                }
-            }
-        }
-        .frame(height: 22)
-    }
-
-    private func spanColor(_ span: BacklogAutopilot.ExecutionSpan) -> Color {
-        if span.isRunning { return .blue }
-        switch span.outcome {
-        case .success: return .green
-        case .failed: return .red
-        default: return .gray
-        }
     }
 
     // MARK: - Human approval gate
@@ -1347,7 +1275,7 @@ struct AutopilotView: View {
                 .foregroundStyle(.secondary)
             Spacer()
             branchChip(autopilot.branchLink(for: result.branch))
-            qualityBadge(result.qualityScore.map(BacklogAutopilot.QualityBadge.init(score:)),
+            qualityBadge(result.qualityScore.map(QualityBadge.init(score:)),
                          unavailable: result.judgeUnavailable)
             Text(formatDuration(result.duration))
                 .font(.system(size: 9, design: .monospaced))
@@ -1559,7 +1487,7 @@ struct AutopilotView: View {
                 .lineLimit(1)
             Spacer()
             branchChip(autopilot.branchLink(for: item.branch))
-            qualityBadge(item.qualityScore.map(BacklogAutopilot.QualityBadge.init(score:)),
+            qualityBadge(item.qualityScore.map(QualityBadge.init(score:)),
                          unavailable: item.judgeUnavailable)
             Text(formatDuration(item.duration))
                 .font(.system(size: 9, design: .monospaced))
@@ -1600,7 +1528,7 @@ struct AutopilotView: View {
     /// worktree, and never check anything out. A click that moved the user's HEAD
     /// out from under a running autopilot would be a poor trade for a shortcut.
     @ViewBuilder
-    private func branchChip(_ link: BacklogAutopilot.BranchLink?) -> some View {
+    private func branchChip(_ link: BranchLink?) -> some View {
         if let link {
             Menu {
                 Button("Copy Branch Name") { copyToPasteboard(link.branch) }
@@ -1651,7 +1579,7 @@ struct AutopilotView: View {
     /// diff and a reader acts differently on each, so the one the judge never
     /// looked at must not simply look like a row where the judge is off.
     @ViewBuilder
-    private func qualityBadge(_ badge: BacklogAutopilot.QualityBadge?,
+    private func qualityBadge(_ badge: QualityBadge?,
                               unavailable: RunQualityJudge.Unavailability? = nil,
                               isAggregate: Bool = false) -> some View {
         if let badge {
@@ -1689,7 +1617,7 @@ struct AutopilotView: View {
         }
     }
 
-    private func qualityColor(_ band: BacklogAutopilot.QualityBadge.Band) -> Color {
+    private func qualityColor(_ band: QualityBadge.Band) -> Color {
         switch band {
         case .good: return .green
         case .fair: return .orange

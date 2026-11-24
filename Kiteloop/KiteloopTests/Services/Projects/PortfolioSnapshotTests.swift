@@ -571,13 +571,13 @@ final class PortfolioSnapshotTests: XCTestCase {
     /// project that finished the queue it was given would report the acceptance
     /// that started it as the cause of its own idleness.
     func testAnAcceptedStartIsNotCarriedAsARefusal() {
-        let accepted = BacklogAutopilot.StartOutcome(attempt: 4, refusal: nil, detail: "3 items queued")
+        let accepted = StartOutcome(attempt: 4, refusal: nil, detail: "3 items queued")
 
         XCTAssertNil(PortfolioSnapshot.startRefusal(accepted))
         XCTAssertNil(PortfolioSnapshot.startRefusal(nil), "nothing has asked yet")
         XCTAssertEqual(
             PortfolioSnapshot.startRefusal(
-                BacklogAutopilot.StartOutcome(attempt: 5, refusal: .noRunnableItems, detail: "nope")),
+                StartOutcome(attempt: 5, refusal: .noRunnableItems, detail: "nope")),
             PortfolioSnapshot.StartRefusal(gate: "no-runnable-items", detail: "nope"))
     }
 

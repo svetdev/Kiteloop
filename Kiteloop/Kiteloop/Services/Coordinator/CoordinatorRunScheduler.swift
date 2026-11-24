@@ -859,7 +859,7 @@ final class CoordinatorRunScheduler {
     ///   mistakes it for a per-item verdict worth remembering.
     nonisolated static func outcome(itemID: String,
                                     results: [BacklogAutopilot.ItemResult],
-                                    lastStartOutcome: BacklogAutopilot.StartOutcome? = nil) -> Outcome {
+                                    lastStartOutcome: StartOutcome? = nil) -> Outcome {
         guard lastStartOutcome?.refusal == nil,
               let result = results.first(where: { $0.id == itemID }) else {
             let detail = lastStartOutcome?.refusal == .noRunnableItems ? lastStartOutcome?.detail : nil

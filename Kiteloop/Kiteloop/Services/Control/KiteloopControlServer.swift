@@ -2857,7 +2857,7 @@ final class KiteloopControlServer {
                                                autoMergeOnApproval: merge ?? autopilot.autoMergeOnApproval)
         }
         guard let raw = json["approvalGate"] as? String else { return nil }
-        guard let gate = BacklogAutopilot.ApprovalGate(rawValue: raw) else {
+        guard let gate = ApprovalGate(rawValue: raw) else {
             return .error("\"approvalGate\" must be \"propose\" or \"land\"", status: 400)
         }
         autopilot.approvalGate = gate
@@ -3928,7 +3928,7 @@ final class KiteloopControlServer {
     /// run, and refusing every item against it left projects stuck until the app
     /// was restarted. When there really is one, the refusal names it — "still
     /// busy" with no run id is unfalsifiable from the outside.
-    private func waitOutTail(_ autopilot: BacklogAutopilot) async -> BacklogAutopilot.InFlightRun? {
+    private func waitOutTail(_ autopilot: BacklogAutopilot) async -> InFlightRun? {
         var waitedMs = 0
         var inFlight = await autopilot.inFlightRun()
         while inFlight != nil, waitedMs < Self.busyWaitMilliseconds {
@@ -4080,7 +4080,7 @@ final class KiteloopControlServer {
     /// for everything else. A spent daily budget, a project without agent
     /// sessions, a run already in flight: all conditions of the moment, and the
     /// caller should come back rather than write the item off.
-    static func httpStatus(for outcome: BacklogAutopilot.StartOutcome) -> Int {
+    static func httpStatus(for outcome: StartOutcome) -> Int {
         switch outcome.refusal {
         case .noRunnableItems: return 422
         default: return 409

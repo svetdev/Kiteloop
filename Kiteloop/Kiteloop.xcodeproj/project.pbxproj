@@ -38,7 +38,6 @@
 		0656C0B24A7A48B11A7CA713 /* RecordedInteraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D52577C50F651219331C4654 /* RecordedInteraction.swift */; };
 		066CF871BD878F253AD4CB32 /* BacklogAutopilotCircuitBreakerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA676A6022056C5D6080BC6C /* BacklogAutopilotCircuitBreakerTests.swift */; };
 		067CB37A8C19245BF1347D89 /* AutonomyCeilingBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DAE325839439AAF5D2EB722 /* AutonomyCeilingBox.swift */; };
-		06D53770D7D43EB3096A6A2B /* BacklogAutopilotQualityBadgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8786CDF65E99C8D9FEE94B9F /* BacklogAutopilotQualityBadgeTests.swift */; };
 		079DEA5ECB527A65A9E0414D /* PortfolioPrioritiesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27836078552530872D43A951 /* PortfolioPrioritiesTests.swift */; };
 		082F1A4FF686401E2C0932DC /* KiteloopControlServerBacklogReleaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1B994E769B1158BEF82879 /* KiteloopControlServerBacklogReleaseTests.swift */; };
 		088BD3E2FFE96166E0B9FDB8 /* Phase2CIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DB90602B13E885FBF4E4D09 /* Phase2CIntegrationTests.swift */; };
@@ -719,6 +718,8 @@
 		DAB1CF1EC018755B1E2D85A8 /* RoutineCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B28C60C5B7A340CCE299D6D3 /* RoutineCard.swift */; };
 		A1F0C0DE7002F01D00C0FFF0 /* RoutineRehearsalSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE7002F01D00C0FFF1 /* RoutineRehearsalSheet.swift */; };
 		2C41A2DEB9E0ADFF9C2F3E66 /* RoutineEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A470094EEBA04D29AD84FC89 /* RoutineEditorSheet.swift */; };
+		CC5958B07AD4FDB75D54D03A /* AutopilotSpanRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B76FC8B53A297FF6B8A7493 /* AutopilotSpanRow.swift */; };
+		F8CDF947397FA8B5DE862FC5 /* AutopilotSpanRowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEEA22A0A269129240A715C /* AutopilotSpanRowTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1113,7 +1114,6 @@
 		867C0B9D5B901A2D7570A50E /* NotificationBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationBadge.swift; sourceTree = "<group>"; };
 		870AC2EE4249D1C28F5D548E /* AgentInfoPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentInfoPopover.swift; sourceTree = "<group>"; };
 		871488A73851527C1C38F943 /* TranscriptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptView.swift; sourceTree = "<group>"; };
-		8786CDF65E99C8D9FEE94B9F /* BacklogAutopilotQualityBadgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BacklogAutopilotQualityBadgeTests.swift; sourceTree = "<group>"; };
 		87A0D67B9383687830D140BC /* BacklogItemDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BacklogItemDetailViewModel.swift; sourceTree = "<group>"; };
 		88CE885C59937BC78D3BE576 /* RunWorkEvidenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunWorkEvidenceTests.swift; sourceTree = "<group>"; };
 		89CF4CF32487880476E34E31 /* StreamEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamEvent.swift; sourceTree = "<group>"; };
@@ -1453,6 +1453,8 @@
 		B28C60C5B7A340CCE299D6D3 /* RoutineCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineCard.swift; sourceTree = "<group>"; };
 		A1F0C0DE7002F01D00C0FFF1 /* RoutineRehearsalSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineRehearsalSheet.swift; sourceTree = "<group>"; };
 		A470094EEBA04D29AD84FC89 /* RoutineEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineEditorSheet.swift; sourceTree = "<group>"; };
+		6B76FC8B53A297FF6B8A7493 /* AutopilotSpanRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutopilotSpanRow.swift; sourceTree = "<group>"; };
+		FFEEA22A0A269129240A715C /* AutopilotSpanRowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutopilotSpanRowTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1525,6 +1527,7 @@
 		1988EEB7FE8DC46FE0A5172A /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				FFEEA22A0A269129240A715C /* AutopilotSpanRowTests.swift */,
 				00624246D4A59149406888DA /* RoutinesViewTests.swift */,
 				04FEAC29EEFD3796F0F74CB8 /* ChatViewFollowsTheStreamTests.swift */,
 				7C582C20EC20516077614006 /* FleetDrawerPlannerTests.swift */,
@@ -1785,6 +1788,7 @@
 		721374B39837EC25D3991A9A /* Backlog */ = {
 			isa = PBXGroup;
 			children = (
+				6B76FC8B53A297FF6B8A7493 /* AutopilotSpanRow.swift */,
 				365939BE5640DA3F77F6012E /* AutopilotHistorySummary.swift */,
 				4481F207D99D6F441C5920B4 /* QAStoryboardSheet.swift */,
 				4CAC40F34084319D0FEFB79D /* AutopilotQueueList.swift */,
@@ -2260,7 +2264,6 @@
 				92C68E02A5C9AB1F9582D83C /* BacklogAutopilotGraphBuilderTests.swift */,
 				1DB9DCBF62C39D29CD8B2A1D /* BacklogAutopilotHistoryTests.swift */,
 				18D8E51BA9E8F98085DDC3FF /* BacklogAutopilotPhaseLogTests.swift */,
-				8786CDF65E99C8D9FEE94B9F /* BacklogAutopilotQualityBadgeTests.swift */,
 				11B5F242A8E084B6419AB83D /* BacklogAutopilotReviewRoundsTests.swift */,
 				3C35205CB06A9543FF935460 /* BacklogAutopilotReviewStageStatusTests.swift */,
 				B5C35D2C8F394611B2AA75EC /* BacklogAutopilotNodeAnnouncementTests.swift */,
@@ -2896,6 +2899,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CC5958B07AD4FDB75D54D03A /* AutopilotSpanRow.swift in Sources */,
 				2C41A2DEB9E0ADFF9C2F3E66 /* RoutineEditorSheet.swift in Sources */,
 				DAB1CF1EC018755B1E2D85A8 /* RoutineCard.swift in Sources */,
 				A1F0C0DE7002F01D00C0FFF0 /* RoutineRehearsalSheet.swift in Sources */,
@@ -3175,6 +3179,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F8CDF947397FA8B5DE862FC5 /* AutopilotSpanRowTests.swift in Sources */,
 				B1A1680BB1654B09E5104671 /* RoutinesViewTests.swift in Sources */,
 				A3FE35AA2ED42FB2ABD4FB41 /* ChatViewFollowsTheStreamTests.swift in Sources */,
 				E45CC787B7762E0E989CBC9C /* FleetDrawerPlannerTests.swift in Sources */,
@@ -3276,7 +3281,6 @@
 				215D1DD5BCF2661B0F0AD465 /* BacklogAutopilotGraphBuilderTests.swift in Sources */,
 				4673CC205D2CCC6FE691DB83 /* BacklogAutopilotHistoryTests.swift in Sources */,
 				35EF0F7F8BCD5937952561DB /* BacklogAutopilotPhaseLogTests.swift in Sources */,
-				06D53770D7D43EB3096A6A2B /* BacklogAutopilotQualityBadgeTests.swift in Sources */,
 				341BDE2AD15CD4C36A6BC48D /* BacklogAutopilotReviewRoundsTests.swift in Sources */,
 				66597B83B7215F763F709C96 /* BacklogAutopilotReviewStageStatusTests.swift in Sources */,
 				9304B121281BFC9B0919D611 /* BacklogAutopilotNodeAnnouncementTests.swift in Sources */,

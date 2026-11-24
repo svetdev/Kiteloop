@@ -93,7 +93,7 @@ final class KiteloopControlServerStartRunTests: XCTestCase {
     /// Every other late refusal is a condition of the moment: 409, come back.
     func testALateRefusalAboutTheMomentAnswers409() async throws {
         let autopilot = try registerConfiguredProject()
-        for refusal: BacklogAutopilot.StartOutcome.Refusal in [.paused, .dailyBudget, .sessionCap] {
+        for refusal: StartOutcome.Refusal in [.paused, .dailyBudget, .sessionCap] {
             let release = holdStart(of: autopilot, thenDecide: {
                 $0.stageStartOutcomeForTesting(refusal: refusal, detail: "refused as \(refusal.rawValue)")
             })
@@ -304,14 +304,14 @@ final class KiteloopControlServerStartRunTests: XCTestCase {
     /// it as permanent is *right*, so only the verdicts that really are permanent
     /// may be spelled that way.
     func testOnlyThePickupGatesAreWorthA422() {
-        let permanent = BacklogAutopilot.StartOutcome(attempt: 1, refusal: .noRunnableItems,
+        let permanent = StartOutcome(attempt: 1, refusal: .noRunnableItems,
                                                       detail: "No runnable items selected")
         XCTAssertEqual(KiteloopControlServer.httpStatus(for: permanent), 422)
 
-        for refusal: BacklogAutopilot.StartOutcome.Refusal in
+        for refusal: StartOutcome.Refusal in
             [.runInFlight, .dailyBudget, .sessionCap, .notConfigured, .noWorkerOrReviewer,
              .noBacklog, .noAgentSession, .fleetQuiesced, .paused, .workflowDidNotStart] {
-            let outcome = BacklogAutopilot.StartOutcome(attempt: 1, refusal: refusal, detail: "…")
+            let outcome = StartOutcome(attempt: 1, refusal: refusal, detail: "…")
             XCTAssertEqual(KiteloopControlServer.httpStatus(for: outcome), 409,
                            "\(refusal.rawValue) is a condition of the moment, not a verdict on the item")
         }

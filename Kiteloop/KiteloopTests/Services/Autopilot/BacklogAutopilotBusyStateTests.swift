@@ -61,7 +61,7 @@ final class BacklogAutopilotBusyStateTests: XCTestCase {
     /// With an execution id the summary names the run itself, which is what makes
     /// a stale claim falsifiable from outside the app.
     func testTheSummaryNamesTheRunWhenThereIsOne() {
-        let run = BacklogAutopilot.InFlightRun(itemID: "a1", itemTitle: "A1", executionID: "exec-1")
+        let run = InFlightRun(itemID: "a1", itemTitle: "A1", executionID: "exec-1")
         XCTAssertEqual(run.summary, "running a1 (A1) as run exec-1")
     }
 

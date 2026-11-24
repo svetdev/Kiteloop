@@ -102,7 +102,7 @@ final class BacklogAutopilotNodeAnnouncementTests: XCTestCase {
 
     /// `SpanOutcome` is not `Equatable`, and giving it a conformance only tests
     /// use would be the test writing the code — so read it as a string here.
-    private static func describe(_ outcome: BacklogAutopilot.ExecutionSpan.SpanOutcome?) -> String {
+    private static func describe(_ outcome: ExecutionSpan.SpanOutcome?) -> String {
         switch outcome {
         case .success: return "success"
         case .running: return "running"

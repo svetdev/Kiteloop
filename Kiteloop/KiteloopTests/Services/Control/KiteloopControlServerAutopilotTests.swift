@@ -298,7 +298,7 @@ final class KiteloopControlServerAutopilotTests: XCTestCase {
     /// file does: `land` only when both end up on, a switch the body leaves
     /// out keeping the value the gate gives it now.
     func testPutWithTheOldSwitchesMapsThemOntoTheGate() async throws {
-        typealias Gate = BacklogAutopilot.ApprovalGate
+        typealias Gate = ApprovalGate
         let cases: [(start: Gate, body: [String: Bool], expected: Gate)] = [
             (.propose, ["approveReviewPassedRuns": true, "autoMergeOnApproval": true], .land),
             (.propose, ["approveReviewPassedRuns": true, "autoMergeOnApproval": false], .propose),

@@ -134,7 +134,7 @@ struct PortfolioSnapshot: Sendable, Equatable {
     }
 
     /// The last thing a project's autopilot decided about starting, when it
-    /// decided not to (`BacklogAutopilot.StartOutcome`).
+    /// decided not to (`StartOutcome`).
     ///
     /// Copied out as plain strings rather than carried as the outcome itself:
     /// the snapshot holds no reference to anything it read, and the two fields
@@ -142,7 +142,7 @@ struct PortfolioSnapshot: Sendable, Equatable {
     /// said. Nil on `Project.lastStartRefusal` means the last start was accepted
     /// or none has been asked for, which are both "nothing was refused".
     struct StartRefusal: Sendable, Equatable {
-        /// The gate that refused — `BacklogAutopilot.StartOutcome.Refusal`'s own
+        /// The gate that refused — `StartOutcome.Refusal`'s own
         /// spelling, the same word `logPhase(.runStart, …)` records.
         let gate: String
         /// The gate's own words, verbatim.
@@ -590,7 +590,7 @@ struct PortfolioSnapshot: Sendable, Equatable {
     /// running, and a project that finished the queue it was given would
     /// otherwise report the acceptance that started it as the cause of its
     /// idleness.
-    static func startRefusal(_ outcome: BacklogAutopilot.StartOutcome?) -> StartRefusal? {
+    static func startRefusal(_ outcome: StartOutcome?) -> StartRefusal? {
         guard let outcome, let refusal = outcome.refusal else { return nil }
         return StartRefusal(gate: refusal.rawValue, detail: outcome.detail)
     }

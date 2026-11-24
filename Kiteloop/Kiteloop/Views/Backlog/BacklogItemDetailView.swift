@@ -389,7 +389,7 @@ struct BacklogItemDetailView: View {
     /// The branch a run left behind, with the ways of getting to it behind a
     /// menu — the same chip and the same read-only actions the Autopilot history
     /// rows carry, so a branch offers the same things wherever it is named.
-    private func branchChip(_ link: BacklogAutopilot.BranchLink) -> some View {
+    private func branchChip(_ link: BranchLink) -> some View {
         Menu {
             Button("Copy Branch Name") { copyToPasteboard(link.branch) }
             Button("Copy Checkout Command") { copyToPasteboard("git checkout \(link.branch)") }

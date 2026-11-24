@@ -1,5 +1,6 @@
 import XCTest
-@testable import Kiteloop
+@testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// Covers the quality-score badge the run list shows: how a judge score becomes
 /// a figure and a colour band, how a whole run is summarised from its items, and
@@ -8,10 +9,9 @@ import XCTest
 /// The score is advisory — it never gated anything — so the rules that matter
 /// here are the ones that stop the badge lying: an unscored item must not read
 /// as a zero, and an out-of-range answer must not render as "140".
-@MainActor
-final class BacklogAutopilotQualityBadgeTests: XCTestCase {
+final class QualityBadgeTests: XCTestCase {
 
-    private typealias Badge = BacklogAutopilot.QualityBadge
+    private typealias Badge = QualityBadge
 
     // MARK: - Figure
 
@@ -71,7 +71,7 @@ final class BacklogAutopilotQualityBadgeTests: XCTestCase {
         {"id":"i-1","title":"Task","outcome":"done","duration":12.5}
         """
         let item = try JSONDecoder().decode(
-            BacklogAutopilot.RunRecord.ItemRecord.self, from: Data(json.utf8)
+            AutopilotRunRecord.ItemRecord.self, from: Data(json.utf8)
         )
         XCTAssertNil(item.qualityScore)
     }
@@ -83,20 +83,20 @@ final class BacklogAutopilotQualityBadgeTests: XCTestCase {
         decoder.dateDecodingStrategy = .iso8601
 
         let data = try encoder.encode([runRecord(scores: [0.42])])
-        let decoded = try decoder.decode([BacklogAutopilot.RunRecord].self, from: data)
+        let decoded = try decoder.decode([AutopilotRunRecord].self, from: data)
         XCTAssertEqual(decoded.first?.items.first?.qualityScore ?? 0, 0.42, accuracy: 0.0001)
         XCTAssertEqual(decoded.first?.qualityBadge?.text, "42")
     }
 
     // MARK: - Fixtures
 
-    private func runRecord(scores: [Double?]) -> BacklogAutopilot.RunRecord {
-        BacklogAutopilot.RunRecord(
+    private func runRecord(scores: [Double?]) -> AutopilotRunRecord {
+        AutopilotRunRecord(
             id: "run-1",
             startedAt: Date(),
             completedAt: nil,
             items: scores.enumerated().map { index, score in
-                BacklogAutopilot.RunRecord.ItemRecord(
+                AutopilotRunRecord.ItemRecord(
                     id: "i-\(index)", title: "Task \(index)", outcome: "done",
                     duration: 10, executionID: "e-\(index)", qualityScore: score
                 )

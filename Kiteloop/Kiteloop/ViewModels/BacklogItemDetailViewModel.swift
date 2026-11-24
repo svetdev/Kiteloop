@@ -217,7 +217,7 @@ final class BacklogItemDetailViewModel: Identifiable {
     /// The branch a run left behind, as the history rows present it — the chip
     /// and its menu, resolved against this project's worktrees. Nil where the
     /// run recorded no branch, so a chip always names a ref that existed.
-    func branchLink(for run: ItemRunHistory.Row) -> BacklogAutopilot.BranchLink? {
+    func branchLink(for run: ItemRunHistory.Row) -> BranchLink? {
         BacklogAutopilot.branchLink(branch: run.branch,
                                     projectRoot: autopilot.projectRoot
                                         ?? URL(fileURLWithPath: projectPath))

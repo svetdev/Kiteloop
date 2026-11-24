@@ -103,7 +103,7 @@ struct AutopilotRunSettingsForm: View {
     /// `land` reads as Off, yet a run started by hand still lands itself. nil
     /// for every other pair.
     nonisolated static func handStartedRunsNote(autonomousWorkEnabled: Bool,
-                                                approvalGate: BacklogAutopilot.ApprovalGate) -> String? {
+                                                approvalGate: ApprovalGate) -> String? {
         guard !autonomousWorkEnabled, approvalGate == .land else { return nil }
         return "Unattended runs are off, but a run started by hand is still approved without a person and merged once its review passes."
     }
