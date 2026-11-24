@@ -1,38 +1,38 @@
 import Foundation
-import KiteloopCore
+import KiteloopSettings
 
-struct AgentTemplate: Codable, Identifiable, Sendable {
-    let id: String
-    var name: String
-    var model: String
-    var systemPrompt: String
-    var tools: [String]
-    var denied: [String]
+package struct AgentTemplate: Codable, Identifiable, Sendable {
+    package let id: String
+    package var name: String
+    package var model: String
+    package var systemPrompt: String
+    package var tools: [String]
+    package var denied: [String]
     /// See `Agent.askFirst`.
-    var askFirst: [String] = []
-    var permissionMode: String
-    var subscriptions: [String]
-    var mcpServers: [String]
-    var skills: [String]
-    var description: String
-    var avatar: String?
-    var group: String?
-    var runtimeKind: String?
-    var crossAgentAccess: [String]
-    var operatorToolsEnabled: Bool
+    package var askFirst: [String] = []
+    package var permissionMode: String
+    package var subscriptions: [String]
+    package var mcpServers: [String]
+    package var skills: [String]
+    package var description: String
+    package var avatar: String?
+    package var group: String?
+    package var runtimeKind: String?
+    package var crossAgentAccess: [String]
+    package var operatorToolsEnabled: Bool
     /// See `Agent.controlAccess`.
-    var controlAccess: AgentControlAccess = .whenUnstated
+    package var controlAccess: AgentControlAccess = .whenUnstated
     /// See `Agent.budget`.
-    var budget: SpendBudget?
+    package var budget: SpendBudget?
 
-    static let defaultAvatarEmoji: [String] = [
+    package static let defaultAvatarEmoji: [String] = [
         "🧙‍♂️", "🧙‍♀️", "👺", "👹", "🤖", "🦉", "🐉", "🧛", "🧟", "🦹",
         "🦸", "🧝‍♂️", "🧝‍♀️", "🔮", "⚔️", "🛡️", "🏰", "👾", "🐺", "🦅",
         "🐍", "🕷️", "💀", "👁️", "🌑", "⚡", "🔥", "🌊", "🎨", "🧩",
         "🐛", "🦇", "🐙", "🦂", "🗡️", "🏹"
     ]
 
-    static func customAvatars(projectURL: URL) -> [String] {
+    package static func customAvatars(projectURL: URL) -> [String] {
         let dir = projectURL.appendingPathComponent(".kiteloop/avatars")
         guard let files = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
         return files.filter { name in
@@ -41,7 +41,7 @@ struct AgentTemplate: Codable, Identifiable, Sendable {
         }.sorted()
     }
 
-    init(
+    package init(
         id: String = UUID().uuidString,
         name: String,
         model: String = "sonnet",
@@ -79,7 +79,7 @@ struct AgentTemplate: Codable, Identifiable, Sendable {
 
     /// Forgiving decoder: team.json is hand-editable, so every field except
     /// `name` is optional and falls back to a sensible default.
-    init(from decoder: Decoder) throws {
+    package init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
         name = try container.decode(String.self, forKey: .name)
@@ -105,7 +105,7 @@ struct AgentTemplate: Codable, Identifiable, Sendable {
     }
 
     /// Snapshot of a live agent, for persisting the team back to team.json.
-    init(from agent: Agent) {
+    package init(from agent: Agent) {
         self.init(
             id: agent.id,
             name: agent.name,
@@ -128,11 +128,11 @@ struct AgentTemplate: Codable, Identifiable, Sendable {
         budget = agent.budget
     }
 
-    func instantiateAgent() -> Agent {
+    package func instantiateAgent() -> Agent {
         instantiate(id: UUID().uuidString)
     }
 
-    func instantiateAgentWithFixedID() -> Agent {
+    package func instantiateAgentWithFixedID() -> Agent {
         instantiate(id: id)
     }
 

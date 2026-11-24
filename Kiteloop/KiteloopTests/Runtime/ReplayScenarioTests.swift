@@ -1,3 +1,4 @@
+import KiteloopCore
 import XCTest
 @testable import Kiteloop
 

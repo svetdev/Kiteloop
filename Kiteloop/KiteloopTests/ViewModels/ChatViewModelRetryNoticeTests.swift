@@ -20,7 +20,7 @@ final class ChatViewModelRetryNoticeTests: XCTestCase {
         ]
         if let delayMs { payload["retry_delay_ms"] = delayMs }
         payload["error_status"] = status ?? NSNull()
-        return .system(subtype: "api_retry", payload: payload)
+        return .system(subtype: "api_retry", payload: SystemPayload(payload))
     }
 
     private func turn(_ events: [StreamEvent]) async throws -> ChatViewModel {

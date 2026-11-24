@@ -1,3 +1,4 @@
+import KiteloopCore
 import Foundation
 
 /// What the unattended chip and badge show for one agent that autopilot is

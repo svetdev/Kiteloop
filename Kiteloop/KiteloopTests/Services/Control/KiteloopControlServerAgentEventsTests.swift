@@ -40,7 +40,7 @@ final class KiteloopControlServerAgentEventsTests: XCTestCase {
             "rate_limit_info": ["status": "allowed_warning", "rateLimitType": "five_hour",
                                 "unifiedWindows": ["five_hour": ["utilization": 0.9]]],
         ]
-        runtime.events = [.system(subtype: AgentActivityEvent.rateLimitType, payload: warning),
+        runtime.events = [.system(subtype: AgentActivityEvent.rateLimitType, payload: SystemPayload(warning)),
                           .assistantText("ok"), .result(Self.done("ok"))]
         _ = try await harness.post("/v1/agents/message",
                                    ["project": "alpha", "agent": "Builder", "message": "go", "wait": true], timeout: 30)

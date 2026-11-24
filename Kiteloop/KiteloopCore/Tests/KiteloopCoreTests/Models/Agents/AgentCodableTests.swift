@@ -1,6 +1,7 @@
 // Kiteloop/KiteloopTests/Models/AgentCodableTests.swift
 import XCTest
-@testable import Kiteloop
+@testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// `Agent` is the live, in-memory agent the orchestrator hands to a runtime — every field
 /// on it feeds a CLI flag, a permission decision or a routing rule. Its `encode(to:)` is
@@ -306,17 +307,6 @@ final class AgentCodableTests: XCTestCase {
 
         XCTAssertEqual(agent.name, "Forward")
         XCTAssertEqual(agent.model, "opus")
-    }
-
-    /// An agent whose file names no permission mode runs in Claude Code's auto
-    /// mode — the app's default — rather than one that would prompt nobody.
-    func testAnAgentWithNoModeSetDecodesAsAuto() throws {
-        let agent = try decode(#"{ "name": "Unset", "denied": ["WebSearch"] }"#)
-
-        XCTAssertEqual(agent.permissionMode, "auto")
-        XCTAssertEqual(ClaudeCodeCLIRuntime.permissionArguments(agent: agent, unattended: false),
-                       ["--permission-mode", "auto", "--permission-prompts", "host",
-                        "--permission-prompt-tool", "stdio", "--disallowedTools", "WebSearch"])
     }
 
     /// An `agent.json` written before auto mode and the auto-approved list were

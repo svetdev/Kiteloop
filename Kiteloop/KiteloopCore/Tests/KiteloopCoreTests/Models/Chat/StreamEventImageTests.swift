@@ -1,5 +1,6 @@
 import XCTest
-@testable import Kiteloop
+@testable import KiteloopCore
+@testable import KiteloopAgents
 
 final class StreamEventImageTests: XCTestCase {
     func testParseImageContentBlock() throws {

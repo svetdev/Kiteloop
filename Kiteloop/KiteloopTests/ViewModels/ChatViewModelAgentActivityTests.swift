@@ -130,7 +130,7 @@ final class ChatViewModelAgentActivityTests: XCTestCase {
             "rate_limit_info": ["status": "allowed_warning", "rateLimitType": "five_hour",
                                 "unifiedWindows": ["five_hour": ["utilization": 0.9]]],
         ]
-        let notice = StreamEvent.system(subtype: AgentActivityEvent.rateLimitType, payload: warning)
+        let notice = StreamEvent.system(subtype: AgentActivityEvent.rateLimitType, payload: SystemPayload(warning))
         // A turn ends with its `result`, as a real one does; without it the chat
         // reads the end of the stream as a dropped connection and adds a
         // "Reconnecting…" line of its own.

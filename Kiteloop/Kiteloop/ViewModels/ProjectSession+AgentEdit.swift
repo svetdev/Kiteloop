@@ -1,3 +1,4 @@
+import KiteloopCore
 import Foundation
 
 extension ProjectSession {

@@ -1,3 +1,4 @@
+import KiteloopCore
 import Foundation
 
 /// Which agents hold an unanswered `ask_human` question, and the state each

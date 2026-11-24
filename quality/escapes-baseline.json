@@ -6,28 +6,21 @@
  },
  "entries": [
   {
-   "file": "Kiteloop/Kiteloop/Models/Metrics/ModelPricing.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Metrics/ModelPricing.swift",
    "text": "calendar.timeZone = TimeZone(secondsFromGMT: 0)!",
    "line": 182,
    "escape": "force unwrap",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Models/Chat/StreamEvent.swift",
-   "text": "enum StreamEvent: @unchecked Sendable {",
-   "line": 3,
-   "escape": "unchecked Sendable",
-   "count": 1
-  },
-  {
-   "file": "Kiteloop/Kiteloop/Runtime/AgentRuntime.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Runtime/AgentRuntime.swift",
    "text": "return runtimes[kind] ?? runtimes[.claude]!",
    "line": 101,
    "escape": "force unwrap",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Runtime/AgentRuntime.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Runtime/AgentRuntime.swift",
    "text": "runtimes[.claude]!",
    "line": 109,
    "escape": "force unwrap",

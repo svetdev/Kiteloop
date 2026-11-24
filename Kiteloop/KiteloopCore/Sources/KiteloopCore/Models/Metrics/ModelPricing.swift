@@ -1,38 +1,56 @@
 import Foundation
+import KiteloopAgents
 
 /// What one model costs per million tokens, in the four categories the API bills
 /// separately.
-struct ModelPrice: Codable, Sendable, Equatable {
-    let inputPerMTok: Double
-    let outputPerMTok: Double
+package struct ModelPrice: Codable, Sendable, Equatable {
+    package let inputPerMTok: Double
+    package let outputPerMTok: Double
     /// Cache writes at the 5-minute TTL (1.25× base input). The CLI reports one
     /// `cache_creation_input_tokens` figure without saying which TTL wrote it,
     /// so a 1-hour write (2× base input) is priced here at the 5-minute rate and
     /// the derived cost runs low for it. That is a knowable gap between the
     /// derived figure and the CLI's, which is one of the reasons both are kept.
-    let cacheWritePerMTok: Double
+    package let cacheWritePerMTok: Double
     /// Cache reads (0.1× base input).
-    let cacheReadPerMTok: Double
+    package let cacheReadPerMTok: Double
 
     /// What `usage` costs at these rates.
-    func cost(for usage: TokenUsage) -> Double {
+    package func cost(for usage: TokenUsage) -> Double {
         (Double(usage.inputTokens) * inputPerMTok
             + Double(usage.outputTokens) * outputPerMTok
             + Double(usage.cacheCreationTokens) * cacheWritePerMTok
             + Double(usage.cacheReadTokens) * cacheReadPerMTok) / 1_000_000
     }
+
+    /// The memberwise init, spelled out: a `package` type's synthesised one is
+    /// internal to the package, and the app constructs this.
+    package init(inputPerMTok: Double, outputPerMTok: Double, cacheWritePerMTok: Double, cacheReadPerMTok: Double) {
+        self.inputPerMTok = inputPerMTok
+        self.outputPerMTok = outputPerMTok
+        self.cacheWritePerMTok = cacheWritePerMTok
+        self.cacheReadPerMTok = cacheReadPerMTok
+    }
 }
 
 /// A priced turn or run: the dollars, and everything needed to say how they were
 /// arrived at.
-struct PricedCost: Sendable, Equatable {
-    let usd: Double
+package struct PricedCost: Sendable, Equatable {
+    package let usd: Double
     /// The `ModelPriceTable.Revision.version` the rates came from. Without it a
     /// derived cost is just another un-analysable number — you cannot re-price
     /// history if you cannot say what it was priced at.
-    let priceVersion: String
+    package let priceVersion: String
     /// The table key the reported model resolved to, e.g. `claude-opus-5`.
-    let modelKey: String
+    package let modelKey: String
+
+    /// The memberwise init, spelled out: a `package` type's synthesised one is
+    /// internal to the package, and the app constructs this.
+    package init(usd: Double, priceVersion: String, modelKey: String) {
+        self.usd = usd
+        self.priceVersion = priceVersion
+        self.modelKey = modelKey
+    }
 }
 
 /// The rate card, versioned by effective date.
@@ -52,19 +70,27 @@ struct PricedCost: Sendable, Equatable {
 /// models — Ollama, the Copilot bridge — are deliberately absent: they have no
 /// per-token dollar rate here, and inventing one would be worse than reporting
 /// no derived cost.
-struct ModelPriceTable: Sendable {
+package struct ModelPriceTable: Sendable {
 
     /// One issue of the rate card.
-    struct Revision: Sendable {
+    package struct Revision: Sendable {
         /// Stamped onto every cost derived from it, and onto the metric record.
-        let version: String
+        package let version: String
         /// The first instant these rates apply to.
-        let effectiveFrom: Date
-        let prices: [String: ModelPrice]
+        package let effectiveFrom: Date
+        package let prices: [String: ModelPrice]
+
+        /// The memberwise init, spelled out: a `package` type's synthesised one is
+        /// internal to the package, and the app constructs this.
+        package init(version: String, effectiveFrom: Date, prices: [String: ModelPrice]) {
+            self.version = version
+            self.effectiveFrom = effectiveFrom
+            self.prices = prices
+        }
     }
 
     /// Ascending by `effectiveFrom`.
-    let revisions: [Revision]
+    package let revisions: [Revision]
 
     // MARK: - Lookup
 
@@ -75,12 +101,12 @@ struct ModelPriceTable: Sendable {
     /// compiled, and pricing it at the oldest card on record is a stated
     /// approximation, where refusing to price it at all would just re-create the
     /// blind spot. Nil only for an empty table.
-    func revision(on date: Date) -> Revision? {
+    package func revision(on date: Date) -> Revision? {
         revisions.last { $0.effectiveFrom <= date } ?? revisions.first
     }
 
     /// The rates for `model` on `date`, or nil when the model is not priced here.
-    func price(for model: String, on date: Date) -> (price: ModelPrice, revision: Revision, key: String)? {
+    package func price(for model: String, on date: Date) -> (price: ModelPrice, revision: Revision, key: String)? {
         guard let revision = revision(on: date),
               let key = Self.key(for: model),
               let price = revision.prices[key] else { return nil }
@@ -90,7 +116,7 @@ struct ModelPriceTable: Sendable {
     /// What `usage` costs for `model` at the card in force on `date`. Nil when
     /// the model is not in the table — an unpriced model reports no derived
     /// cost, never $0.
-    func cost(of usage: TokenUsage, model: String, on date: Date) -> PricedCost? {
+    package func cost(of usage: TokenUsage, model: String, on date: Date) -> PricedCost? {
         guard let (price, revision, key) = self.price(for: model, on: date) else { return nil }
         return PricedCost(usd: price.cost(for: usage), priceVersion: revision.version, modelKey: key)
     }
@@ -104,7 +130,7 @@ struct ModelPriceTable: Sendable {
     /// inference profile (`us.anthropic.claude-opus-4-8-v1:0`), and an agent
     /// config may hold nothing but a family alias (`opus`). All three have to
     /// land on the same row.
-    static func key(for model: String) -> String? {
+    package static func key(for model: String) -> String? {
         let lower = model.lowercased()
         if let claudeRange = lower.range(of: "claude") {
             let id = String(lower[claudeRange.lowerBound...])
@@ -175,19 +201,25 @@ struct ModelPriceTable: Sendable {
     // MARK: - The card
 
     /// The table the app prices with.
-    static let current = ModelPriceTable(revisions: [.published2026_08_08, .published2026_09_01])
+    package static let current = ModelPriceTable(revisions: [.published2026_08_08, .published2026_09_01])
 
     fileprivate static func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         return calendar.date(from: DateComponents(year: year, month: month, day: day)) ?? .distantPast
     }
+
+    /// The memberwise init, spelled out: a `package` type's synthesised one is
+    /// internal to the package, and the app constructs this.
+    package init(revisions: [Revision]) {
+        self.revisions = revisions
+    }
 }
 
 extension ModelPriceTable.Revision {
 
     /// The published card as of 2026-08-08, when this table was compiled.
-    static let published2026_08_08 = ModelPriceTable.Revision(
+    package static let published2026_08_08 = ModelPriceTable.Revision(
         version: "2026-08-08",
         effectiveFrom: ModelPriceTable.day(2026, 8, 8),
         prices: basePrices
@@ -196,7 +228,7 @@ extension ModelPriceTable.Revision {
     /// Claude Sonnet 5's introductory pricing ($2/$10) ends 2026-08-31; standard
     /// pricing ($3/$15) applies from 2026-09-01. A scheduled, published change —
     /// and the reason the table is dated rather than a single frozen map.
-    static let published2026_09_01 = ModelPriceTable.Revision(
+    package static let published2026_09_01 = ModelPriceTable.Revision(
         version: "2026-09-01",
         effectiveFrom: ModelPriceTable.day(2026, 9, 1),
         prices: basePrices.merging([

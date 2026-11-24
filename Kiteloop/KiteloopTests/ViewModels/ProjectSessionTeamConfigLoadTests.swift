@@ -1,4 +1,5 @@
 // Kiteloop/KiteloopTests/ViewModels/ProjectSessionTeamConfigLoadTests.swift
+import KiteloopCore
 import XCTest
 @testable import Kiteloop
 

@@ -67,7 +67,7 @@ final class StreamEventSubagentFixtureTests: XCTestCase {
     func testTheRateLimitLineIsASystemNoticeTheActivityParserReads() throws {
         let notices = try Self.fixtureEvents().compactMap { event -> AgentActivityEvent? in
             guard case .system(let subtype, let payload) = event else { return nil }
-            return AgentActivityEvent.parse(subtype: subtype, payload: payload)
+            return AgentActivityEvent.parse(subtype: subtype, payload: payload.json)
         }
         XCTAssertEqual(notices.count, 13, "2 thinking estimates, the rate limit, 2 starts, 2 progresses, 2 updates, 2 notifications, 2 listings")
         XCTAssertTrue(notices.contains { if case .rateLimit = $0 { return true } else { return false } })

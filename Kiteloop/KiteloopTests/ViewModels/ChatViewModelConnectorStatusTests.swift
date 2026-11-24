@@ -25,7 +25,7 @@ final class ChatViewModelConnectorStatusTests: XCTestCase {
     }
 
     private static func turn(opening payload: [String: Any]) -> [StreamEvent] {
-        [.system(subtype: "init", payload: payload),
+        [.system(subtype: "init", payload: SystemPayload(payload)),
          .result(StreamEvent.ResultPayload(
             text: "ok", costUSD: 0.01, durationMs: 1, inputTokens: 1, outputTokens: 1,
             cacheCreationInputTokens: 0, cacheReadInputTokens: 0, sessionID: "s1", permissionDenials: []))]

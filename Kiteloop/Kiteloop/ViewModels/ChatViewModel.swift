@@ -2335,7 +2335,7 @@ class ChatViewModel {
         case .hook(let payload):
             appendHookNote(payload)
         case .system(let subtype, let payload):
-            handleSystemNotice(subtype: subtype, payload: payload)
+            handleSystemNotice(subtype: subtype, payload: payload.json)
         default:
             break
         }

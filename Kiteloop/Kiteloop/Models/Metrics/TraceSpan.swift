@@ -1,3 +1,4 @@
+import KiteloopCore
 import Foundation
 
 struct TraceSpan: Codable, Identifiable, Sendable {
@@ -163,5 +164,27 @@ struct TraceSpan: Codable, Identifiable, Sendable {
         self.type = type
         self.metadata = metadata
         self.children = children
+    }
+}
+
+extension RunTokenUsage {
+    /// Rolls up the turn spans of one run. `spans` is expected to be already
+    /// scoped to the run — this sums whatever it is given.
+    static func rollUp(_ spans: [TraceSpan]) -> RunTokenUsage {
+        let usages = spans.compactMap(\.tokenUsage)
+        let derived = spans.compactMap(\.derivedCostUSD)
+        return RunTokenUsage(
+            usage: usages.isEmpty ? nil : usages.reduce(.zero, +),
+            derivedCostUSD: derived.isEmpty ? nil : derived.reduce(0, +),
+            model: joined(spans.compactMap(\.model)),
+            priceVersion: joined(spans.compactMap(\.priceVersion))
+        )
+    }
+
+    /// The distinct values as one field, in a stable order. Nil when there are
+    /// none, so an absent model never reads as an empty string.
+    private static func joined(_ values: [String]) -> String? {
+        let distinct = Set(values.filter { !$0.isEmpty })
+        return distinct.isEmpty ? nil : distinct.sorted().joined(separator: "+")
     }
 }

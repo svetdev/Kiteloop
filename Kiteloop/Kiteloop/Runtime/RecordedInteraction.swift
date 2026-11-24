@@ -1,3 +1,4 @@
+import KiteloopCore
 import Foundation
 
 /// A complete recorded session — all interactions with one agent, serializable to disk.
@@ -73,7 +74,7 @@ enum CodableStreamEvent: Codable {
     static func from(_ event: StreamEvent) -> CodableStreamEvent {
         switch event {
         case .system(let subtype, let payload):
-            let json = (try? JSONSerialization.data(withJSONObject: payload))
+            let json = (try? JSONSerialization.data(withJSONObject: payload.json))
                 .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
             return .system(subtype: subtype, payloadJSON: json)
         case .thinking(let text, let parent):
@@ -116,7 +117,7 @@ enum CodableStreamEvent: Codable {
             let payload = (try? JSONSerialization.jsonObject(
                 with: Data(payloadJSON.utf8)
             ) as? [String: Any]) ?? ["type": "system", "subtype": subtype]
-            return .system(subtype: subtype, payload: payload)
+            return .system(subtype: subtype, payload: SystemPayload(payload))
         case .thinking(let text, let parent):
             return .thinking(text, parentToolUseID: parent)
         case .assistantText(let text, let parent):

@@ -1,13 +1,6 @@
 import Foundation
-import KiteloopCore
 
-enum RuntimeKind: String, Codable, Sendable, CaseIterable {
-    case claude
-    case copilot
-    case ollama
-}
-
-enum ResumeStrategy: Sendable {
+package enum ResumeStrategy: Sendable {
     case fresh
     case resume(sessionID: String)
     case fork(sessionID: String)
@@ -17,20 +10,27 @@ enum ResumeStrategy: Sendable {
 /// How a session about to be started will be driven — everything a runtime may
 /// need at spawn time that isn't the agent, the directory or the resume
 /// strategy.
-struct SessionOptions: Sendable, Equatable {
+package struct SessionOptions: Sendable, Equatable {
     /// True when no human is at the other end: an autopilot worker or reviewer,
     /// or a one-shot headless call. `ClaudeCodeCLIRuntime` reads it to decide
     /// whether the spawned CLI keeps its own memory — see
     /// `ClaudeCodeCLIRuntime.sessionEnvironment(_:unattended:)`.
-    var unattended: Bool = false
+    package var unattended: Bool = false
     /// True for a session whose mode promises to ask
     /// (`PermissionPrompt.asksBeforeListedTools`) and that a person attends:
     /// it is spawned without the agent's built-in tools approved ahead of
     /// time. Fixed at spawn — the flag cannot be taken back from a process.
-    var asksBeforeListedTools: Bool = false
+    package var asksBeforeListedTools: Bool = false
+
+    /// The memberwise init, spelled out: a `package` type's synthesised one is
+    /// internal to the package, and the app constructs this.
+    package init(unattended: Bool = false, asksBeforeListedTools: Bool = false) {
+        self.unattended = unattended
+        self.asksBeforeListedTools = asksBeforeListedTools
+    }
 }
 
-protocol AgentRuntime: Sendable {
+package protocol AgentRuntime: Sendable {
     func startSession(agent: Agent, cwd: URL, strategy: ResumeStrategy) async throws -> AgentSession
     /// The same, for a caller that knows how the session will be driven.
     ///
@@ -66,25 +66,25 @@ protocol AgentRuntime: Sendable {
 }
 
 extension AgentRuntime {
-    func startSession(agent: Agent, cwd: URL, strategy: ResumeStrategy, options: SessionOptions) async throws -> AgentSession {
+    package func startSession(agent: Agent, cwd: URL, strategy: ResumeStrategy, options: SessionOptions) async throws -> AgentSession {
         try await startSession(agent: agent, cwd: cwd, strategy: strategy)
     }
 
-    func unpromptedTurns(of session: AgentSession) -> AsyncStream<AsyncStream<StreamEvent>> {
+    package func unpromptedTurns(of session: AgentSession) -> AsyncStream<AsyncStream<StreamEvent>> {
         AsyncStream { $0.finish() }
     }
 
-    func permissionPrompts(of session: AgentSession) -> AsyncStream<PermissionPrompt.Line> {
+    package func permissionPrompts(of session: AgentSession) -> AsyncStream<PermissionPrompt.Line> {
         AsyncStream { $0.finish() }
     }
 
-    func sendControl(_ line: String, to session: AgentSession) {}
+    package func sendControl(_ line: String, to session: AgentSession) {}
 
-    func startSession(agent: Agent, cwd: URL) async throws -> AgentSession {
+    package func startSession(agent: Agent, cwd: URL) async throws -> AgentSession {
         try await startSession(agent: agent, cwd: cwd, strategy: .fresh)
     }
 
-    func startSession(agent: Agent, cwd: URL, resumeSessionID: String?, forkSession: Bool) async throws -> AgentSession {
+    package func startSession(agent: Agent, cwd: URL, resumeSessionID: String?, forkSession: Bool) async throws -> AgentSession {
         let strategy: ResumeStrategy
         if let sessionID = resumeSessionID {
             strategy = forkSession ? .fork(sessionID: sessionID) : .resume(sessionID: sessionID)
@@ -94,27 +94,35 @@ extension AgentRuntime {
         return try await startSession(agent: agent, cwd: cwd, strategy: strategy)
     }
 
-    func startSession(agent: Agent, cwd: URL, resumeSessionID: String?) async throws -> AgentSession {
+    package func startSession(agent: Agent, cwd: URL, resumeSessionID: String?) async throws -> AgentSession {
         try await startSession(agent: agent, cwd: cwd, resumeSessionID: resumeSessionID, forkSession: false)
     }
 
-    func send(_ message: String, to session: AgentSession) -> AsyncStream<StreamEvent> {
+    package func send(_ message: String, to session: AgentSession) -> AsyncStream<StreamEvent> {
         send(message, attachments: [], to: session)
     }
 }
 
-struct AgentSession: Identifiable, Sendable {
-    let id: String
-    let agentID: String
-    let startedAt: Date
+package struct AgentSession: Identifiable, Sendable {
+    package let id: String
+    package let agentID: String
+    package let startedAt: Date
+
+    /// The memberwise init, spelled out: a `package` type's synthesised one is
+    /// internal to the package, and the app constructs this.
+    package init(id: String, agentID: String, startedAt: Date) {
+        self.id = id
+        self.agentID = agentID
+        self.startedAt = startedAt
+    }
 }
 
-enum RuntimeError: LocalizedError {
+package enum RuntimeError: LocalizedError {
     case sessionNotFound
     case processSpawnFailed(String)
     case processNotRunning
 
-    var errorDescription: String? {
+    package var errorDescription: String? {
         switch self {
         case .sessionNotFound: return "Agent session not found"
         case .processSpawnFailed(let msg): return "Failed to spawn process: \(msg)"
@@ -124,27 +132,31 @@ enum RuntimeError: LocalizedError {
 }
 
 @MainActor
-class RuntimeRegistry {
+package class RuntimeRegistry {
     private var runtimes: [RuntimeKind: any AgentRuntime] = [:]
 
-    func register(_ kind: RuntimeKind, runtime: any AgentRuntime) {
+    package func register(_ kind: RuntimeKind, runtime: any AgentRuntime) {
         runtimes[kind] = runtime
     }
 
-    func runtime(for agent: Agent) -> any AgentRuntime {
+    package func runtime(for agent: Agent) -> any AgentRuntime {
         let kind = agent.resolvedRuntimeKind
         return runtimes[kind] ?? runtimes[.claude]!
     }
 
-    func runtime(for kind: RuntimeKind) -> (any AgentRuntime)? {
+    package func runtime(for kind: RuntimeKind) -> (any AgentRuntime)? {
         runtimes[kind]
     }
 
-    var defaultRuntime: any AgentRuntime {
+    package var defaultRuntime: any AgentRuntime {
         runtimes[.claude]!
     }
 
-    var hasRuntime: Bool {
+    package var hasRuntime: Bool {
         !runtimes.isEmpty
     }
+
+    /// The memberwise init, spelled out: a `package` type's synthesised one is
+    /// internal to the package, and the app constructs this.
+    package init() {}
 }

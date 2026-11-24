@@ -1,76 +1,76 @@
 import Foundation
-import KiteloopCore
+import KiteloopSettings
 
-struct Agent: Identifiable, Codable, Equatable {
-    let id: String
-    var name: String
-    var model: String
-    var systemPrompt: String
-    var tools: [String]
-    var denied: [String]
+package struct Agent: Identifiable, Codable, Equatable {
+    package let id: String
+    package var name: String
+    package var model: String
+    package var systemPrompt: String
+    package var tools: [String]
+    package var denied: [String]
     /// Calls this agent always stops to ask a person about, in every
     /// permission mode — rules in the CLI's own spelling, `Bash(gh pr comment:*)`
     /// or an MCP tool's name. This is how an agent drafts a message and a
     /// person sends it: the call opens a card, and nothing remembers a yes.
     /// A session nobody attends has the call refused instead.
-    var askFirst: [String] = []
-    var permissionMode: String
-    var subscriptions: [String]
-    var mcpServers: [String]
-    var skills: [String]
-    var avatar: String?
-    var group: String?
-    var effort: String?
-    var maxBudgetUSD: Double?
-    var thinkingEnabled: Bool
-    var thinkingBudget: Int?
-    var crossAgentAccess: [String]
-    var canAcceptDelegation: Bool
-    var runtimeKind: String?
-    var workspacePath: String?
-    var mcpConfigPath: String?
+    package var askFirst: [String] = []
+    package var permissionMode: String
+    package var subscriptions: [String]
+    package var mcpServers: [String]
+    package var skills: [String]
+    package var avatar: String?
+    package var group: String?
+    package var effort: String?
+    package var maxBudgetUSD: Double?
+    package var thinkingEnabled: Bool
+    package var thinkingBudget: Int?
+    package var crossAgentAccess: [String]
+    package var canAcceptDelegation: Bool
+    package var runtimeKind: String?
+    package var workspacePath: String?
+    package var mcpConfigPath: String?
     /// Grants this agent the operator-scoped control-API token at spawn — its
     /// environment carries `KITELOOP_OPERATOR_TOKEN` and `KITELOOP_CONTROL_URL`,
     /// plus a bundled knowledge note on how to use them. Off by default: this is
     /// the same consent pattern as autonomous work, since the token authorizes
     /// everything the control API does except resolving the human gate.
-    var operatorToolsEnabled: Bool
+    package var operatorToolsEnabled: Bool
     /// Which credential that grant is: the operator token, or a token that can
     /// only read (`AgentControlAccess`). Decides nothing while the grant is off.
-    var controlAccess: AgentControlAccess = .whenUnstated
+    package var controlAccess: AgentControlAccess = .whenUnstated
     /// The share of the context window, 50–95, at which this agent compacts
     /// itself after a turn (`ContextFillPolicy`). Nil — the default — is off.
-    var contextCompactPercent: Int?
+    package var contextCompactPercent: Int?
     /// A ceiling on what this agent may spend in a day or a month, whatever
     /// started the turn, read off the spend ledger (`OwnedSpendBudget`). At
     /// the ceiling, unattended work that would use the agent is refused; a
     /// person typing in its chat is told once and never refused. Nil — the
     /// default — is no ceiling. Not the per-session `maxBudgetUSD`.
-    var budget: SpendBudget?
+    package var budget: SpendBudget?
     /// Set when this agent is an ephemeral **aside** — a second agent forked
     /// from another's live session so the human can question it without
     /// spending the source's context. Holds the source agent's id.
     ///
     /// Non-nil is what makes an agent ephemeral: it is kept out of `team.json`,
     /// out of the autopilot pickers, and it dies with the app.
-    var asideOfAgentID: String?
+    package var asideOfAgentID: String?
     /// The turn budget this agent's next session is spawned with — an autopilot
     /// worker's, derived from its project's runs, set for the length of a run.
     /// Nil leaves the runtime's own. Never persisted: not in `CodingKeys`.
-    var maxTurns: Int?
-    var state: AgentState
+    package var maxTurns: Int?
+    package var state: AgentState
 
     /// True for an ephemeral aside — see `asideOfAgentID`.
-    var isAside: Bool { asideOfAgentID != nil }
+    package var isAside: Bool { asideOfAgentID != nil }
 
-    enum AgentState: String, Codable {
+    package enum AgentState: String, Codable {
         case idle
         case working
         case waitingForHuman
         case crashed
     }
 
-    var resolvedRuntimeKind: RuntimeKind {
+    package var resolvedRuntimeKind: RuntimeKind {
         if let explicit = RuntimeKind(rawValue: runtimeKind ?? "") { return explicit }
         let ollamaModels = ["llama3.1", "llama3.2", "qwen2.5-coder", "llama3.1:70b",
                             "mistral", "codellama", "deepseek-coder", "phi3"]
@@ -79,7 +79,7 @@ struct Agent: Identifiable, Codable, Equatable {
         return .claude
     }
 
-    init(id: String, name: String, model: String, systemPrompt: String, tools: [String], denied: [String], permissionMode: String, subscriptions: [String] = [], mcpServers: [String] = [], skills: [String] = [], avatar: String? = nil, group: String? = nil, effort: String? = nil, maxBudgetUSD: Double? = nil, thinkingEnabled: Bool = false, thinkingBudget: Int? = nil, crossAgentAccess: [String] = [], canAcceptDelegation: Bool = false, runtimeKind: String? = nil, workspacePath: String? = nil, mcpConfigPath: String? = nil, operatorToolsEnabled: Bool = false, asideOfAgentID: String? = nil, state: AgentState) {
+    package init(id: String, name: String, model: String, systemPrompt: String, tools: [String], denied: [String], permissionMode: String, subscriptions: [String] = [], mcpServers: [String] = [], skills: [String] = [], avatar: String? = nil, group: String? = nil, effort: String? = nil, maxBudgetUSD: Double? = nil, thinkingEnabled: Bool = false, thinkingBudget: Int? = nil, crossAgentAccess: [String] = [], canAcceptDelegation: Bool = false, runtimeKind: String? = nil, workspacePath: String? = nil, mcpConfigPath: String? = nil, operatorToolsEnabled: Bool = false, asideOfAgentID: String? = nil, state: AgentState) {
         self.id = id
         self.name = name
         self.model = model
@@ -106,7 +106,7 @@ struct Agent: Identifiable, Codable, Equatable {
         self.state = state
     }
 
-    init(name: String, model: String, systemPrompt: String, tools: [String], denied: [String], permissionMode: String, subscriptions: [String] = [], mcpServers: [String] = [], skills: [String] = [], avatar: String? = nil, group: String? = nil, effort: String? = nil, maxBudgetUSD: Double? = nil, thinkingEnabled: Bool = false, thinkingBudget: Int? = nil, crossAgentAccess: [String] = [], canAcceptDelegation: Bool = false, runtimeKind: String? = nil, mcpConfigPath: String? = nil, operatorToolsEnabled: Bool = false) {
+    package init(name: String, model: String, systemPrompt: String, tools: [String], denied: [String], permissionMode: String, subscriptions: [String] = [], mcpServers: [String] = [], skills: [String] = [], avatar: String? = nil, group: String? = nil, effort: String? = nil, maxBudgetUSD: Double? = nil, thinkingEnabled: Bool = false, thinkingBudget: Int? = nil, crossAgentAccess: [String] = [], canAcceptDelegation: Bool = false, runtimeKind: String? = nil, mcpConfigPath: String? = nil, operatorToolsEnabled: Bool = false) {
         self.id = UUID().uuidString
         self.name = name
         self.model = model
@@ -134,23 +134,23 @@ struct Agent: Identifiable, Codable, Equatable {
     /// The mode an agent runs in when nothing names one: Claude Code's auto
     /// mode, whose classifier decides each tool call. Nothing in Kiteloop can
     /// answer a permission prompt, so a mode that would ask is never the default.
-    static let defaultPermissionMode = "auto"
+    package static let defaultPermissionMode = "auto"
 
     /// The mode a new agent in a project starts in: the one Project Settings
     /// names, else `defaultPermissionMode`. Only a new agent reads it — an
     /// existing agent keeps the mode it was given.
-    static func initialPermissionMode(projectConfig: ProjectConfig?) -> String {
+    package static func initialPermissionMode(projectConfig: ProjectConfig?) -> String {
         guard let mode = projectConfig?.permissionMode, !mode.isEmpty else { return defaultPermissionMode }
         return mode
     }
 
     /// `initialPermissionMode(projectConfig:)` for the project rooted at `url`,
     /// read off its `.kiteloop/config.json`; nil is no project, so the default.
-    static func initialPermissionMode(forProjectAt url: URL?) -> String {
+    package static func initialPermissionMode(forProjectAt url: URL?) -> String {
         initialPermissionMode(projectConfig: url.map { KiteloopProject(rootURL: $0).loadConfig() })
     }
 
-    static let defaultCoder = Agent(
+    package static let defaultCoder = Agent(
         id: "coder",
         name: "Coder",
         model: "sonnet",
@@ -162,7 +162,7 @@ struct Agent: Identifiable, Codable, Equatable {
         state: .idle
     )
 
-    enum CodingKeys: String, CodingKey {
+    package enum CodingKeys: String, CodingKey {
         case id, name, model, systemPrompt, tools, denied, askFirst
         case permissionMode, subscriptions, mcpServers, skills, avatar, group
         case effort, maxBudgetUSD, thinkingEnabled, thinkingBudget
@@ -170,7 +170,7 @@ struct Agent: Identifiable, Codable, Equatable {
         case operatorToolsEnabled, controlAccess, contextCompactPercent, budget, asideOfAgentID, state
     }
 
-    init(from decoder: Decoder) throws {
+    package init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
         name = try container.decode(String.self, forKey: .name)
@@ -205,13 +205,13 @@ struct Agent: Identifiable, Codable, Equatable {
 
 extension Agent {
     /// The permission modes an agent can be in, as they are stored.
-    static let permissionModes = ["auto", "acceptEdits", "plan", "default", "dontAsk", "bypassPermissions"]
+    package static let permissionModes = ["auto", "acceptEdits", "plan", "default", "dontAsk", "bypassPermissions"]
 
     /// Why a name cannot be given to an agent, or nil when it can. Agents are
     /// found by name with a case-insensitive first match, so a blank name
     /// leaves an empty row and a teammate's name makes one of the two
     /// unreachable. The agent's own current name is always allowed.
-    static func nameRefusal(_ name: String, agentID: String, agents: [Agent]) -> String? {
+    package static func nameRefusal(_ name: String, agentID: String, agents: [Agent]) -> String? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "A name is required." }
         let taken = agents.contains {
@@ -225,39 +225,45 @@ extension Agent {
 
 /// A change to an agent already on a project's team: the fields named are
 /// replaced, the ones left nil stay as they are.
-struct AgentEdit: Equatable {
-    var name: String?
-    var model: String?
-    var systemPrompt: String?
-    var avatar: String?
-    var tools: [String]?
-    var denied: [String]?
-    var askFirst: [String]?
-    var mcpServers: [String]?
-    var crossAgentAccess: [String]?
-    var skills: [String]?
-    var effort: String?
-    var thinking: Bool?
-    var thinkingBudget: Int?
+package struct AgentEdit: Equatable {
+    package var name: String?
+    package var model: String?
+    package var systemPrompt: String?
+    package var avatar: String?
+    package var tools: [String]?
+    package var denied: [String]?
+    package var askFirst: [String]?
+    package var mcpServers: [String]?
+    package var crossAgentAccess: [String]?
+    package var skills: [String]?
+    package var effort: String?
+    package var thinking: Bool?
+    package var thinkingBudget: Int?
     /// `.some(nil)` lifts the ceiling.
-    var maxBudgetUSD: Double??
+    package var maxBudgetUSD: Double??
     /// The agent's day or month budget: set, cleared, or — nil — left alone.
-    var budget: SpendBudget.Edit?
+    package var budget: SpendBudget.Edit?
 
-    static let textFields = ["name", "model", "systemPrompt", "avatar", "effort"]
-    static let listFields = ["tools", "denied", "askFirst", "mcpServers", "crossAgentAccess", "skills"]
-    static let tuningFields = ["thinking", "thinkingBudget", "maxBudgetUSD", "budget"]
-    static let effortLevels = ["low", "medium", "high", "xhigh", "max"]
+    package static let textFields = ["name", "model", "systemPrompt", "avatar", "effort"]
+    package static let listFields = ["tools", "denied", "askFirst", "mcpServers", "crossAgentAccess", "skills"]
+    package static let tuningFields = ["thinking", "thinkingBudget", "maxBudgetUSD", "budget"]
+    package static let effortLevels = ["low", "medium", "high", "xhigh", "max"]
 
     /// Why a body could not be read as an edit.
-    struct Refusal: Error, Equatable {
-        let reason: String
+    package struct Refusal: Error, Equatable {
+        package let reason: String
+
+        /// The memberwise init, spelled out: a `package` type's synthesised one is
+        /// internal to the package, and the app constructs this.
+        package init(reason: String) {
+            self.reason = reason
+        }
     }
 
     /// Reads the edit out of a request body. A field of the wrong type is
     /// refused by name rather than dropped, and so is a body that changes
     /// nothing: either would answer 200 for an edit that did not happen.
-    static func parse(_ json: [String: Any]) -> Result<AgentEdit, Refusal> {
+    package static func parse(_ json: [String: Any]) -> Result<AgentEdit, Refusal> {
         if let wrong = textFields.first(where: { json[$0] != nil && !(json[$0] is String) }) {
             return .failure(Refusal(reason: "\"\(wrong)\" must be a string"))
         }
@@ -340,7 +346,7 @@ struct AgentEdit: Equatable {
     /// Whether the edit changes something the agent's CLI process reads when
     /// it is spawned — everything but its name and avatar — so a live session
     /// would keep the old value until it is started again.
-    func changesSpawnValues(of agent: Agent) -> Bool {
+    package func changesSpawnValues(of agent: Agent) -> Bool {
         [
             model.map { $0 != agent.model },
             systemPrompt.map { $0 != agent.systemPrompt },
@@ -357,7 +363,7 @@ struct AgentEdit: Equatable {
         ].contains(true)
     }
 
-    func apply(to agent: inout Agent) {
+    package func apply(to agent: inout Agent) {
         if let name { agent.name = name }
         if let model { agent.model = model }
         if let systemPrompt { agent.systemPrompt = systemPrompt }
@@ -388,10 +394,30 @@ struct AgentEdit: Equatable {
         if let maxBudgetUSD { agent.maxBudgetUSD = maxBudgetUSD }
         if let budget { agent.budget = budget.applied(to: agent.budget) }
     }
+
+    /// The memberwise init, spelled out: a `package` type's synthesised one is
+    /// internal to the package, and the app constructs this.
+    package init(name: String? = nil, model: String? = nil, systemPrompt: String? = nil, avatar: String? = nil, tools: [String]? = nil, denied: [String]? = nil, askFirst: [String]? = nil, mcpServers: [String]? = nil, crossAgentAccess: [String]? = nil, skills: [String]? = nil, effort: String? = nil, thinking: Bool? = nil, thinkingBudget: Int? = nil, maxBudgetUSD: Double?? = nil, budget: SpendBudget.Edit? = nil) {
+        self.name = name
+        self.model = model
+        self.systemPrompt = systemPrompt
+        self.avatar = avatar
+        self.tools = tools
+        self.denied = denied
+        self.askFirst = askFirst
+        self.mcpServers = mcpServers
+        self.crossAgentAccess = crossAgentAccess
+        self.skills = skills
+        self.effort = effort
+        self.thinking = thinking
+        self.thinkingBudget = thinkingBudget
+        self.maxBudgetUSD = maxBudgetUSD
+        self.budget = budget
+    }
 }
 
 /// When an edit reaches the agent's session.
-enum AgentEditEffect: String {
+package enum AgentEditEffect: String {
     /// Nothing the session reads at spawn changed: it is in effect already.
     case now
     /// An idle session was stopped and started on the same conversation.

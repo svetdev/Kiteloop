@@ -1,3 +1,4 @@
+import KiteloopCore
 import Foundation
 
 /// What the sidebar avatar shows for an agent whose `ask_human` question is

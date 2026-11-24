@@ -1,3 +1,4 @@
+import KiteloopCore
 import Foundation
 
 /// A worker's turn can end with the Agent tool's async-launch acknowledgement

@@ -1,3 +1,4 @@
+import KiteloopCore
 import Foundation
 
 /// What an aggregate over the metric index is grouped by.

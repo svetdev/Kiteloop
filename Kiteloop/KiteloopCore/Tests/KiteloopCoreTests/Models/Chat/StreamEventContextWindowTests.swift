@@ -1,5 +1,6 @@
 import XCTest
-@testable import Kiteloop
+@testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// The context window a `result` line measured, read from `modelUsage` — the
 /// only place a current CLI reports it; its `init` frame carries no size.

@@ -1,3 +1,4 @@
+import KiteloopCore
 import SwiftUI
 
 /// Visual marker for an agent that autopilot is driving **unattended** — its tool

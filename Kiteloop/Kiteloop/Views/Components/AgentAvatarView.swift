@@ -1,3 +1,4 @@
+import KiteloopCore
 import SwiftUI
 
 struct AgentAvatarView: View {

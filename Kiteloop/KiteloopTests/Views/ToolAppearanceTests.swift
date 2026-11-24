@@ -1,3 +1,4 @@
+import KiteloopCore
 import SwiftUI
 import XCTest
 @testable import Kiteloop

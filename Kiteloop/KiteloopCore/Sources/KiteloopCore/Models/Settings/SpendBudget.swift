@@ -128,3 +128,54 @@ package struct SpendBudget: Codable, Equatable, Sendable {
         return fallback
     }
 }
+
+// MARK: - An edit asked for over the API
+
+extension SpendBudget {
+
+    /// What a request body's `budget` field asks for.
+    package enum Edit: Equatable, Sendable {
+        /// The body does not name it.
+        case keep
+        /// `null`.
+        case clear
+        case set(SpendBudget)
+
+        /// The budget that stands once the edit is applied to `existing`.
+        package func applied(to existing: SpendBudget?) -> SpendBudget? {
+            switch self {
+            case .keep: return existing
+            case .clear: return nil
+            case .set(let budget): return budget
+            }
+        }
+    }
+
+    /// What kind of thing a budget is being set on, for the words of a
+    /// refused edit.
+    package enum Holder: String, Sendable {
+        case routine, agent, project
+
+        var plural: String { rawValue + "s" }
+        var possessive: String { (self == .agent ? "an " : "a ") + rawValue + "'s" }
+    }
+
+    /// Reads a body's `budget`: absent keeps what is there, `null` clears it
+    /// and an object is the new one. A budget on a routine, an agent or a
+    /// project refuses; the other consequences are named as not yet available.
+    /// With problems, the edit is `keep`.
+    package static func edit(_ value: Any?, on holder: Holder) -> (edit: Edit, problems: [String]) {
+        guard let value else { return (.keep, []) }
+        if value is NSNull { return (.clear, []) }
+        guard let object = value as? [String: Any] else {
+            return (.keep, ["\"budget\" is an object, or null to clear it"])
+        }
+        let parsed = parse(object)
+        guard let budget = parsed.value else { return (.keep, parsed.problems) }
+        guard budget.consequence == .refuse else {
+            return (.keep, ["\"budget.consequence\" \"\(budget.consequence.rawValue)\" is not yet available "
+                            + "for \(holder.plural): \(holder.possessive) budget takes \"refuse\""])
+        }
+        return (.set(budget), [])
+    }
+}

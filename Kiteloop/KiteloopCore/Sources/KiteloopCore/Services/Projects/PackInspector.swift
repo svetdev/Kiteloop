@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopAgents
 import KiteloopFoundation
 import KiteloopRoutines
 import KiteloopSettings

@@ -1,5 +1,8 @@
+import KiteloopCore
 import XCTest
-@testable import Kiteloop
+@testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopMetrics
 
 /// The price table exists so spend stops being a single frozen number. What is
 /// worth pinning down is therefore every way it could quietly become one again:

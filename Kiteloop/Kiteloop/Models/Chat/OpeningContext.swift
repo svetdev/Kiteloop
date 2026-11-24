@@ -1,3 +1,4 @@
+import KiteloopCore
 import Foundation
 
 /// What one role was sent before it had done anything — the opening context of a
