@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopSettings
 
 /// The endpoints that set a project's team and settings up, as against the
 /// ones that run and steer it: starting and stopping sessions, chats, project

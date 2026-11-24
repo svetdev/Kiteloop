@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopAgents
+import KiteloopFoundation
 
 package struct NodeActivation: Sendable {
     package let executionID: String

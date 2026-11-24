@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopSettings
 
 final class CompanionRepoTests: XCTestCase {
     private let projectRoot = URL(fileURLWithPath: "/work/app")

@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopSettings
 
 /// The phone's one-tap replies, kept on the Mac so every paired phone offers
 /// the same ones (`GET /v1/quick-replies`, edited in Settings → Control API).

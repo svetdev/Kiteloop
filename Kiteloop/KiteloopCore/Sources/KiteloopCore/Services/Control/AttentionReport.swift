@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopCoordinator
 
 /// `GET /v1/attention`'s payload: a `WaitingOnYou` — the list the waiting
 /// drawer draws — written out as JSON, each row naming the control call that

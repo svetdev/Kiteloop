@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopControl
 
 /// Which credential may call which route, read off the routing table itself:
 /// the routes that answer for the person are found by method and path, so a
@@ -97,10 +99,10 @@ final class ControlAccessTests: XCTestCase {
 
     func testAMessageThatSwitchesTheModeIsReadAsTheChatReadsIt() {
         for message in ["/mode auto", "/MODE bypassPermissions", "  /mode Accept Edits\n", "/mode   plan"] {
-            XCTAssertTrue(ControlAccess.switchesPermissionMode(message), message)
+            XCTAssertTrue(ChatMessageOrigin.switchesPermissionMode(message), message)
         }
         for message in ["/mode", "/mode ", "/models auto", "set /mode auto", "/model opus", "status?", ""] {
-            XCTAssertFalse(ControlAccess.switchesPermissionMode(message), message)
+            XCTAssertFalse(ChatMessageOrigin.switchesPermissionMode(message), message)
         }
     }
 

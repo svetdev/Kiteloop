@@ -1,4 +1,7 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopMetrics
+import KiteloopSettings
 
 /// The routines and the ledger of their runs, as two files under
 /// `~/.kiteloop`: `routines.json`, which a person or the control API writes,

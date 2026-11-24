@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// What a repository says about itself that the autopilot used to ask a
 /// person to type twice: what a fresh worktree needs before anything runs in

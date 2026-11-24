@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import os.log
+import KiteloopFoundation
 
 /// What a chat's branch sidecar holds: its branches, the one it is on (`nil`
 /// is main) and the main line's messages — enough to rebuild a

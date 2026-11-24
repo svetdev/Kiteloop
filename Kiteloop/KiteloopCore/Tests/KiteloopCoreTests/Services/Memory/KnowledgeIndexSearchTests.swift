@@ -1,6 +1,7 @@
 import NaturalLanguage
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopMemory
 
 /// Covers `KnowledgeIndex.search` — the scope filter that decides which chunks are
 /// eligible, and the ranking that orders the eligible ones.

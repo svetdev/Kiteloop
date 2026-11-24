@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopGit
 
 /// Keeping a worktree run's build output inside the worktree: which commands get
 /// redirected, which are left alone, and what teardown takes with it.

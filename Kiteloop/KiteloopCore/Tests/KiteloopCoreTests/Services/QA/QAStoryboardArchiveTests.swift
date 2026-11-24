@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopQA
 
 /// A QA run's storyboard, copied out of the worktree the run is about to
 /// remove, so the note on the item names a page that is still there.

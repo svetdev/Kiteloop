@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopWorkflow
 
 final class WorkflowStateTemplaterTests: XCTestCase {
     func testSimpleInterpolation() {

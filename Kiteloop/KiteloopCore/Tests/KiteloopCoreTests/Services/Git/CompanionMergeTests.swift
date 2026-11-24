@@ -1,6 +1,9 @@
 import XCTest
 @testable import KiteloopCore
 import KiteloopTestSupport
+@testable import KiteloopFoundation
+@testable import KiteloopGit
+@testable import KiteloopSettings
 
 /// The companions' half of a merge gate, against real repositories: a
 /// `scratch` directory stands in for the project's scratch worktree.

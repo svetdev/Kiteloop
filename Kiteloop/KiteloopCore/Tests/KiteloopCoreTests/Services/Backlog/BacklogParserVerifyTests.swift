@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// `verify:` is the one token the autopilot cannot get wrong: it is the command
 /// that decides whether an item's work is accepted, and it reaches the runner as

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 /// The log of configuration changes an agent asked for and a person decided
 /// on: one JSON line per decision, in one file in the app's own directory,

@@ -1,6 +1,7 @@
 import XCTest
 import os
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// The read token the app keeps for read-only agents: minted once into the
 /// scoped-token store under a name a person recognises, reused from its own

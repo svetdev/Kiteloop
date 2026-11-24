@@ -1,6 +1,7 @@
 import Foundation
 import KiteloopCore
 import XCTest
+@testable import KiteloopFoundation
 
 package final class ScriptedSubprocessRunner: SubprocessRunning, @unchecked Sendable {
 

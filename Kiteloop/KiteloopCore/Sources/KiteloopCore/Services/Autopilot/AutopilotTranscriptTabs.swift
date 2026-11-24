@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopQA
 
 /// The two transcripts the Autopilot's one pane switches between.
 package enum AutopilotTranscriptTab: String, CaseIterable, Sendable {

@@ -1,6 +1,7 @@
 import XCTest
 import KiteloopTestSupport
 @testable import KiteloopCore
+@testable import KiteloopMemory
 
 final class ClaudeMemoryStoreTests: XCTestCase {
     private var config: URL!

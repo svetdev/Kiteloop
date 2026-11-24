@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// `RunTimeouts` is the one place the worker node's and the merge gate's
 /// deadlines are decided. Each edge of the derivation is pinned here: the

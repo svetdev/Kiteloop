@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// `SessionStore` holds the chat history of every agent in a project, and until
 /// now nothing asserted any of it.

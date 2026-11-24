@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopSettings
 
 /// Where an item mention goes when it is clicked.
 ///

@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopGit
 
 /// The decisions behind following a pull request's checks: how `gh`'s answer is
 /// read, when a failing check earns another fix round, when the loop stops, and

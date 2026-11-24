@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopProjects
+@testable import KiteloopSettings
 
 /// `~/.kiteloop/portfolio.md` is typed by a human into a file named `.md`, so
 /// the reading has to survive what a human types into one: a heading, a bullet,

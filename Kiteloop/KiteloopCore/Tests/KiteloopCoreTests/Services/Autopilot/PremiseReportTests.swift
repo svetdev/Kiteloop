@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// The worker's premise report, read off its handoff — the shape that lets a
 /// refuted premise end a run as an investigation rather than as a run that

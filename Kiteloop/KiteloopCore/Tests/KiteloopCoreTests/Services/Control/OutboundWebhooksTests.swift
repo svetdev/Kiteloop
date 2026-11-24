@@ -1,6 +1,9 @@
 import CryptoKit
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
+@testable import KiteloopFoundation
+@testable import KiteloopSettings
 
 /// Outbound webhooks: an event goes to the webhooks that select its kind,
 /// signed with each one's secret; a failed send is retried only when a retry

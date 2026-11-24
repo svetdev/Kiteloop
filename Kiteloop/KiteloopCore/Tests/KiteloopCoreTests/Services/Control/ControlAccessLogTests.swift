@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// The control API's access log: one line per request naming what was asked,
 /// by which credential and how it went — never the query string — rotated

@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// Where an isolated run's Xcode build output goes — and how it stops outliving
 /// the checkout that produced it.

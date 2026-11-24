@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// The activity ticker and the transcript's tool rows used to print the
 /// arguments of a call — forty or eighty characters of shell, cut mid-token —

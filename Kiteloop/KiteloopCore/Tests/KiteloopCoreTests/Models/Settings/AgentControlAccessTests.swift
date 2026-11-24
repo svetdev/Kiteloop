@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 /// `controlAccess` — the key an agent package and an agent carry to say which
 /// control API credential Operator tools hands over.

@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopFoundation
+@testable import KiteloopWorkflow
 
 /// Covers what a run that produced nothing says about *why*. The rules are pure
 /// — a step list is a value — so the whole thing is exercised without a workflow

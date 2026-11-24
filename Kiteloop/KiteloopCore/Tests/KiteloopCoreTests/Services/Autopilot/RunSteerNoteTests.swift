@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// `RunSteerNote` is the one thing an operator can hand a live worker without
 /// cancelling the run, so what it does with the text matters twice: once for

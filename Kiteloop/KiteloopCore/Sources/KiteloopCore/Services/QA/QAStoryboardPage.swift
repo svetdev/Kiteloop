@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// A kept QA storyboard read back for whoever approves the item: the steps QA
 /// judged, in the order they were taken, each with its caption and picture.

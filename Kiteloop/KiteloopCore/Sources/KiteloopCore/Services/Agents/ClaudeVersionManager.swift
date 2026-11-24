@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 package protocol ClaudeVersionManaging: Sendable {
     func currentVersion() async -> String?

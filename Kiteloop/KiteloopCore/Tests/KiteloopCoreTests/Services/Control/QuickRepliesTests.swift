@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
+@testable import KiteloopSettings
 
 /// The phone's one-tap replies: the starters until the list is set, an empty
 /// list once cleared, and Settings' lines read as replies.

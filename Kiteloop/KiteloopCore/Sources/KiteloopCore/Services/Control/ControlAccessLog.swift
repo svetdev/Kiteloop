@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// One line per control API request, in `~/.kiteloop/logs/control-access.log`,
 /// so what was driven from the phone can be read back afterwards: when, what,

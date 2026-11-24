@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopSettings
 
 package struct ProjectContextSeeder {
     package let project: KiteloopProject

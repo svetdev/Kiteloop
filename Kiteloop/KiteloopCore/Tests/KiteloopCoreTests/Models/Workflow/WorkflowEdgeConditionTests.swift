@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopWorkflow
 
 final class WorkflowEdgeConditionTests: XCTestCase {
     func testEventTypeConditionRoundTrip() throws {

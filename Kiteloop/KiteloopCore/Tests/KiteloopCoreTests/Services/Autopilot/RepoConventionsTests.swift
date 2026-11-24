@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// What a tree implies about its own setup and its own merge gate — read off
 /// a listing, so each fixture is a list of paths and the answer is exact.

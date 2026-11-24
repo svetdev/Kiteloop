@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopRoutines
 
 /// What a routine is told it already reported, how it says it has nothing to
 /// report, and what the daily digest carries and when. 2026-11-16 is a Monday.

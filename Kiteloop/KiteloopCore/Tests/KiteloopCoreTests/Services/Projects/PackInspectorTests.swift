@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopProjects
 
 /// Inspecting a pack is what a person reads before letting it in, so it has to
 /// say everything the pack could do, repeat no secret, and change nothing.

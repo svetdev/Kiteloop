@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// The two halves of a session's history the store computes from its messages:
 /// the title a session gets before anything generates a better one, and reading

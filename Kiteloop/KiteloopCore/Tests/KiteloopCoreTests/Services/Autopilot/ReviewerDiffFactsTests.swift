@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// `ReviewerDiffFacts` — the per-file block handed to the reviewer alongside
 /// its verdict, and the two facts (test file changed, changelog changed) a

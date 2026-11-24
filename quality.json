@@ -201,22 +201,22 @@
         "root": "Kiteloop/KiteloopCore/Sources/KiteloopCore",
         "exempt": [
           {
-            "file": "Models/Workflow/BacklogWorkflowConfig.swift",
+            "file": "Models/Backlog/BacklogWorkflowConfig.swift",
             "name": "StoreProblemReporter",
             "reason": "the store reports a load/save failure through the shared reporter; inject it"
           },
           {
-            "file": "Models/Workflow/BacklogWorkflowConfig.swift",
+            "file": "Models/Backlog/BacklogWorkflowConfig.swift",
             "name": "QuarantiningJSONFile",
             "reason": "the store loads itself through the shared JSON reader; inject it"
           },
           {
-            "file": "Models/Projects/KiteloopProject.swift",
+            "file": "Models/Settings/KiteloopProject.swift",
             "name": "StoreProblemReporter",
             "reason": "the store reports a load/save failure through the shared reporter; inject it"
           },
           {
-            "file": "Models/Projects/KiteloopProject.swift",
+            "file": "Models/Settings/KiteloopProject.swift",
             "name": "QuarantiningJSONFile",
             "reason": "the store loads itself through the shared JSON reader; inject it"
           },
@@ -241,7 +241,7 @@
             "reason": "a model deriving its own day-bucket key at init; the derivation belongs in a service"
           },
           {
-            "file": "Models/Projects/KiteloopProject.swift",
+            "file": "Models/Settings/KiteloopProject.swift",
             "name": "AtomicFileWriter",
             "reason": "the project saves its own config through the shared atomic writer; inject it"
           }

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// Which chat commands run for whom: a permission-mode change for the person
 /// and nobody else, everything else for anyone.

@@ -520,3 +520,10 @@ Entry format:
 **Why:** The two `Services` folders held 87 and 139 files side by side, and the only boundary anything enforced was the layer order. The areas are the units the package is to be split into targets by, and a boundary nobody can see in the tree is not one anybody keeps.
 **Evidence:** Measured by type references before the move: in the package, 15 pairs of areas named each other's types, each by one to six types; in the app every area reached every other. 291 source files and 261 tests moved, the path-keyed baselines rekeyed with only the path changed; 6,336 tests, 3,206 package tests and 16 gates pass.
 **Status:** holds — the areas are folders only; nothing yet stops one from reaching into another.
+
+## [2026-11-23] The package is one target per area behind an umbrella
+**Kind:** decision
+**What:** `KiteloopCore` is fourteen targets — Foundation, Settings, Agents (with Chat), Workflow, QA, Memory, Backlog, Git, Autopilot, Metrics, Routines, Projects, Coordinator, Control (with Push) — that share one source root and each list the areas they may name. A `KiteloopCore` target re-exports them, so the app and the tests import one module as before.
+**Why:** Folders showed the areas but let any file reach any other. As targets, a reference from a lower area to a higher one fails to build. Sharing the source root keeps the layer folders the layering and reachability gates read, and the umbrella keeps every existing `import` true.
+**Evidence:** Twenty files changed area first, so that no type pointed up the order; one extension the Git area added to the grounding check moved into the check's own file, the push key's settings left the APNs client, and the `/mode` test moved from the control access rules to the chat type; one declaration became `package`. 3,206 package tests and the app's test build pass.
+**Status:** holds — the app target is still one module; Chat and Agents are one target because their models name each other.

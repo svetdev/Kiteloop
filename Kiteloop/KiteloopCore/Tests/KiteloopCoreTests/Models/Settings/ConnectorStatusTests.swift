@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 final class ConnectorStatusTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_000)

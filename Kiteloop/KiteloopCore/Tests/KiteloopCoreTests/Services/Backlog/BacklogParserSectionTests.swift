@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// Backlog.md is hand-edited as often as it is machine-written, so the parser
 /// has to cope with the shapes humans actually type: `## Epic:` headings, `###`

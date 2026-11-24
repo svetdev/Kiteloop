@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopSettings
 
 /// The CLI's permission prompts, as a session spawned with
 /// `--permission-prompts host --permission-prompt-tool stdio` carries them on

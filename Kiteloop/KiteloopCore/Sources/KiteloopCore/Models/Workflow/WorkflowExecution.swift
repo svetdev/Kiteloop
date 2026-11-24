@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 package struct WorkflowExecution: Codable, Identifiable, Sendable {
     package let id: String

@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopFoundation
 
 /// What `appendLine` writes onto.
 ///

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// The grounding check answers "does this verify command's executable exist"
 /// from the app's one search policy, handed in as a directory list. On

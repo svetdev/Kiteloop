@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopCoordinator
 
 /// `SignalSources.gather` is the piece that had never existed: something that
 /// actually runs the instruments and reads the ledger, and hands

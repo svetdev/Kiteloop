@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 package actor WorkflowCheckpointStore {
     private let baseURL: URL

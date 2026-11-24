@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// A creation or absence cue *after* the backticked name, in the same
 /// sentence, excuses it the way one before it always has — with a binding

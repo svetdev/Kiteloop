@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopGit
 
 /// `RepoStatusStore` holds the repo→path links somebody resolved by hand in the
 /// repo-resolution popover, and until it took a `linksURL` it could only ever be

@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopSettings
 
 /// `resolve(globalConfig:)` decides which `claude` and `node` binary the app
 /// spawns and which path Settings reports. A configured override that is not

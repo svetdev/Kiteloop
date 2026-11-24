@@ -1,5 +1,6 @@
 import Foundation
 import os.log
+import KiteloopFoundation
 
 private let backlogSerializerLog = Logger(subsystem: "ai.kasatkin.kiteloop", category: "backlog")
 

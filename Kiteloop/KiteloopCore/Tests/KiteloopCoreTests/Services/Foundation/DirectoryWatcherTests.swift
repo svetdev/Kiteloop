@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 final class DirectoryWatcherTests: XCTestCase {
     private var tempDir: URL!

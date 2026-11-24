@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// Where skills are looked for, in order: the user's own, every installed
 /// plugin's newest version, and the project's when it has one — walked over a

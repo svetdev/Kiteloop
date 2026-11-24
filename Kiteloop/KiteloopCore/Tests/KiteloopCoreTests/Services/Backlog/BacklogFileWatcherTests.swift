@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 final class BacklogFileWatcherTests: XCTestCase {
     private var tempDir: URL!

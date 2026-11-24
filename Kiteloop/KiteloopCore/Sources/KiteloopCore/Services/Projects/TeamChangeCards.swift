@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopAgents
+import KiteloopSettings
 
 /// The cards an agent's own `hire_agent` and `fire_agent` calls wait on
 /// (`GlobalConfig.agentChangesNeedingApproval`): which messages are one, how a

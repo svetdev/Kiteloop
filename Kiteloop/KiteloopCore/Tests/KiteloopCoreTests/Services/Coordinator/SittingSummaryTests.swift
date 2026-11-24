@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopCoordinator
 
 /// One sitting's runs, read back as what landed, what stalled and what was
 /// spent — built from run records alone.

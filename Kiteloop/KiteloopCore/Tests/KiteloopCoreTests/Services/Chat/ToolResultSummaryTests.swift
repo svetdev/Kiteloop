@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// A collapsed row whose result was an error still counted lines, so a failed
 /// `Read` read "1 lines" and a failed `Grep` "1 matches" — the operator had to

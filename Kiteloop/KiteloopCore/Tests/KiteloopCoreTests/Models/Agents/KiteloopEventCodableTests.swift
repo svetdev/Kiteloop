@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// `KiteloopEvent` is a persistence *and* wire format: `EventBus` appends one JSON
 /// object per line to `events.jsonl` and reloads it on the next launch, the control

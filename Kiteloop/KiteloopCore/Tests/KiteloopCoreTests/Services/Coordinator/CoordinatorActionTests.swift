@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopCoordinator
 
 final class CoordinatorActionTests: XCTestCase {
 

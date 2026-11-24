@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// A queued message followed into the turn it gets: its observer hears of
 /// that turn and of no other.

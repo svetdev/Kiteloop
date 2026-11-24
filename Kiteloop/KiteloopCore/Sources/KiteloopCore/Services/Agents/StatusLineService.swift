@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import KiteloopFoundation
 
 @MainActor
 package final class StatusLineService: ObservableObject {

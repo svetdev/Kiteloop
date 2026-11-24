@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 /// A config written before the coordinator's refill mode and its own budget
 /// retired still carries both keys. It has to load, keep the bound the old

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// The CLI's permission prompts as read off its stdout and answered on its
 /// stdin. The lines here are the ones a 2.1.322 session wrote and accepted.

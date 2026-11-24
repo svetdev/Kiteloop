@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopSettings
 
 /// `GET /v1/config-changes` and `GET /v1/config-changes/{id}`'s payloads: what
 /// became of the configuration changes a credential asked for

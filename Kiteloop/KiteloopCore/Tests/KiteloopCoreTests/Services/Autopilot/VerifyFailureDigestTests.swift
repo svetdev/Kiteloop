@@ -1,6 +1,7 @@
 import XCTest
 import KiteloopTestSupport
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// A refused merge keeps the lines that say what failed, not only the end of
 /// the log — which, after a long test run, is passing tests.

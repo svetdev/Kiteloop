@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopSettings
 
 package struct CLIResolver {
     package static let claude: String? = resolveClaude()

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 /// A connector's settings entry keeps its env and header names; the values go
 /// to the secret store and come back only when a session's config is written.

@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopFoundation
 
 /// The serializer's own choices about the written form. The field-by-field
 /// round trip lives in `BacklogRoundTripTests`; these pin what `serializeItem`

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// `KiteloopFileLogger.logFileName(for:timeZone:)` builds the log file name
 /// through `DayKey` rather than a `DateFormatter` that reads `Locale.current`

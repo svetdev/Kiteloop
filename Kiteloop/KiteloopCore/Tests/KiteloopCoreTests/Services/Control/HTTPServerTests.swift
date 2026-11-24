@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// Unit tests for the control API's minimal HTTP/1.1 server: request parsing
 /// (request line, headers, body framing), query-string splitting, reason-phrase

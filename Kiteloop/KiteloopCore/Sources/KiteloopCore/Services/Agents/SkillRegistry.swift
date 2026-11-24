@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// Discovers and indexes skills from disk — the Grimoire Index of the Kiteloop.
 ///

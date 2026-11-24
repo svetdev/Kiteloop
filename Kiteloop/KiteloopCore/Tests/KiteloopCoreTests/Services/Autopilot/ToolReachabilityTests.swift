@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopBacklog
 
 /// `ToolReachability`: one row per executable a project's verify commands run,
 /// with where it resolved or — for one that did not — the directories that

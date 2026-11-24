@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// Which calls wait on a person: every route of the table against every kind
 /// of credential, so a route added later is covered without a line here.

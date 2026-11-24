@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 final class OTelIDsTests: XCTestCase {
     func testTraceIDIs32HexChars() {

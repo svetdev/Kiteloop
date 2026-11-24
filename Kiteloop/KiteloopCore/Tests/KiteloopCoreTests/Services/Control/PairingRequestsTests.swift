@@ -1,6 +1,7 @@
 import XCTest
 import KiteloopTestSupport
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// A pairing code a device sent pairs nothing until the person allows it: the
 /// caller is suspended until they answer, the sheet closes or the caller

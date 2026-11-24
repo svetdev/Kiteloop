@@ -1,6 +1,7 @@
 import KiteloopTestSupport
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// `PortHolder` names whoever holds the control port, for Settings to show
 /// beside "Not currently listening".

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// The lane: the ordering axis an item carries beside its size, read off the
 /// line, written back beside it, and — for a project that spelled its ordering

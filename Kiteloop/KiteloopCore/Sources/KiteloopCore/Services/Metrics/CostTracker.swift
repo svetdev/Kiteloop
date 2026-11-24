@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 package protocol CostTracking: Sendable {
     func record(_ entry: CostEntry) async

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// Finding a repository's backlog in an Obsidian-style vault: `Projects/<name>/Backlog.md`
 /// located by the registry, by a `repo:` frontmatter field, or by the folder's name —

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 final class PlanProposalDetectorTests: XCTestCase {
     private let plans = URL(filePath: "/Users/someone/.claude/plans", directoryHint: .isDirectory)

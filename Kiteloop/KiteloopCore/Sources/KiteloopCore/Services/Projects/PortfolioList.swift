@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopSettings
 
 /// Which projects the Portfolio screen reads, as a plain list of root paths.
 ///

@@ -174,7 +174,7 @@
    "lines": 145
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Control/TokenStore.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/TokenStore.swift",
    "text": "package static func get(_ key: String) -> String? { shared.get(key) }",
    "line": 40,
    "cc": 1,
@@ -615,7 +615,7 @@
    "lines": 36
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Chat/StructuredOutputExtractor.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/StructuredOutputExtractor.swift",
    "text": "package static func balancedSlices(in text: String, open: Character, close: Character) -> [String] {",
    "line": 57,
    "cc": 12,
@@ -741,7 +741,7 @@
    "lines": 51
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Projects/KiteloopProject.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Settings/KiteloopProject.swift",
    "text": "package static func gitignoreAddition(for contents: String) -> String? {",
    "line": 145,
    "cc": 11,
@@ -1161,7 +1161,7 @@
    "lines": 26
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Chat/StructuredOutputExtractor.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/StructuredOutputExtractor.swift",
    "text": "private static func stringify(_ value: Any) -> String? {",
    "line": 111,
    "cc": 9,

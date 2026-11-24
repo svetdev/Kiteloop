@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopSettings
 
 package protocol ProjectStoring: Sendable {
     func openProjects() async -> [KiteloopProject]

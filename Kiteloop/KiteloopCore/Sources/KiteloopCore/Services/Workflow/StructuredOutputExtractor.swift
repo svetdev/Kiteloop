@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// Pulls structured fields out of an agent's free-text reply. Deliberately
 /// lenient: a reviewer that answers "passed: true" — with or without fences,

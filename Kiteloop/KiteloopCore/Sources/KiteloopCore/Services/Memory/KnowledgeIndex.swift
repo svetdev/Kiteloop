@@ -1,5 +1,6 @@
 import Foundation
 import NaturalLanguage
+import KiteloopFoundation
 
 package actor KnowledgeIndex {
     package struct SearchResult: Sendable {

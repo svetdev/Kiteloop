@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 /// `canonicalPath` is the single source of project identity: NSOpenPanel hands back
 /// directory URLs with a trailing slash while restored bookmarks and recents usually

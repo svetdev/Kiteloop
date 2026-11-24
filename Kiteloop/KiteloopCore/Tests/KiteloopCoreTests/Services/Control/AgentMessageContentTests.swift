@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopControl
 
 /// A phone message's body: text, images, or both — and the refusals that say
 /// why anything else is not one.

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// What `GroomingLedger` does with a line its decoder refuses.
 ///

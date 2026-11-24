@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// The one more pass a worker gets when its turn budget ran out with work
 /// already in its worktree.

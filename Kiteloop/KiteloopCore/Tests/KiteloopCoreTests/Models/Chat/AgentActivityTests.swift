@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// `AgentActivityEvent` and `AgentActivity` against a stream the CLI really
 /// wrote: `claude` 2.1.281 asked to multiply, list files through a subagent and

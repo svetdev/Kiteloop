@@ -1,5 +1,9 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopMetrics
+@testable import KiteloopRoutines
+@testable import KiteloopSettings
 
 /// A budget on a routine, an agent or a project: which ledger rows count
 /// against each, the one refusal all three share, the reading the API gives

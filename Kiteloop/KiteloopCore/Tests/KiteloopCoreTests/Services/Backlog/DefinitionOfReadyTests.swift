@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopSettings
 
 /// The ODD gate autopilot applies at pickup: which items are inside the
 /// Definition-of-Ready, and what a refused item is told is missing.

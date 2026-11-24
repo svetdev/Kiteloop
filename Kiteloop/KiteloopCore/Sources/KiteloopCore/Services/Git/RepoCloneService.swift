@@ -1,5 +1,8 @@
 import Foundation
 import os.log
+import KiteloopAgents
+import KiteloopFoundation
+import KiteloopSettings
 
 private let log = Logger(subsystem: "ai.kasatkin.kiteloop", category: "repo-clone")
 

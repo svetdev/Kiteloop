@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopAutopilot
 
 /// Which question a chat on disk still has open, and what answering it says.
 final class CarriedQuestionsTests: XCTestCase {

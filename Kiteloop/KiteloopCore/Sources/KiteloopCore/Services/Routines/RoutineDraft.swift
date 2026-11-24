@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopSettings
 
 /// A routine as a person fills it in: the fields of the Routines page's
 /// editor, before they are a `Routine`.

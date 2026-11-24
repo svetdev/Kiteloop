@@ -1,6 +1,7 @@
 import XCTest
 import KiteloopTestSupport
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// `AttemptDecisions` is what lets a caller answer for something it asked to
 /// start without guessing how long deciding takes. The cases here are the ones

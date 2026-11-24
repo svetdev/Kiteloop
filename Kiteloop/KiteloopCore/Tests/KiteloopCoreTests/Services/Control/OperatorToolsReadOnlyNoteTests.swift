@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// `OperatorToolsKnowledge.readOnlyNote` — what an agent spawned with the read
 /// token is told. It must name every read that token can make and not one

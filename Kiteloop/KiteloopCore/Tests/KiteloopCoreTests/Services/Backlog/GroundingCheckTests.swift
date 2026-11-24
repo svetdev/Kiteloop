@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopBacklog
 
 /// The grounding gate: whether a groomed item's cited paths, symbols and verify
 /// command are things the repo actually has. The rules are exercised against a

@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopProjects
 
 final class ProjectStoreTests: XCTestCase {
     private var tempDir: URL!

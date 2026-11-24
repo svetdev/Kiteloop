@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopFoundation
 
 /// A `backlog-workflow.json` the decoder refused used to read as a project
 /// that never had one: `load()` answered the built-in defaults exactly as it

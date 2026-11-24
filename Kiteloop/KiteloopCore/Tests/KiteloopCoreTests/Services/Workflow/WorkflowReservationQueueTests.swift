@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopWorkflow
 
 final class WorkflowReservationQueueTests: XCTestCase {
 

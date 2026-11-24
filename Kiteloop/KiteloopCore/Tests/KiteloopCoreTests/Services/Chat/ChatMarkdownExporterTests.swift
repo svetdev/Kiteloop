@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// Export Chat…'s Markdown: each message headed by its sender and time, every
 /// shown content case rendered, and thinking and access-card values never written.

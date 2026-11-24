@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// The shape of the generated OpenAPI document, read back as a driver would read
 /// it: which parameters a route declares and whether each is required, which

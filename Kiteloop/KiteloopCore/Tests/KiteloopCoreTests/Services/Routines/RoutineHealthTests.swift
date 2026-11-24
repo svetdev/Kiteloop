@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopRoutines
 
 /// Which routines `GET /health` lists, and at what severity.
 final class RoutineHealthTests: XCTestCase {

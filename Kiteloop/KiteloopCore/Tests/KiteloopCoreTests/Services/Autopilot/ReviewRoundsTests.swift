@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopFoundation
+@testable import KiteloopWorkflow
 
 /// Covers `ReviewRounds.rounds(steps:)` — the mapping behind the item page's
 /// round-by-round list, over the workflow steps a run already recorded. Every

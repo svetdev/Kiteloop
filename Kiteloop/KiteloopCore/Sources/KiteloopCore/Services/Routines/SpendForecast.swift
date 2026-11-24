@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopMetrics
 
 /// What the spend ledger's history says is coming — what
 /// `GET /v1/spend/forecast` answers. Every figure is read off rows already

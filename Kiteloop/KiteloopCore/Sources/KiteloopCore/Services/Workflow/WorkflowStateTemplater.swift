@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 package struct TemplateResult: Sendable {
     package let rendered: String

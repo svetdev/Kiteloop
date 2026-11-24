@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// `tokens.json` holds provider API keys, so the mode it lands with is the whole
 /// protection it has. It used to be written at whatever the umask gave — 0644 on

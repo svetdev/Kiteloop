@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopWorkflow
 
 /// The clean-code loop as a graph: the stages in Robert C. Martin's order, each
 /// failure looping back to the coder with the tool's output, the deterministic

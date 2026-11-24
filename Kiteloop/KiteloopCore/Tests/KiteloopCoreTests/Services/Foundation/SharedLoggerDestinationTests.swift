@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// The redirect that keeps this whole test process out of the human's Kiteloop
 /// home.

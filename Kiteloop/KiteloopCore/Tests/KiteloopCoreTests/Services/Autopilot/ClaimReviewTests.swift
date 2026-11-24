@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// When a worker's already-implemented claim goes to the reviewer, and how a
 /// run that sent one there ends.

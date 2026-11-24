@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// `GateCatchUp.run` — the bounded loop a gate-refresh round uses when the
 /// base moved while the round was running — and the note each ending fails

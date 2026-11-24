@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopAgents
+import KiteloopBacklog
 
 /// Which tools a project's verify commands need, and where each one resolved
 /// — or the directories that were searched when it did not.

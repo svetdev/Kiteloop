@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopSettings
 
 /// The git side of a run that spans companion repositories (ADR-0005): each
 /// companion's `kiteloop/<item-id>` branch, checked out under the run's own
@@ -357,37 +359,5 @@ package enum CompanionCheckouts {
         diffs.filter { !$0[keyPath: part].isEmpty }
             .map { "=== \($0.name) (\(CompanionRepo.directory)/\($0.name), branch \($0.branch)) ===\n\($0[keyPath: part])" }
             .joined(separator: "\n")
-    }
-}
-
-/// The grounding check's reading of companion repositories (ADR-0005).
-extension GroundingCheck.Sources {
-    /// What stands in a draft's words for "this item names the companion
-    /// `name` in `repos:`" — not a word prose can hold, so a companion is
-    /// in scope only for an item that opted into it.
-    static func companionMarker(_ name: String) -> String { "repos:\(name)" }
-
-    /// The project's companion repositories, one corpus each, in scope
-    /// only for an item whose `repos:` names it. A path is read from the
-    /// companion's root, as its own files are cited, or from where the
-    /// run reaches it — `.kiteloop/repos/<name>/…`.
-    package static func companionCorpora(_ companions: [CompanionRepo], root: URL) -> [GroundingCheck.Corpus] {
-        companions.map { companion in
-            let tree = companion.root(projectRoot: root)
-            let prefix = companion.relativePath + "/"
-            return GroundingCheck.Corpus(name: "the \(companion.name) companion",
-                          namedBy: [companionMarker(companion.name)]) { cited in
-                var relative = GroundingCheck.SourceIndex.normalize(cited)
-                // The companion's own folder in the run's tree is the
-                // companion: "run the tests in `.kiteloop/repos/library`".
-                if relative == companion.relativePath {
-                    return FileManager.default.fileExists(atPath: tree.path(percentEncoded: false))
-                }
-                if relative.hasPrefix(prefix) { relative = String(relative.dropFirst(prefix.count)) }
-                guard !relative.isEmpty else { return false }
-                return FileManager.default.fileExists(
-                    atPath: tree.appending(path: relative).path(percentEncoded: false))
-            }
-        }
     }
 }

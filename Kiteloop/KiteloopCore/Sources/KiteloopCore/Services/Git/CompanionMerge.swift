@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopSettings
 
 /// The companions' half of one merge gate (ADR-0005): each companion's branch
 /// merged into a scratch worktree nested in the project's own scratch one, so

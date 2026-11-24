@@ -1,6 +1,7 @@
 import XCTest
 import KiteloopTestSupport
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// Grounding reads the tree the run will fork from: the project's
 /// `baseBranch` when the checkout is on some other branch. Against a real

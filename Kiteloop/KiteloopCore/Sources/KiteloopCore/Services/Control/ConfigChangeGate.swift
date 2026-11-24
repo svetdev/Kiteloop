@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopSettings
 
 /// Whether a call is a configuration change made by an agent — one that waits
 /// on a person's approval before it applies (`HeldConfigChanges`).

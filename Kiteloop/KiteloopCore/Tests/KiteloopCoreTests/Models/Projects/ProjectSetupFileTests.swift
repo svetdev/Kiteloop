@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopProjects
+@testable import KiteloopRoutines
+@testable import KiteloopSettings
 
 /// The setup file: what `make` takes from a project and what it leaves on
 /// the Mac.

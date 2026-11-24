@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopAutopilot
 
 /// Turns a repo instrument's finding into the item a human groomer would
 /// otherwise have to write by hand — deterministically, with no model call.

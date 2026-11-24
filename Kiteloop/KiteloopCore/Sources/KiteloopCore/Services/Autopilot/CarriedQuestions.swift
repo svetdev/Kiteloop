@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopAgents
 
 /// A question a chat on disk ends on, unanswered: the agent's `ask_human`, or
 /// the model's own questions with their choices.

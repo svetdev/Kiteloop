@@ -2,6 +2,7 @@ import XCTest
 import ImageIO
 import UniformTypeIdentifiers
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// `ChatAttachment.read(contentsOf:)` is the one door a file walks through to
 /// become an attachment — the paperclip's and the paste/drop path's alike. These

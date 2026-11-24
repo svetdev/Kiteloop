@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopQA
 
 /// Finding the storyboard an item's QA run kept, and reading its steps back for
 /// whoever approves the item.

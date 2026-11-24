@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// What the groomer is told about the worker it sizes for: the turn budget,
 /// and what this project's runs of each declared size took.

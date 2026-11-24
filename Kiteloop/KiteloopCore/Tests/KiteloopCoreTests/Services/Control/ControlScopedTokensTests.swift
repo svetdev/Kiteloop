@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// A scoped control token: it resolves to its scope until revoked, is stored
 /// only as its hash, and survives a relaunch.

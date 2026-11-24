@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopSettings
 
 /// A prompt sent to one agent on a schedule: the morning brief, a poll of the
 /// code host, a Friday review.

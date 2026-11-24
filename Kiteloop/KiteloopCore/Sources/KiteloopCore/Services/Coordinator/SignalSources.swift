@@ -1,5 +1,7 @@
 import Foundation
 import os.log
+import KiteloopAgents
+import KiteloopFoundation
 
 private let signalSourcesLog = Logger(subsystem: "ai.kasatkin.kiteloop", category: "signal-sources")
 

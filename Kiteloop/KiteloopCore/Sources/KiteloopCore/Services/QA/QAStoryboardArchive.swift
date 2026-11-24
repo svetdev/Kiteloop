@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// Where a QA run's storyboard is kept once its worktree is gone. The QA agent
 /// writes the page — and one screenshot per step, in a folder named after the

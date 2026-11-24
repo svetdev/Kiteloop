@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopAgents
 
 /// A chat flattened to what a phone renders, and what changed in it since a
 /// client last looked. `GET /v1/agents/transcript` answers the newest messages

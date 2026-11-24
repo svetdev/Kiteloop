@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// A routine's webhook: its secret finds it and nothing else does, it is
 /// stored only as its hash, it survives a relaunch, and a revoke ends it.

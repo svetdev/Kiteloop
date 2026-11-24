@@ -1,6 +1,7 @@
 import XCTest
 import Combine
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// Every service here is built against a settings file in a temp directory, never
 /// `~/.claude/settings.json`. The assertions that `statusText` stays empty are

@@ -38,8 +38,17 @@ package enum ChatMessageOrigin: Equatable, Sendable {
     /// for the person; bare `/mode` only reports the mode and runs for anyone.
     /// No other chat command loosens a guard.
     package func commandRefusal(of text: String) -> String? {
-        guard self != .person, ControlAccess.switchesPermissionMode(text) else { return nil }
+        guard self != .person, Self.switchesPermissionMode(text) else { return nil }
         return "A permission-mode change needs you: this `/mode` command came from \(sender), so it was not run. "
             + "Type it in this chat yourself."
+    }
+
+    /// Whether a chat reads `message` as `/mode` with a mode to move to. The
+    /// chat trims the message, lowercases its first word and takes the rest
+    /// as the argument; bare `/mode` only reports the mode.
+    package static func switchesPermissionMode(_ message: String) -> Bool {
+        let typed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard typed.prefix(while: { $0 != " " }).lowercased() == "/mode" else { return false }
+        return !typed.drop(while: { $0 != " " }).trimmingCharacters(in: .whitespaces).isEmpty
     }
 }

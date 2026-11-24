@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopCoordinator
 
 /// `EscapedDefectReader` parses the JSONL shape `EscapedDefectTracker` writes —
 /// one `ItemApprovalEvent`-shaped object per line.

@@ -1,5 +1,6 @@
 import Foundation
 import os.log
+import KiteloopFoundation
 
 package final class PermissionAuditLogger: Sendable {
     package static let shared = PermissionAuditLogger()

@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopAgents
 
 /// What `POST /v1/agents/message` carries to the agent: the text, and the
 /// images sent with it — a screenshot taken on the phone, most often. Either

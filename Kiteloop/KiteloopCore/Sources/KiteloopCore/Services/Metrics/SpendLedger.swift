@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopSettings
 
 /// One unit of spend: a chat turn, a routine's turn, an autopilot run or a
 /// Planner pass — one line of `~/.kiteloop/spend-ledger.jsonl`.

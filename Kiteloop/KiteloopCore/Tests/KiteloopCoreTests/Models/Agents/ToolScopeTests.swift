@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopAutopilot
 
 final class ToolScopeTests: XCTestCase {
     func testProfileToolScopeCodableRoundTrip() throws {

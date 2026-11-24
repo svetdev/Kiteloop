@@ -1,6 +1,7 @@
 import XCTest
 import KiteloopTestSupport
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// What the phone may read of a project: the agent's uncommitted changes, and
 /// a file inside the project that git does not ignore. Against a real

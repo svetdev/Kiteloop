@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// One call of a routine's webhook, kept until a turn answers it.
 package struct RoutineDelivery: Codable, Equatable, Sendable, Identifiable {

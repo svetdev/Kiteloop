@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopSettings
+import KiteloopWorkflow
 
 /// The QA flow, added around a run's ordinary graph for a `flow:qa` item:
 ///
@@ -23,7 +25,7 @@ package enum QAFlowStages {
     package static let cleanNodeID = "clean"
     package static let hardenNodeID = "harden"
     package static let qaNodeID = "qa"
-    static let workerNodeID = "worker"
+    package static let workerNodeID = "worker"
     static let doneNodeID = "done"
     static let blockedNodeID = "blocked"
     /// QA's verdict, under a key no other stage writes. An edge condition falls

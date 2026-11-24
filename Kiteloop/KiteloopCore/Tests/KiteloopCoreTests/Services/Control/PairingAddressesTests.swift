@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// `PairingAddresses` exists so the pairing sheet's reachability rule is
 /// tested in one place rather than three text-prefix comparisons buried in a

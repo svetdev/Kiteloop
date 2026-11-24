@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopSettings
 
 /// How a surface names the project a mentioned item belongs to.
 ///

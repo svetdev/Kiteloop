@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopRoutines
+@testable import KiteloopSettings
 
 /// The Routines page's editor holds a routine as a form does — a time as a
 /// time, the days as a set — and writes it back as a routine keeps it.

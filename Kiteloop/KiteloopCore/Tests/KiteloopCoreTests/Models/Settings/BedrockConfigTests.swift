@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopSettings
 
 final class BedrockConfigTests: XCTestCase {
     func testEnvironmentVariables() {

@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 package struct WorkflowEvent: Sendable {
     package let executionID: String

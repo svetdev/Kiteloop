@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// The writer behind every settings save: whatever it leaves on disk is what the
 /// next launch reads, so a partial write or a stray temp file is a lost or

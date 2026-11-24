@@ -1,6 +1,7 @@
 import CryptoKit
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// A push the way Apple's service takes one: a provider token that verifies
 /// against the key it claims, a request addressed to the phone app, and the

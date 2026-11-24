@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// A person's own verdict at the approval gate — the one rejection in the
 /// system that used to go nowhere. A reviewer's blocking findings already

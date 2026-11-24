@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopRoutines
+import KiteloopSettings
 
 /// A project's whole setup as one document: its team as package refs, its
 /// routines, its settings, its pinned document and the names of the

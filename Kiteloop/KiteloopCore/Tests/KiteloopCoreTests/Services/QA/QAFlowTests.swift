@@ -1,5 +1,9 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopQA
+@testable import KiteloopSettings
+@testable import KiteloopWorkflow
 
 /// The QA flow for a UI feature: `flow:qa` on the item line, the project's
 /// `kiteloop-qa.json`, the Definition-of-Ready clause that refuses a `flow:qa`

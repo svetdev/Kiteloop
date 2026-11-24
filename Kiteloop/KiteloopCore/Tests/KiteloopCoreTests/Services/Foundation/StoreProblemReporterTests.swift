@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// A store that cannot read or write its file used to say nothing at all — the
 /// error was discarded at the `try?` and the human found out by noticing their

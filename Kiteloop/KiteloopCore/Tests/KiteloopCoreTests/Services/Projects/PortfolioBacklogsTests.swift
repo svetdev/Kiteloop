@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopProjects
 
 /// Several projects' backlogs read together, against real files in a temp tree.
 ///

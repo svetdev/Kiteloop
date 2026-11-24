@@ -1,6 +1,7 @@
 import Foundation
 import os
 import Security
+import KiteloopFoundation
 
 /// Which part of a connector a secret belongs to: a value in its `env`, or a
 /// value in the `headers` a remote server keeps in `extras` — or, for an

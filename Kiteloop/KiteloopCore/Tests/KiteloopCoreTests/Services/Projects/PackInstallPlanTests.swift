@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopProjects
+@testable import KiteloopSettings
 
 /// Installing a pack lets someone else's setup into a project, so the plan
 /// has to say everything it would write, arm nothing, carry no secret, link

@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopSettings
 
 /// What an agent's configuration puts in its context before anyone speaks,
 /// part by part, split by how much is known of each part:

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 /// `.kiteloop/config.json` holds whether a project is parked and what it is
 /// for: a truncated one decodes as `.default`, and the next `setPaused(_:goal:)`

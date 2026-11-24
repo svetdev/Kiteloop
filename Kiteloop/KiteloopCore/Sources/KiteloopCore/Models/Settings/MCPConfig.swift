@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// One server in an agent's `mcp.json`.
 ///

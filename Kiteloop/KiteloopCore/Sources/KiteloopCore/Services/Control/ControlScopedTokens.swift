@@ -1,5 +1,6 @@
 import Foundation
 import os
+import KiteloopFoundation
 
 /// A control token narrowed to one `ControlScope`, minted over the API for a
 /// script or a tool that should not hold the whole control token. Only the

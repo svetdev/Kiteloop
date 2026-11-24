@@ -263,7 +263,7 @@ Kiteloop is a GUI app, so it launches with a thin `PATH` — none of the login
 shell's additions reach it. Every place the app asks "can this project run
 tool X" — the grounding check at pickup, the verify shell at the merge gate and
 the salvage re-check, the agents' own `claude` processes, the credential checks
-— reads **one** search path (`Services/Foundation/ExecutableSearchPath.swift`), composed
+— reads **one** search path (`Services/Agents/ExecutableSearchPath.swift`), composed
 in this order and deduplicated:
 
 1. the login shell's `PATH` — `/bin/zsh -lc 'printf %s "$PATH"'`, captured

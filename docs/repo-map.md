@@ -207,6 +207,10 @@ by the same areas as the sources (`Agents/`, `Autopilot/`, `Backlog/`, `Chat/`,
 `Projects/`, `QA/`, `Routines/`, `Settings/`, `Workflow/`) and the shared helpers in `Support/`; every test file's
 subject exists. `KiteloopCore/` is the host-less core — a local Swift package
 the app depends on, with its own tests under `swift test` (`docs/testing.md`).
+The package is one target per area (`KiteloopFoundation`, `KiteloopSettings`,
+`KiteloopAgents` and so on, listed with what each may depend on in
+`Package.swift`) behind the `KiteloopCore` umbrella the app imports, so an area
+that reaches into one above it does not compile.
 The replay fixture JSONs drive the capture-replay tests. `KiteloopUITests/`
 is a real registered target with live subjects, but nothing runs it headless
 — unmeasured coverage, kept knowingly.

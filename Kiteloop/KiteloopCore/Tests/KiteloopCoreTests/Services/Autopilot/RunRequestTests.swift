@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopBacklog
 
 /// What `POST /v1/runs` is asked for — one item or an ordered list — and the
 /// order a list run walks.

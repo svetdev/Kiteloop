@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 package struct KiteloopProject: Identifiable {
     package let id: String

@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopControl
 
 /// What an agent events stream sends: each message once when it is new, again
 /// when what it flattens to changes, and nothing for a change the phone cannot

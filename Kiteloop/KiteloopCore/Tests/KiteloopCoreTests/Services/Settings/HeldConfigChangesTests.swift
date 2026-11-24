@@ -1,6 +1,8 @@
 import XCTest
 import KiteloopTestSupport
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopSettings
 
 /// Held configuration changes: a caller suspended until a person answers, the
 /// decision written before anything applies, an approved change applied

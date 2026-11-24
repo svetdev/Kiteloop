@@ -1,5 +1,7 @@
 import CryptoKit
 import Foundation
+import KiteloopFoundation
+import KiteloopSettings
 
 /// An address Kiteloop posts its events to: every `AppEventFeed` event whose
 /// kind is in `kinds` — all of them when `kinds` is empty — is POSTed to `url`,

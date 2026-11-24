@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopMetrics
 
 final class UsageLimitStopTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_793_600_000)

@@ -1,6 +1,8 @@
 import XCTest
 @testable import KiteloopCore
 import KiteloopTestSupport
+@testable import KiteloopAutopilot
+@testable import KiteloopFoundation
 
 /// The rules for the one more pass a cut-short worker gets, and the tree mark
 /// its progress is measured by — the mark against a real repository.

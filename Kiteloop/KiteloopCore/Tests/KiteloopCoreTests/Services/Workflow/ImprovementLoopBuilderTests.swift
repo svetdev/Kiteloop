@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopWorkflow
 
 /// The builder's prompts are rendered by `WorkflowStateTemplater`, which only
 /// substitutes the `{{state.<key>}}` spelling. A bare `{{goal}}` reaches the

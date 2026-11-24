@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 final class PairingReachabilityProbeTests: XCTestCase {
     func testReachableWhenTheCheckSucceeds() async {

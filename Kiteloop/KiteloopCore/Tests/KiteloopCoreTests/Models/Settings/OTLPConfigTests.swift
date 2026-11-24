@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 final class OTLPConfigTests: XCTestCase {
     /// Telemetry export is off until someone turns it on. The default carries

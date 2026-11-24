@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// The project-local ledger `RunKnowledgeDistiller` reads back: one line per
 /// gate approval that overrode a review's last blocking finding.

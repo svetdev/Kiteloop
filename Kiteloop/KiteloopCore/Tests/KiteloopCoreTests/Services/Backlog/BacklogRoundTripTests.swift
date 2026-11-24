@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// Backlog.md is the source of truth and every AI edit rewrites the whole file,
 /// so `parse ∘ serialize` losing a field silently deletes it from the user's

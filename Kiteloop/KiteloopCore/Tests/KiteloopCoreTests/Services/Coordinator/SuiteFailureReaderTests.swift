@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopCoordinator
 
 /// `SuiteFailureReader` parses exactly what `show_last` in
 /// `scripts/run-unit-suite.sh` prints — see that function for the format.

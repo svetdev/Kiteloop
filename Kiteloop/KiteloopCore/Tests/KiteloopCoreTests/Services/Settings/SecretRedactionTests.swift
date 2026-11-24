@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
+@testable import KiteloopSettings
 
 /// What looks like a credential in a command line or a URL is replaced with
 /// the marker; everything else is shown as written.

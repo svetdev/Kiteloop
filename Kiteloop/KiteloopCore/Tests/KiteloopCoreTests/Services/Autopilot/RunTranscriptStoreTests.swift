@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopAutopilot
 
 /// The retention and linkage half of run transcripts: that a record says which
 /// run and role produced it, that one run's record is not overwritten by the

@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopAutopilot
+import KiteloopFoundation
 
 /// What one sitting of runs in a project came to: the items that landed, the
 /// items that stalled — each with its recorded reason on one line and what

@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopGit
+@testable import KiteloopSettings
 
 /// `RepoCloneService.runGit` used to inherit stdin from the app and wait on
 /// its child with no deadline: a `git` that stopped to ask a question — an

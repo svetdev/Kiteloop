@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
+@testable import KiteloopSettings
 
 /// What `GET /v1/config-changes` and `GET /v1/config-changes/{id}` answer:
 /// each state by name, the approved call's own status and body, and nothing

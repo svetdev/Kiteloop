@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 /// Seeding `.kiteloop/` into a project must leave the repo's `git status` clean:
 /// `worktrees/` holds full checked-out git worktrees, `web/` holds built assets and

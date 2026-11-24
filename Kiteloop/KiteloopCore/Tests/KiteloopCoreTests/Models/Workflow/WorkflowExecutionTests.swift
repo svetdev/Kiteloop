@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
+@testable import KiteloopWorkflow
 
 final class WorkflowExecutionTests: XCTestCase {
     // MARK: - ExecutionStatus raw values

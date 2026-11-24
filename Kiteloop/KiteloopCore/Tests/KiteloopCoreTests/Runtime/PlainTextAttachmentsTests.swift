@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// The folding the Ollama and Copilot runtimes share: an attachment either
 /// reaches the model as text under its filename, or is named in the turn as

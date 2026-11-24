@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// Behaviours of the grounding check that a mutation pass showed no test was
 /// pinning: the shell-reading edges (escapes, empty quoted words, `||`, a

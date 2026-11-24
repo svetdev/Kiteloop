@@ -1,6 +1,9 @@
 import XCTest
 import KiteloopTestSupport
 @testable import KiteloopCore
+@testable import KiteloopControl
+@testable import KiteloopRoutines
+@testable import KiteloopSettings
 
 /// The bundled Watch agent reads the control API and reports. Its profile names
 /// the reads by hand, so these hold that list to the routing table — and hold

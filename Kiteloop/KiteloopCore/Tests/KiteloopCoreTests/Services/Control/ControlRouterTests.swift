@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// The control API's routing table on its own — no socket, no open project. The
 /// endpoint tests each cover one route end to end; this covers the table as a

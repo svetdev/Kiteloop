@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// Covers the lifecycle of the per-session scratch files the CLI runtime leaves
 /// in the temp directory. Two failure modes matter: a FIFO surviving the session

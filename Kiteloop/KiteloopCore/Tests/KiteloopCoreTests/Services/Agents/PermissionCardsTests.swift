@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// The cards a session's prompts open, and what answering each sends back.
 final class PermissionCardsTests: XCTestCase {

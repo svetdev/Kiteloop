@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// A store whose JSON the decoder refused used to read as a store that had never
 /// been written, and the next save made that permanent. These pin the other

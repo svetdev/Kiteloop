@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopFoundation
 
 /// Covers the severity split in a reviewer's verdict: only a `blocking` finding
 /// rejects, an `advisory` one survives an approval into the item's Notes, and

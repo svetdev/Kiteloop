@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// The spawn-time reader of `~/.kiteloop/global-config.json`, shared by
 /// `ClaudeAuthConfig.loadCurrent()` and

@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopBacklog
+import KiteloopFoundation
 
 /// Which open backlog items nothing has touched in a while — read-only, and
 /// never more than a flag. Deletion, demotion and auto-archive are explicitly

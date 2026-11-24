@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 package enum SessionTitleGenerator {
     /// How long the child gets before it is killed and the title given up on.

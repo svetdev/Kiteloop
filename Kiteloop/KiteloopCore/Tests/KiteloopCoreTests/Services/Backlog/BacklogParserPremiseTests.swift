@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopCoordinator
 
 /// `## Premise` — the claims an item rests on, one per bullet, for the worker
 /// to check before it builds. Read the way `## Out of Scope` is, written back

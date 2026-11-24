@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// An argument list held as one line of text: which spaces separate arguments,
 /// which are part of one, and that the line → array → line round trip settles

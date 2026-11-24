@@ -1,6 +1,7 @@
 import KiteloopTestSupport
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopRoutines
 
 /// Where a routine's watched folder is on disk, and that it is never outside
 /// the routine's project; and which changes a routine's own turn made.

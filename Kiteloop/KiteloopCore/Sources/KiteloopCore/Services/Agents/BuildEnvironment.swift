@@ -1,5 +1,6 @@
 import Foundation
 import os
+import KiteloopSettings
 
 private let buildEnvironmentLog = Logger(subsystem: "ai.kasatkin.kiteloop", category: "build-environment")
 

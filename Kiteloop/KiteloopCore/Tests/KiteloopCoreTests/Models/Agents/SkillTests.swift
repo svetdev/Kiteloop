@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 @Suite("Skill Parsing")
 struct SkillTests {

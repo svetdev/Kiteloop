@@ -1,6 +1,7 @@
 import KiteloopTestSupport
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// Who may start an agent the person stopped, what a refused sender is told,
 /// and that the Stop outlives a relaunch.

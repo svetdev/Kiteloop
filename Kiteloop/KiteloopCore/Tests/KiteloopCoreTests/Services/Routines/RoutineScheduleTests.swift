@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopRoutines
 
 /// When a routine falls and what it owes, on a fixed calendar: 2026-11-16 is
 /// a Monday.

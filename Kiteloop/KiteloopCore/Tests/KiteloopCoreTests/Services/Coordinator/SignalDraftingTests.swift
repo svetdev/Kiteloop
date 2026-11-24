@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopCoordinator
+@testable import KiteloopSettings
 
 final class SignalDraftingTests: XCTestCase {
 

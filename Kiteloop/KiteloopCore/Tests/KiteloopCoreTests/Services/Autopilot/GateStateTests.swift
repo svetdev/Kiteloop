@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// Three states behind one status, resolved from the same facts everywhere.
 final class GateStateTests: XCTestCase {

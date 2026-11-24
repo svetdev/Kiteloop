@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopMetrics
+@testable import KiteloopSettings
 
 final class FirstTurnCostTests: XCTestCase {
 

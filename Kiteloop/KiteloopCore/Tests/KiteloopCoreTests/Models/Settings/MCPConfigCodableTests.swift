@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 /// Kiteloop reads an agent's `mcp.json` to change one part of it and writes the
 /// rest back, so what it cannot model still has to survive the trip: a server

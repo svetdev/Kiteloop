@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// `TokenStore` holds the provider API keys, and until it took a `fileURL` it
 /// could only ever be pointed at the developer's own `~/.kiteloop/tokens.json`

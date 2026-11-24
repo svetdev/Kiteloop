@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopBacklog
+@testable import KiteloopGit
 
 /// A grooming the grounding check refuses goes back to the groomer: how many
 /// times, and what the groomer is told. The rule is `GroundingCheck`'s own —

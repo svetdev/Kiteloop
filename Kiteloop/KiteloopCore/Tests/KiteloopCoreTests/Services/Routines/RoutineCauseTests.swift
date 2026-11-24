@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopRoutines
 
 /// What keeps routines from firing each other without end: a routine is in a
 /// chain once, and where the chain is not known everything since the last

@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopFoundation
+@testable import KiteloopGit
 
 /// The decisions behind the one pass over a pull request's review threads: how
 /// `gh`'s GraphQL answer is read, what the worker is asked, which of its

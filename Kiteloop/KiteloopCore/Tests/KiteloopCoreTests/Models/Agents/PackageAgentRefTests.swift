@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopProjects
 
 /// `PackageAgentRef.ref` is the hand-editable string in a project's `.kiteloop/team.json`
 /// (`"shared:coder"`, `"local:my-agent"`, `"user:scratch"`). `PackageResolver.resolve(ref:localAgentsURL:)`

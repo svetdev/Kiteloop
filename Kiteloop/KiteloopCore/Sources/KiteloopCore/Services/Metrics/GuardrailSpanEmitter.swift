@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopAgents
+import KiteloopAutopilot
 
 package struct GuardrailSpanEmitter {
 

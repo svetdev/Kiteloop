@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// The phones registered for pushes: one row per token however often a phone
 /// registers, kept across a relaunch, readable by this user only.

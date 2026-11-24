@@ -1,6 +1,7 @@
 import KiteloopTestSupport
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopRoutines
 
 /// The webhook deliveries kept for a routine's turn, the follow-ups an agent
 /// sets, and what a rehearsal says.

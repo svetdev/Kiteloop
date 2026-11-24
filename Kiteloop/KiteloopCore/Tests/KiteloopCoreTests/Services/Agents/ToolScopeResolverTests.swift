@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 final class ToolScopeResolverTests: XCTestCase {
     func testProfileOnlyResolvesToProfileAllowed() {

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 /// The inheritance rule every settings page states: the narrowest explicit
 /// value wins, the built-in is the floor, and an empty string is not a value.

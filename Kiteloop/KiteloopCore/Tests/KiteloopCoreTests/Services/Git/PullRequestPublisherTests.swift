@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopGit
 
 /// The decisions behind ADR-0001's PR half: which remote a branch is pushed to,
 /// what the pull request says, what the item's Notes are told, and how `gh`'s

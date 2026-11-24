@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 final class AutopilotTranscriptTabsTests: XCTestCase {
     private let agentlessNodes = ["clean", "harden", "done", "blocked", ""]

@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopAgents
 
 /// Who a request came as — which of the credentials the control API accepts
 /// its bearer token is.
@@ -53,16 +54,7 @@ package enum ControlAccess {
     /// moves the agent to that permission mode — the change
     /// `POST /v1/agents/mode` makes, so it is the same gate.
     package static func messageRefusal(of credential: ControlCredential, sending message: String) -> String? {
-        guard !credential.isThePersons, switchesPermissionMode(message) else { return nil }
+        guard !credential.isThePersons, ChatMessageOrigin.switchesPermissionMode(message) else { return nil }
         return refusal(of: credential, calling: .setAgentMode, as: "POST /v1/agents/mode")
-    }
-
-    /// Whether a chat reads `message` as `/mode` with a mode to move to. The
-    /// chat trims the message, lowercases its first word and takes the rest
-    /// as the argument; bare `/mode` only reports the mode.
-    package static func switchesPermissionMode(_ message: String) -> Bool {
-        let typed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard typed.prefix(while: { $0 != " " }).lowercased() == "/mode" else { return false }
-        return !typed.drop(while: { $0 != " " }).trimmingCharacters(in: .whitespaces).isEmpty
     }
 }

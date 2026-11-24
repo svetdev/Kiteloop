@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopWorkflow
 
 final class WorkflowCheckpointTests: XCTestCase {
     private func makeGraph(id: String = "graph-1") -> WorkflowGraph {

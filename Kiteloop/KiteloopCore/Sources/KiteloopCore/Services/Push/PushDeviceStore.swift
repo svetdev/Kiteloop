@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// A phone that asked to be told when something happens on this Mac.
 package struct PushDevice: Codable, Sendable, Equatable {

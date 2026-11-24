@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import KiteloopFoundation
 
 /// A phone paired with this Mac, with a token of its own, so losing one phone
 /// means revoking that phone — not regenerating the token every other client

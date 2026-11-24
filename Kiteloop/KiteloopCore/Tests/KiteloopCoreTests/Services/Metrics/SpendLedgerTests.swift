@@ -1,6 +1,8 @@
 import XCTest
 @testable import KiteloopCore
 import KiteloopTestSupport
+@testable import KiteloopFoundation
+@testable import KiteloopMetrics
 
 final class SpendLedgerTests: XCTestCase {
 

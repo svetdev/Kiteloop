@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopSettings
 
 /// The one answer to "where does this app look for a tool". A GUI app launched
 /// from Finder inherits a thin `PATH` — none of the login shell's additions

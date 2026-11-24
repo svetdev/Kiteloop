@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// One instance of a human approving an item at the gate whose last review
 /// still carried a blocking finding — the strongest signal a project has about

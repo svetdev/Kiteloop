@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopCoordinator
 
 /// The arming gate: switching unattended work or grooming on needs the ceiling
 /// it will spend against. A missing budget is refused, naming what has to be

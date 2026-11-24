@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopProjects
+@testable import KiteloopSettings
 
 /// The cards an agent's hire and fire calls wait on: marked with what became
 /// of them, abandoned once when read back still waiting, and logged with the

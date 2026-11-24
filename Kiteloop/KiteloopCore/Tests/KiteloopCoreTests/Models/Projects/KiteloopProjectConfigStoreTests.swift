@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopSettings
 
 /// A `.kiteloop/config.json` the decoder refused used to read as a project
 /// nobody had configured: `loadConfig()` answered `.default` exactly as it does

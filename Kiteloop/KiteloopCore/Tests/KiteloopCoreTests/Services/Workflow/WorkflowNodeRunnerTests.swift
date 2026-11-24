@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopFoundation
+@testable import KiteloopWorkflow
 
 final class WorkflowNodeRunnerTests: XCTestCase {
     func testPrepareNodeActivationResolvesPrompt() {

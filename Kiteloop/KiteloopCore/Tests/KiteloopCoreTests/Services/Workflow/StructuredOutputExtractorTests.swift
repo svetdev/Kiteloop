@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopWorkflow
 
 /// Leniency tests for reviewer-output parsing: a reviewer that answers
 /// "passed: true" in almost any shape should route correctly instead of

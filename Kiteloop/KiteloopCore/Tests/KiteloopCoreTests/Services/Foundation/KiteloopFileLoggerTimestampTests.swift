@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// `KiteloopFileLogger.timestamp(for:timeZone:)` builds the per-line stamp
 /// through an explicitly Gregorian, `en_US_POSIX`-locale `DateFormatter`

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopWorkflow
 
 final class WorkflowFileLoaderTests: XCTestCase {
     private var tempDir: URL!

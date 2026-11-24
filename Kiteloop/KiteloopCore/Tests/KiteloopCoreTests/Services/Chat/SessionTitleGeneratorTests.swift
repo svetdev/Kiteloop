@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// Coverage for the child process behind session titling. Every case points the
 /// generator at `/bin/sh` rather than `claude`, so nothing here depends on a CLI

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// Covers the one rejection in the system that used to go nowhere: a person's
 /// own verdict at the approval gate. Recorded here rather than left only in the

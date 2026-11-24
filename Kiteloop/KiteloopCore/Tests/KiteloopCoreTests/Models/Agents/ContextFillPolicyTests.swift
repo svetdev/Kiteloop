@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 final class ContextFillPolicyTests: XCTestCase {
     private func occupancy(_ tokens: Int, of window: Int?) -> ContextOccupancy {

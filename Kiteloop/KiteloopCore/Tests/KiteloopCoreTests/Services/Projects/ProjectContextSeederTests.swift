@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopProjects
+@testable import KiteloopSettings
 
 /// The seeder writes `.kiteloop/context.md` once, when a project is first
 /// opened, and that file rides into every agent's system prompt for the

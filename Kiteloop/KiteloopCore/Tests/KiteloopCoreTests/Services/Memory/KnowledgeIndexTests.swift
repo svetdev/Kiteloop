@@ -1,6 +1,7 @@
 import NaturalLanguage
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopMemory
 
 /// The knowledge index keeps its chunks in `manifest.json` and their vectors in
 /// `embeddings.bin` — two files, either of which can go missing or be left half

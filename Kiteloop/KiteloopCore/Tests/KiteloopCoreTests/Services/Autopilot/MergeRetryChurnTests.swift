@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// `MergeRetryChurn` is the piece shared by `TaskMetricStore.escapedDefectRate`
 /// and `EscapedDefectReader`: a reopen the gate-retry loop re-approves within

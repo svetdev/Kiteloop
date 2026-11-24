@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopCoordinator
 
 /// `HotspotReportReader` parses exactly what `report(args:settings:)` in
 /// `quality/bin/report-hotspots.py` prints.

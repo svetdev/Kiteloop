@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// `@handle` mentions in a chat line: which handles summon a specialist, that a
 /// handle named twice summons it once, what `--here` means, and what the agent

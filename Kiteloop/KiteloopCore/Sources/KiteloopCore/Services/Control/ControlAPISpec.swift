@@ -1,4 +1,7 @@
 import Foundation
+import KiteloopBacklog
+import KiteloopFoundation
+import KiteloopSettings
 
 /// The control API described as an OpenAPI 3.1 document, **derived from
 /// `ControlRouter.table`** rather than written alongside it. Served at

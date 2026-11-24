@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 package struct CostEntry: Codable, Sendable {
     package let agentID: String

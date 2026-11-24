@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// `DiffRules` — the two Definition-of-Done rules a diff answers by itself.
 final class DiffRulesTests: XCTestCase {

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// `ProcessTree.terminateAll` is what every teardown path that owns more than
 /// one root process — right now just `ClaudeCodeCLIRuntime` — hands its

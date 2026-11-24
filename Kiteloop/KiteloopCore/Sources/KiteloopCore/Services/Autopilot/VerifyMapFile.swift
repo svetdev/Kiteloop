@@ -1,5 +1,7 @@
 import Foundation
 import os
+import KiteloopFoundation
+import KiteloopSettings
 
 /// Where a project's verify map is read from — the tracked file at its root,
 /// or the old gitignored copy while that is all there is — and the map read

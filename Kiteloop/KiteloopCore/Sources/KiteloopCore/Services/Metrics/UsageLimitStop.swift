@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopAgents
 
 /// The account's usage limit standing, as the CLI reports it: a
 /// `rate_limit_event` whose status is `rejected`. Kiteloop runs on a

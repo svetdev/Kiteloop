@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopCoordinator
+@testable import KiteloopFoundation
 
 /// The reading behind the waiting-on-you list: which gates become rows, what
 /// each row says, and the order they come back in.

@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
+@testable import KiteloopCoordinator
+@testable import KiteloopSettings
 
 /// `GET /v1/attention`'s payload: the waiting drawer's list, in its order, each
 /// row naming the call that answers it.

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// A token per paired phone: it authorizes until revoked, is stored hashed,
 /// and revoking one leaves the others working.

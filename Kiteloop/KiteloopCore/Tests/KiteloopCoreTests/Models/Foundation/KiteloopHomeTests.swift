@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// Where Kiteloop keeps its state: the user's home, unless `KITELOOP_HOME`
 /// names another absolute folder — what a QA copy of the app is launched with

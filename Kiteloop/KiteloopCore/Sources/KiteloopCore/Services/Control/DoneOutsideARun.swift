@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopBacklog
 
 /// Whether an item may be marked done on a person's word — built and merged
 /// by hand, outside any run — and what its Notes say when it is.

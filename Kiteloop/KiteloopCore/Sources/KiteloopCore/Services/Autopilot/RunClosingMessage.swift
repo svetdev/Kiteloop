@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopWorkflow
 
 /// The last thing an agent said before its node finished — kept, so a run that
 /// produced no work says *why* it produced no work.

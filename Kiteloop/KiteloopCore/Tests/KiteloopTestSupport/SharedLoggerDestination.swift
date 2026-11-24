@@ -1,6 +1,7 @@
 import Foundation
 import KiteloopCore
 import XCTest
+@testable import KiteloopFoundation
 
 /// One spelling for "this test logs, and its lines are not the human's".
 ///

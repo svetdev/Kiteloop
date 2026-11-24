@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopSettings
 
 /// The coverage gate: whether an item's `verify:` exercises what its run
 /// changed, and what a run it turns back is told.

@@ -1,6 +1,9 @@
 import XCTest
 @testable import KiteloopCore
 import KiteloopTestSupport
+@testable import KiteloopFoundation
+@testable import KiteloopGit
+@testable import KiteloopSettings
 
 /// Against real repositories in a temp directory: a project that ignores
 /// `.kiteloop/`, one worktree of it standing in for a run's, and companions.

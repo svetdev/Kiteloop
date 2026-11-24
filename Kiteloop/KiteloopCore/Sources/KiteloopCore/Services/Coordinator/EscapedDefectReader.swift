@@ -1,4 +1,6 @@
 import Foundation
+import KiteloopAutopilot
+import KiteloopSettings
 
 /// Reads the escaped-defect record — the JSONL ledger `EscapedDefectTracker`
 /// appends to, one `ItemApprovalEvent` per line — into one finding per item that

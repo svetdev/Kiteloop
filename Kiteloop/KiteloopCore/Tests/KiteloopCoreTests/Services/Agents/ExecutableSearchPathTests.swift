@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopSettings
 
 /// `ExecutableSearchPath` is the one search policy every consumer reads. These
 /// pin the order it composes — login shell, fixed extras, global setting,

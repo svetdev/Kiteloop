@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopMetrics
+@testable import KiteloopRoutines
 
 final class SpendForecastTests: XCTestCase {
 

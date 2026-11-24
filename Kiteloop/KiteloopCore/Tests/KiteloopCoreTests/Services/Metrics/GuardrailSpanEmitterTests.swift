@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopMetrics
 
 final class GuardrailSpanEmitterTests: XCTestCase {
 

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// The collapsed summary on a tool-call row read a failed output as a failure
 /// while the standalone result row hard-coded a green tick, so a transcript of

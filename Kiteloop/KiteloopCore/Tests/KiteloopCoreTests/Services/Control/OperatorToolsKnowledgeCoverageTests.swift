@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
+@testable import KiteloopSettings
 
 /// `OperatorToolsKnowledge.note` tells an agent with operator tools every
 /// endpoint it may call. These walk the routing table itself, so a row added to

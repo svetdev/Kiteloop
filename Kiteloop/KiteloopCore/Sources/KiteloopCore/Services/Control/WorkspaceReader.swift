@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// What a phone may read of a project's working tree: what an agent has
 /// changed so far, and a file it names — read-only, inside the project, and

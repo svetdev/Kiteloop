@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// The schema stamp is the one write in `SQLiteDatabase` whose failure cannot be
 /// swallowed. `MetricIndex` writes it on open and reads it back on the next one,

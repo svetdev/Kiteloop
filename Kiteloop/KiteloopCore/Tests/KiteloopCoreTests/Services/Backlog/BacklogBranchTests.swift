@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// The shared backlog branch's git choreography — adopting a checkout, committing
 /// what changed, syncing with origin — driven with every git call scripted through

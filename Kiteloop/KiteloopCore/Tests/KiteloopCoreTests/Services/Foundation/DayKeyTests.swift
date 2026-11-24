@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// `DayKey` exists so a day key means the same thing on every machine. The
 /// test that matters is the hazard it removes: a `DateFormatter` with

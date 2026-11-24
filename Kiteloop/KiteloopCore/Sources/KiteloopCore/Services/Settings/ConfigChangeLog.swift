@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import KiteloopFoundation
 
 /// Every configuration change an agent asked for that waited on a person's
 /// approval, one line each: through its own tools

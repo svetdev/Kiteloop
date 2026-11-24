@@ -1,6 +1,8 @@
 import XCTest
 import KiteloopTestSupport
 @testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopSettings
 
 /// An item that names a companion repository in `repos:` cites that
 /// repository's files (ADR-0005). They are real, so they ground — but only

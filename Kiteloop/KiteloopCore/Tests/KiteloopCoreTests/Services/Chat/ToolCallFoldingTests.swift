@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// A finished turn should read as what the agent said, so runs of tool calls
 /// fold into one line. What must never fold is asserted beside what does: a

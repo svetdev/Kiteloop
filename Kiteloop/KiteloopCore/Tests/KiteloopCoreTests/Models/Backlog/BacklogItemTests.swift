@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopBacklog
 
 /// The judgements a backlog item's stages and sizes make for the autopilot, and
 /// the id a file hands out for new work.

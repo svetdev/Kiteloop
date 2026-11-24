@@ -868,7 +868,7 @@
   "crap": 11.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Chat/StructuredOutputExtractor.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/StructuredOutputExtractor.swift",
   "text": "package static func balancedSlices(in text: String, open: Character, close: Character) -> [String] {",
   "cc": 11,
   "coverage": 1.0,

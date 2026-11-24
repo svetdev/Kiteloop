@@ -1,6 +1,7 @@
 import XCTest
 import os.log
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// `KiteloopFileLogger.bufferDidChange` drives the Diagnostics log tab, whose
 /// `.onReceive` assigns to the `@State` arrays behind the list.

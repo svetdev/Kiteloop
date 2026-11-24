@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopSettings
 
 /// `BuildEnvironment` is what a project exports into every verify shell and
 /// agent spawn on its behalf so build output is shared across item worktrees

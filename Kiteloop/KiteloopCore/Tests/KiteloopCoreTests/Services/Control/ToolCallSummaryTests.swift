@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopControl
 
 /// The transcript endpoint's one line per tool call: the name and what the
 /// tool was pointed at, never the raw input, never a bare name when the input

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
 
 /// Against real child processes, because the defect this helper exists to
 /// prevent lives in the kernel's pipe buffer — a fake `Process` cannot fill one,

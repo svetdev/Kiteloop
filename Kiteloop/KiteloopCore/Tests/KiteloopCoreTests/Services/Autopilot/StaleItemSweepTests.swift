@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopBacklog
 
 /// The staleness sweep: which open items nothing has touched inside the
 /// window, read as a fixture checkout would present it — an old open item, a

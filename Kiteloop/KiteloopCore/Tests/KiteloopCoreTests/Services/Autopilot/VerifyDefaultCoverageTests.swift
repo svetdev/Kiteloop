@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
+@testable import KiteloopBacklog
+@testable import KiteloopSettings
 
 /// `.kiteloop/verify-map.json` applies `check-complexity.sh` and
 /// `check-layering.py` to `**/*.swift` unconditionally — any changed Swift

@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopMetrics
 
 final class AutopilotCostBudgetTests: XCTestCase {
 

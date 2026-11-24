@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopSettings
 
 final class SidebarDrawerTests: XCTestCase {
     func testTogglingWithNoneOpenOpensThatDrawer() {

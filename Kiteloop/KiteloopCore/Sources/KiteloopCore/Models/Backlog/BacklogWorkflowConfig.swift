@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// Per-project configuration of the backlog stage flow. Stored at
 /// `.kiteloop/backlog-workflow.json`; edited in Project Settings → Backlog Flow.

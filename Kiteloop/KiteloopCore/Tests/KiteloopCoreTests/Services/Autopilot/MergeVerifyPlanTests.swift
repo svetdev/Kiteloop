@@ -1,5 +1,6 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// The rule the travel incident of 2026-08-10 cost: a project's merge-verify
 /// command is an **addition** to the item's own `verify:`, never a substitute

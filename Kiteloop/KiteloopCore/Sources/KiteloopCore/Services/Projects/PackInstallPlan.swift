@@ -1,4 +1,7 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopRoutines
+import KiteloopSettings
 
 /// The one project a pack is being installed into, as it stands now: where
 /// its files go and every name already taken there.

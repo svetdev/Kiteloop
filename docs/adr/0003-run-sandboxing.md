@@ -52,7 +52,7 @@ the run can do while it runs:
   starts from `ProcessInfo.processInfo.environment` — the operator's full
   environment, `PATH`, `HOME`, `SSH_AUTH_SOCK` and all — and adds one of:
   an `ANTHROPIC_API_KEY` read out of `~/.kiteloop/tokens.json`
-  (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Control/TokenStore.swift:27-36`,
+  (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/TokenStore.swift:27-36`,
   a **plaintext JSON file**, not Keychain-backed), or `AWS_PROFILE` +
   `AWS_REGION` for Bedrock SSO (`BedrockConfig.environmentVariables()`,
   same file, lines 141-151), which resolves against the operator's own

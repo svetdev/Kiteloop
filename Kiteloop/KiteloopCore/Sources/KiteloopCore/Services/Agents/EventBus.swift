@@ -1,5 +1,6 @@
 import Foundation
 import os.log
+import KiteloopFoundation
 
 private let eventBusLog = Logger(subsystem: "ai.kasatkin.kiteloop", category: "event-bus")
 

@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// The plan a `plan`-mode agent handed over in a turn: Claude Code writes it
 /// to a file under `~/.claude/plans/` and stops, and may revise it with an

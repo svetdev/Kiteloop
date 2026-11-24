@@ -1,5 +1,7 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopAgents
+@testable import KiteloopControl
 
 /// Of the rate-limit readings the agents last reported, the one the phone
 /// shows is the one closest to its limit.

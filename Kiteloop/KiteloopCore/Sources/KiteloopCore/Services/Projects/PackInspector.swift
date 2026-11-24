@@ -1,4 +1,7 @@
 import Foundation
+import KiteloopFoundation
+import KiteloopRoutines
+import KiteloopSettings
 
 /// Why a pack folder could not be inspected. Each case names the file, and
 /// where there is one the field, so the pack's author knows what to fix.

@@ -1,6 +1,9 @@
 import KiteloopTestSupport
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopRoutines
+@testable import KiteloopSettings
 
 /// Routines on file, the ledger of their runs, and a routine read from a
 /// request body.

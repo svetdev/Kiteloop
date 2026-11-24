@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import KiteloopFoundation
 
 /// A configuration change an agent asked for over the control API, waiting on
 /// a person: who asked, which call, and what it would change, secrets left out.

@@ -1,5 +1,8 @@
 import XCTest
 @testable import KiteloopCore
+@testable import KiteloopFoundation
+@testable import KiteloopMetrics
+@testable import KiteloopSettings
 
 /// A budget's window over the spend ledger's rows, where spend leaves it, and
 /// a budget read from a request body. 2026-11-17 is the day it is.

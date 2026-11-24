@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopAgents
 
 /// `GET /v1/usage`'s reading of the agents' rate limits: of every reading the
 /// open agents' CLIs last reported, the one closest to its limit.

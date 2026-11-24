@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// The one read-scoped control token the app keeps for agents whose
 /// `controlAccess` is `read` (`AgentControlAccess.readOnly`), so such an agent

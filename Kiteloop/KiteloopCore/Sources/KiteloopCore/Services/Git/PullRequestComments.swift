@@ -1,4 +1,7 @@
 import Foundation
+import KiteloopBacklog
+import KiteloopFoundation
+import KiteloopWorkflow
 
 /// The stage between green checks and the human gate: reads the unresolved
 /// review threads on the pull request `PullRequestPublisher` opened, and either

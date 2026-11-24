@@ -1,5 +1,7 @@
 import Foundation
 import os.log
+import KiteloopFoundation
+import KiteloopSettings
 
 private let backlogLog = Logger(subsystem: "ai.kasatkin.kiteloop", category: "backlog")
 
