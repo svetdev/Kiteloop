@@ -3192,52 +3192,65 @@ final class KiteloopControlServer {
         guard let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
             return .error("Body must be a JSON object", status: 400)
         }
-        // The ceiling is nullable, so an explicit null is how a caller clears it —
-        // distinct from omitting the field, which leaves it as it was.
-        if let raw = json["dailyBudgetUSD"] {
-            // Deprecated alias since the ceilings merged: this writes the one
-            // shared daily number (the portfolio's), same as the scheduling
-            // PUT. Kept for contract stability; docs point callers there.
-            if raw is NSNull {
-                queueRefill.setBudgetLimits(capUSD: .some(nil))
-                queueRefill.globalConfigStoreForBudgetAlias?.setDailyBudgetUSD(nil)
-            } else if let capUSD = raw as? Double, capUSD > 0 {
-                queueRefill.setBudgetLimits(capUSD: capUSD)
-                queueRefill.globalConfigStoreForBudgetAlias?.setDailyBudgetUSD(capUSD)
-            } else {
-                return .error("\"dailyBudgetUSD\" must be a positive number or null", status: 400)
-            }
+        // In this order, each applied before the next is read: the ceilings
+        // first, and `enabled` last, so switching on starts the loop against
+        // the ceiling sent with it rather than the previous one.
+        let refusal = setRefillDailyBudget(json, on: queueRefill)
+            ?? setRefillPasses(json, on: queueRefill)
+            ?? setRefillInterval(json, on: queueRefill)
+            ?? setRefillPolicy(json, on: queueRefill)
+            ?? setRefillEnabled(json, on: queueRefill)
+        return refusal ?? .json(Self.refillPayload(queueRefill))
+    }
+
+    /// `dailyBudgetUSD`: nullable, so an explicit null is how a caller clears
+    /// it — distinct from omitting the field, which leaves it as it was.
+    /// Deprecated alias since the ceilings merged: this writes the one shared
+    /// daily number (the portfolio's), same as the scheduling PUT. Kept for
+    /// contract stability; docs point callers there.
+    private func setRefillDailyBudget(_ json: [String: Any], on queueRefill: CoordinatorQueueRefill) -> HTTPServer.Response? {
+        guard let raw = json["dailyBudgetUSD"] else { return nil }
+        let capUSD = raw as? Double
+        guard raw is NSNull || (capUSD ?? 0) > 0 else {
+            return .error("\"dailyBudgetUSD\" must be a positive number or null", status: 400)
         }
-        // How many grooming passes the day allows. Nothing could set this before,
-        // so a portfolio that groomed twelve times went quiet for the rest of the
-        // day with its cost ceiling untouched — on 2026-08-10 the passes ran out
-        // at $0.00 of $125 and every queue drained behind it. Raising it needed a
-        // rebuild, which is the wrong shape for a ceiling an operator tunes.
-        if let raw = json["maxPasses"] {
-            guard let passes = raw as? Int, passes > 0 else {
-                return .error("\"maxPasses\" must be a positive integer", status: 400)
-            }
-            queueRefill.setBudgetLimits(maxPasses: .some(passes))
+        queueRefill.setBudgetLimits(capUSD: .some(capUSD))
+        queueRefill.globalConfigStoreForBudgetAlias?.setDailyBudgetUSD(capUSD)
+        return nil
+    }
+
+    /// `maxPasses`: how many grooming passes the day allows. Nothing could set
+    /// this before, so a portfolio that groomed twelve times went quiet for the
+    /// rest of the day with its cost ceiling untouched — on 2026-08-10 the
+    /// passes ran out at $0.00 of $125 and every queue drained behind it.
+    private func setRefillPasses(_ json: [String: Any], on queueRefill: CoordinatorQueueRefill) -> HTTPServer.Response? {
+        guard let raw = json["maxPasses"] else { return nil }
+        guard let passes = raw as? Int, passes > 0 else {
+            return .error("\"maxPasses\" must be a positive integer", status: 400)
         }
-        // How fast an emptied queue gets refilled — the pacing knob, and the last
-        // refill setting that needed a rebuild. On 2026-08-11 two projects sat
-        // idle with empty queues having spent 2 of 60 passes and $2.46 of $125:
-        // neither ceiling was binding, the constant interval was. Assigning it
-        // restarts the timer, so the next pass comes on the new cadence.
-        if let raw = json["checkIntervalSeconds"] {
-            guard let seconds = raw as? Int,
-                  Self.refillIntervalRange.contains(TimeInterval(seconds)) else {
-                return .error(Self.badRefillInterval, status: 400)
-            }
-            queueRefill.checkInterval = TimeInterval(seconds)
+        queueRefill.setBudgetLimits(maxPasses: .some(passes))
+        return nil
+    }
+
+    /// `checkIntervalSeconds`: how fast an emptied queue gets refilled. On
+    /// 2026-08-11 two projects sat idle with empty queues having spent 2 of 60
+    /// passes and $2.46 of $125: neither ceiling was binding, the constant
+    /// interval was. Assigning it restarts the timer, so the next pass comes
+    /// on the new cadence.
+    private func setRefillInterval(_ json: [String: Any], on queueRefill: CoordinatorQueueRefill) -> HTTPServer.Response? {
+        guard let raw = json["checkIntervalSeconds"] else { return nil }
+        guard let seconds = raw as? Int, Self.refillIntervalRange.contains(TimeInterval(seconds)) else {
+            return .error(Self.badRefillInterval, status: 400)
         }
-        // The selection policy — how empty is empty, how full is full enough, and
-        // how much of the fleet one pass serves. It was reported by GET and
-        // writable nowhere, so the only lever an operator had over a starving
-        // fleet was the interval, which speeds up every project's turn equally
-        // and costs a pass each time, including for projects that needed nothing.
-        // Read into one copy and assigned once, so a body that gets one field
-        // wrong leaves the whole policy as it found it.
+        queueRefill.checkInterval = TimeInterval(seconds)
+        return nil
+    }
+
+    /// The selection policy — how empty is empty, how full is full enough, and
+    /// how much of the fleet one pass serves. Read into one copy and assigned
+    /// once, so a body that gets one field wrong leaves the whole policy as it
+    /// found it.
+    private func setRefillPolicy(_ json: [String: Any], on queueRefill: CoordinatorQueueRefill) -> HTTPServer.Response? {
         var policy = queueRefill.policy
         for field in Self.refillPolicyFields {
             guard let raw = json[field.name] else { continue }
@@ -3247,23 +3260,27 @@ final class KiteloopControlServer {
             policy[keyPath: field.field] = value
         }
         queueRefill.policy = policy
-        // Applied last, so switching on starts the loop against the ceiling
-        // sent with it rather than the previous one.
+        return nil
+    }
+
+    /// `enabled`. Arming is gated on the ceiling it will spend against — read
+    /// after the budget writes, so one call can set both. Already-armed state
+    /// is not re-judged (`AutonomyArming`); the same words show on the panel's
+    /// toggle.
+    private func setRefillEnabled(_ json: [String: Any], on queueRefill: CoordinatorQueueRefill) -> HTTPServer.Response? {
         switch Self.boolField(json, "enabled") {
-        case .absent: break
-        case .invalid(let key): return Self.invalidBool(key)
+        case .absent:
+            return nil
+        case .invalid(let key):
+            return Self.invalidBool(key)
         case .value(let enabled):
-            // Arming is gated on the ceiling it will spend against — read after
-            // the budget writes above, so one call can set both. Already-armed
-            // state is not re-judged (`AutonomyArming`); the same words show on
-            // the panel's toggle.
             if enabled, !queueRefill.enabled,
                let refusal = AutonomyArming.armGrooming(dailyBudgetUSD: queueRefill.sharedDailyCeilingUSD) {
                 return .error(refusal.message, status: 422)
             }
             queueRefill.enabled = enabled
+            return nil
         }
-        return .json(Self.refillPayload(queueRefill))
     }
 
     private static var refillUnavailable: HTTPServer.Response {
@@ -6190,54 +6207,78 @@ final class KiteloopControlServer {
         guard let entry = registry.entry(forProject: project) else {
             return .error("Project not open in Kiteloop: \(project)", status: 409)
         }
-        let values: [String: String]
-        switch Self.stampVariables(from: json) {
-        case .value(let resolved): values = resolved
+        let options: StampOptions
+        switch Self.stampOptions(from: json) {
+        case .value(let read): options = read
         case .failure(let response): return response
         }
-        let apply: Bool
-        switch Self.boolField(json, "apply") {
-        case .absent: apply = false
-        case .invalid(let key): return Self.invalidBool(key)
-        case .value(let value): apply = value
-        }
-        // Absent: today's gate, unchanged. Given: this kind's own clause is
-        // checked too, on top of the same two gates every stamp already faces —
-        // the steering lever `BacklogTemplate.ItemKind` exists for, reached from
-        // a hand-groomed stamp rather than only the coordinator's own drafting.
-        let kind: BacklogTemplate.ItemKind?
-        switch Self.stampKind(from: json) {
-        case .value(let resolved): kind = resolved
-        case .failure(let response): return response
-        }
-
         let backlog = entry.session.backlogViewModel
         let root = entry.session.project.rootURL
         let existingIDs = Set((backlog.backlogFile?.sections.flatMap(\.items) ?? []).map(\.id))
-        let template: BacklogTemplate
-        let stamped: [BacklogTemplate.Drafted]
-        switch Self.loadAndStamp(named: name, values: values, existingIDs: existingIDs,
+        switch Self.loadAndStamp(named: name, values: options.values, existingIDs: existingIDs,
                                  backlogURL: backlog.backlogURL, projectRoot: root) {
-        case .value(let result): (template, stamped) = result
-        case .failure(let response): return response
+        case .value(let (template, stamped)):
+            return await file(stamped, of: template, options, in: entry)
+        case .failure(let response):
+            return response
         }
+    }
 
+    /// What a stamp request asks for beside its project and template.
+    private struct StampOptions {
+        var values: [String: String]
+        /// False previews; true files the items.
+        var apply: Bool
+        /// Absent: today's gate, unchanged. Given: this kind's own clause is
+        /// checked too, on top of the same two gates every stamp already faces
+        /// — the steering lever `BacklogTemplate.ItemKind` exists for, reached
+        /// from a hand-groomed stamp rather than only the coordinator's own
+        /// drafting.
+        var kind: BacklogTemplate.ItemKind?
+    }
+
+    /// Reads a stamp's variables, then `apply`, then `kind`, refusing on the
+    /// first that is wrong.
+    private static func stampOptions(from json: [String: Any]) -> StampStep<StampOptions> {
+        var options = StampOptions(values: [:], apply: false, kind: nil)
+        switch stampVariables(from: json) {
+        case .value(let resolved): options.values = resolved
+        case .failure(let response): return .failure(response)
+        }
+        switch boolField(json, "apply") {
+        case .absent: break
+        case .invalid(let key): return .failure(invalidBool(key))
+        case .value(let value): options.apply = value
+        }
+        switch stampKind(from: json) {
+        case .value(let resolved): options.kind = resolved
+        case .failure(let response): return .failure(response)
+        }
+        return .value(options)
+    }
+
+    /// Gates the stamped items against the repository and answers with them —
+    /// filed into the backlog first when the request said to apply.
+    private func file(_ stamped: [BacklogTemplate.Drafted], of template: BacklogTemplate, _ options: StampOptions,
+                      in entry: ControlSessionRegistry.Entry) async -> HTTPServer.Response {
+        let backlog = entry.session.backlogViewModel
+        let root = entry.session.project.rootURL
         // The same index the coordinator's drafts are grounded against, built off
         // the main actor — it walks the repo, and the orchestrator must not block.
         let (vault, base, companions) = (backlog.vaultURL, entry.autopilot.baseBranch, backlog.projectCompanions)
         let sources = await Task.detached {
             GroundingCheck.Sources.repository(root: root, vault: vault, baseBranch: base, companions: companions)
         }.value
-        let gated = kind?.gate(stamped, sources: sources) ?? BacklogTemplate.gate(stamped, sources: sources)
+        let gated = options.kind?.gate(stamped, sources: sources) ?? BacklogTemplate.gate(stamped, sources: sources)
         let epic = template.section(in: backlog.backlogFile)
 
         var payload: [String: Any] = [
             "template": template.name,
             "epic": epic,
-            "applied": apply,
+            "applied": options.apply,
             "items": gated.map(Self.gatedItemJSON)
         ]
-        guard apply else { return .json(payload) }
+        guard options.apply else { return .json(payload) }
 
         let failures = BacklogAIEditor.apply(BacklogTemplate.ops(for: gated, epic: epic), to: backlog)
         guard failures.isEmpty else {
