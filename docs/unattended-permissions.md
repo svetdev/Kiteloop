@@ -22,7 +22,7 @@ data under `~/Library`. Everything else in your home directory — `~/code`,
 Each agent is a `claude` subprocess spawned directly by the app
 (`ClaudeCodeCLIRuntime.provision`, `Kiteloop/Kiteloop/Runtime/ClaudeCodeCLIRuntime.swift:461`,
 with `Process()` on the line after), using whichever binary
-`KiteloopCore/Sources/KiteloopCore/Services/CLIResolver.swift` resolved. macOS attributes the access
+`KiteloopCore/Sources/KiteloopCore/Services/Foundation/CLIResolver.swift` resolved. macOS attributes the access
 request to the **responsible process**, which for that spawn is Kiteloop
 itself — you can watch it decide:
 
@@ -143,7 +143,7 @@ complete fix for project reads with no permission widening at all.
 
 3. Repair any git worktrees. Autopilot creates them **inside** the project at
    `.kiteloop/worktrees/<id>` (`WorktreeSession.worktreesRoot(projectRoot:)`,
-   `Kiteloop/Kiteloop/Services/WorktreeSession.swift`), so
+   `Kiteloop/Kiteloop/Services/Git/WorktreeSession.swift`), so
    they travel with the move but their recorded paths go stale:
 
    ```bash
@@ -161,7 +161,7 @@ complete fix for project reads with no permission widening at all.
    ```
 
 The home workspace (`~/.kiteloop/home`,
-`KiteloopCore/Sources/KiteloopCore/Models/KiteloopProject.swift:26`) is already unprotected, as is
+`KiteloopCore/Sources/KiteloopCore/Models/Projects/KiteloopProject.swift:26`) is already unprotected, as is
 everything else under `~/.kiteloop`.
 
 What this does **not** cover: an agent reading outside its project — a knowledge

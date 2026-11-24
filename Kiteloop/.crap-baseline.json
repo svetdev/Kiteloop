@@ -7,7 +7,7 @@
   "crap": 850.7
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func continueFromCurrentIndex() async {",
   "cc": 36,
   "coverage": 0.23,
@@ -56,7 +56,7 @@
   "crap": 110.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func awaitWorkflowCompletion(executionID: String) async -> ExecutionStatus {",
   "cc": 21,
   "coverage": 0.43,
@@ -154,21 +154,21 @@
   "crap": 30.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func runCheckFixRound(",
   "cc": 6,
   "coverage": 0.0,
   "crap": 42.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func addressPullRequestComments(",
   "cc": 6,
   "coverage": 0.0,
   "crap": 42.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func runCommentPass(",
   "cc": 6,
   "coverage": 0.0,
@@ -203,7 +203,7 @@
   "crap": 42.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "func start(initiator: RunInitiator = .human) async {",
   "cc": 21,
   "coverage": 0.72,
@@ -217,35 +217,35 @@
   "crap": 30.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAIEditor.swift",
+  "file": "Kiteloop/Kiteloop/Services/Backlog/BacklogAIEditor.swift",
   "text": "func propose(instruction: String, backlog: BacklogFile, projectPath: String) async {",
   "cc": 5,
   "coverage": 0.0,
   "crap": 30.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func chargeDailyBudget(",
   "cc": 5,
   "coverage": 0.0,
   "crap": 30.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func verifyCoverageGap(",
   "cc": 5,
   "coverage": 0.0,
   "crap": 30.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/Orchestrator.swift",
+  "file": "Kiteloop/Kiteloop/Services/Agents/Orchestrator.swift",
   "text": "func forkAside(of sourceAgentID: String, cwd: URL, sourceSessionID: String) async throws -> Agent {",
   "cc": 5,
   "coverage": 0.0,
   "crap": 30.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/TaskScopingEngine.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/TaskScopingEngine.swift",
   "text": "private func buildPrompt(item: BacklogItem, detail: BacklogItemDetail?, epic: String?, projectPath: String) -> String {",
   "cc": 5,
   "coverage": 0.0,
@@ -322,7 +322,7 @@
   "crap": 22.7
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogParser.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogParser.swift",
   "text": "package static func findBacklogPath(vaultURL: URL, repoPath: String) -> URL? {",
   "cc": 20,
   "coverage": 0.92,
@@ -350,49 +350,49 @@
   "crap": 20.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/AgentCardService.swift",
+  "file": "Kiteloop/Kiteloop/Services/Agents/AgentCardService.swift",
   "text": "func resolve(agentID: String, projectID: String?, templates: [AgentTemplate]) -> AgentCard? {",
   "cc": 4,
   "coverage": 0.0,
   "crap": 20.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func allowReviewerToRun(",
   "cc": 4,
   "coverage": 0.0,
   "crap": 20.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func restartAgentsAfterNoWork(itemID: String, signal: String, costUSD: Double) async {",
   "cc": 4,
   "coverage": 0.0,
   "crap": 20.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func followPullRequestChecks(",
   "cc": 4,
   "coverage": 0.0,
   "crap": 20.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/HealthMonitor.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/HealthMonitor.swift",
   "text": "private func tick() {",
   "cc": 4,
   "coverage": 0.0,
   "crap": 20.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/PackageResolver.swift",
+  "file": "Kiteloop/Kiteloop/Services/Agents/PackageResolver.swift",
   "text": "func availableUpdates(lock: TeamLock) -> [AgentUpdate] {",
   "cc": 4,
   "coverage": 0.0,
   "crap": 20.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/PackageResolver.swift",
+  "file": "Kiteloop/Kiteloop/Services/Agents/PackageResolver.swift",
   "text": "func sharedImportsURL() -> URL? {",
   "cc": 4,
   "coverage": 0.0,
@@ -483,49 +483,49 @@
   "crap": 19.6
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogParser.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogParser.swift",
   "text": "package static func parseDetail(_ content: String, fallbackID: String? = nil) -> BacklogItemDetail? {",
   "cc": 18,
   "coverage": 0.88,
   "crap": 18.6
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogParser.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogParser.swift",
   "text": "package static func parseWithIssues(_ content: String) -> Result {",
   "cc": 18,
   "coverage": 0.98,
   "crap": 18.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/ToolInterceptor.swift",
+  "file": "Kiteloop/Kiteloop/Services/Agents/ToolInterceptor.swift",
   "text": "static func handle(",
   "cc": 6,
   "coverage": 0.33,
   "crap": 17.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/StatusLineService.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Agents/StatusLineService.swift",
   "text": "package func updateSessionData(model: String? = nil, costUSD: Double? = nil,",
   "cc": 12,
   "coverage": 0.69,
   "crap": 16.4
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/RunScheduling.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/RunScheduling.swift",
   "text": "static func decide(portfolio: PortfolioSnapshot,",
   "cc": 15,
   "coverage": 0.94,
   "crap": 15.1
  },
  {
-  "file": "Kiteloop/Kiteloop/Models/StreamEvent.swift",
+  "file": "Kiteloop/Kiteloop/Models/Chat/StreamEvent.swift",
   "text": "static func parse(_ jsonLine: String) throws -> StreamEvent {",
   "cc": 15,
   "coverage": 0.99,
   "crap": 15.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/KnowledgePathResolver.swift",
+  "file": "Kiteloop/Kiteloop/Services/Memory/KnowledgePathResolver.swift",
   "text": "static func resolveBuiltInPath() -> URL? {",
   "cc": 6,
   "coverage": 0.37,
@@ -539,21 +539,21 @@
   "crap": 14.3
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/CoordinatorQueueRefill.swift",
+  "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorQueueRefill.swift",
   "text": "private func perform(_ decision: QueueRefill.PassDecision,",
   "cc": 14,
   "coverage": 1.0,
   "crap": 14.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/WorkflowEngine.swift",
+  "file": "Kiteloop/Kiteloop/Services/Workflow/WorkflowEngine.swift",
   "text": "func handleEvent(_ event: WorkflowEvent) async throws -> TransitionResult {",
   "cc": 13,
   "coverage": 0.94,
   "crap": 13.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogSerializer.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogSerializer.swift",
   "text": "package static func serializeItem(_ item: BacklogItem) -> String {",
   "cc": 13,
   "coverage": 0.97,
@@ -581,63 +581,63 @@
   "crap": 12.2
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/KnowledgePathResolver.swift",
+  "file": "Kiteloop/Kiteloop/Services/Memory/KnowledgePathResolver.swift",
   "text": "private static func resolveRelativeToRepo() -> URL? {",
   "cc": 7,
   "coverage": 0.53,
   "crap": 12.1
  },
  {
-  "file": "Kiteloop/Kiteloop/Models/OrgManifest.swift",
+  "file": "Kiteloop/Kiteloop/Models/Projects/OrgManifest.swift",
   "text": "private nonisolated static func read(from scanPaths: [AgentScanPath]) -> OrgManifest? {",
   "cc": 3,
   "coverage": 0.0,
   "crap": 12.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "nonisolated static func branchLink(",
   "cc": 3,
   "coverage": 0.0,
   "crap": 12.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "func executionHistory() async -> [WorkflowExecution] {",
   "cc": 3,
   "coverage": 0.0,
   "crap": 12.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func judgeRun(item: BacklogItem, itemResult: ItemResult,",
   "cc": 3,
   "coverage": 0.0,
   "crap": 12.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func refreshStaleGateItems() async {",
   "cc": 3,
   "coverage": 0.0,
   "crap": 12.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func apply(",
   "cc": 3,
   "coverage": 0.0,
   "crap": 12.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/Orchestrator.swift",
+  "file": "Kiteloop/Kiteloop/Services/Agents/Orchestrator.swift",
   "text": "func resolveWorkflowApproval(executionID: String, approved: Bool, reason: String?) {",
   "cc": 3,
   "coverage": 0.0,
   "crap": 12.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/RunKnowledgeDistiller.swift",
+  "file": "Kiteloop/Kiteloop/Services/Memory/RunKnowledgeDistiller.swift",
   "text": "func run(events: [Event]) async -> [String] {",
   "cc": 3,
   "coverage": 0.0,
@@ -826,35 +826,35 @@
   "crap": 12.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/RepoCloneService.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/RepoCloneService.swift",
   "text": "package func refreshStatuses(repos: [String]) {",
   "cc": 3,
   "coverage": 0.0,
   "crap": 12.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/RepoCloneService.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/RepoCloneService.swift",
   "text": "package func pullAll() async {",
   "cc": 3,
   "coverage": 0.0,
   "crap": 12.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/WorkspaceGenerator.swift",
+  "file": "Kiteloop/Kiteloop/Services/Projects/WorkspaceGenerator.swift",
   "text": "private func stripFrontmatter(_ content: String) -> String {",
   "cc": 4,
   "coverage": 0.21,
   "crap": 11.8
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/MemoryManager.swift",
+  "file": "Kiteloop/Kiteloop/Services/Memory/MemoryManager.swift",
   "text": "func composeSystemContext(agent: Agent, skillRegistry: SkillRegistry?) async -> String {",
   "cc": 11,
   "coverage": 0.83,
   "crap": 11.6
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/RepoCloneService.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/RepoCloneService.swift",
   "text": "nonisolated private func directorySize(_ url: URL) -> Int64 {",
   "cc": 4,
   "coverage": 0.22,
@@ -868,14 +868,14 @@
   "crap": 11.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/StructuredOutputExtractor.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Chat/StructuredOutputExtractor.swift",
   "text": "package static func balancedSlices(in text: String, open: Character, close: Character) -> [String] {",
   "cc": 11,
   "coverage": 1.0,
   "crap": 11.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/WorkflowEngine.swift",
+  "file": "Kiteloop/Kiteloop/Services/Workflow/WorkflowEngine.swift",
   "text": "func resolveHumanApproval(",
   "cc": 10,
   "coverage": 0.94,
@@ -889,14 +889,14 @@
   "crap": 10.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/RunQualityJudge.swift",
+  "file": "Kiteloop/Kiteloop/Services/Metrics/RunQualityJudge.swift",
   "text": "nonisolated static func jsonObjects(in text: String) -> [String] {",
   "cc": 10,
   "coverage": 1.0,
   "crap": 10.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/DefinitionOfReady.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/DefinitionOfReady.swift",
   "text": "package static func evaluate(item: BacklogItem, detail: BacklogItemDetail?,",
   "cc": 10,
   "coverage": 1.0,
@@ -910,35 +910,35 @@
   "crap": 9.9
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
   "text": "private func replaceAttendedSessions(itemID: String) async {",
   "cc": 3,
   "coverage": 0.09,
   "crap": 9.8
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
   "text": "package static func build(root: URL,",
   "cc": 9,
   "coverage": 0.8,
   "crap": 9.6
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/CoordinatorRunScheduler.swift",
+  "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorRunScheduler.swift",
   "text": "private func performStart(_ target: RunScheduling.Target,",
   "cc": 9,
   "coverage": 0.88,
   "crap": 9.2
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
   "text": "package static func classify(_ span: String) -> Citation? {",
   "cc": 9,
   "coverage": 0.9,
   "crap": 9.1
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/MemoryLibrarian.swift",
+  "file": "Kiteloop/Kiteloop/Services/Memory/MemoryLibrarian.swift",
   "text": "static func parse(_ reply: String, corpus: Corpus) -> (proposals: [MemoryProposal], notes: [String]) {",
   "cc": 9,
   "coverage": 0.94,
@@ -952,28 +952,28 @@
   "crap": 9.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/StrandedWorkSweep.swift",
+  "file": "Kiteloop/Kiteloop/Services/Autopilot/StrandedWorkSweep.swift",
   "text": "static func sweep(doneItemIDs: [String], git: Git) -> StrandedWorkReport {",
   "cc": 9,
   "coverage": 1.0,
   "crap": 9.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
   "text": "package static func shellWords(in segment: String) -> [String] {",
   "cc": 9,
   "coverage": 1.0,
   "crap": 9.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
   "text": "package static func topLevelSegments(in command: String) -> [String] {",
   "cc": 9,
   "coverage": 1.0,
   "crap": 9.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/SkillRegistry.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Agents/SkillRegistry.swift",
   "text": "private func appendCommandFiles(into discovered: inout [Skill]) {",
   "cc": 8,
   "coverage": 0.76,
@@ -987,14 +987,14 @@
   "crap": 8.7
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/HotspotReportReader.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Coordinator/HotspotReportReader.swift",
   "text": "private static func parse(_ line: String) -> Row? {",
   "cc": 6,
   "coverage": 0.62,
   "crap": 8.0
  },
  {
-  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/SessionStore.swift",
+  "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Chat/SessionStore.swift",
   "text": "private func loadAll() {",
   "cc": 8,
   "coverage": 0.94,
@@ -1015,7 +1015,7 @@
   "crap": 8.0
  },
  {
-  "file": "Kiteloop/Kiteloop/Services/BacklogTemplate.swift",
+  "file": "Kiteloop/Kiteloop/Services/Backlog/BacklogTemplate.swift",
   "text": "private func resolve(_ values: [String: String]) throws -> [String: String] {",
   "cc": 8,
   "coverage": 0.97,

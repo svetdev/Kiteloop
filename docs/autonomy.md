@@ -104,7 +104,7 @@ An item is autopilot-runnable only if all of these hold:
   backlog line.
 
 **Most of this is enforced at pickup**, not trusted. `DefinitionOfReady.evaluate`
-(`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/DefinitionOfReady.swift`) is a pure function of the
+(`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/DefinitionOfReady.swift`) is a pure function of the
 item, its detail file and the backlog around it, so the queue filter, the panel
 and the control API all reach the same verdict. An item that fails is **skipped
 with the failing clause named**, rather than spending a full worker/reviewer

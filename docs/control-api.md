@@ -907,7 +907,7 @@ curl -s -H "$H" -d '{"project":"kiteloop","question":"does GroundingCheck still 
 
 ```json
 { "project": "kiteloop",
-  "answer": "Yes — KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift …",
+  "answer": "Yes — KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift …",
   "capped": false,
   "costUSD": 0.42 }
 ```

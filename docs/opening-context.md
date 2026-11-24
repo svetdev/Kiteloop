@@ -8,7 +8,7 @@ from.
 The per-run figure is recorded on every run so it can be watched rather than
 re-derived:
 
-- `OpeningContext` (`Models/OpeningContext.swift`) is the three input counters of
+- `OpeningContext` (`Models/Chat/OpeningContext.swift`) is the three input counters of
   a role's **first model call** — `promptTokens` for how big the context is,
   `billedTokens` for what it cost at full price.
 - `TaskMetricRecord.openingContext` carries one per role (`worker`, `reviewer`),

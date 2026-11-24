@@ -102,8 +102,8 @@ project, drafts items for whichever most deserves them, puts each draft through
 the same two pickup gates a human-groomed item faces, and files what survives.
 It never starts a run and never merges.
 
-**Fleet** — the run scheduler (`Services/CoordinatorRunScheduler.swift`,
-`Services/RunScheduling.swift`). Under `propose` or `land` it starts the next
+**Fleet** — the run scheduler (`Services/Coordinator/CoordinatorRunScheduler.swift`,
+`Services/Autopilot/RunScheduling.swift`). Under `propose` or `land` it starts the next
 `ready` item of an opted-in project unattended — inside the daily autonomy
 budget, one run per project at a time, never a paused project — through the
 same `BacklogAutopilot.start` a person's Run reaches. It chooses what to start,

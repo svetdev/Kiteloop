@@ -547,7 +547,7 @@ measure and reaches the reviewer as it always did.
 
 Every in-app change — a status flip, an approval, a filed item — rewrites the
 **whole file** through `BacklogSerializer`. What that guarantees, and what it does
-not, is asserted in `Kiteloop/KiteloopCore/Tests/KiteloopCoreTests/Services/BacklogRoundTripTests.swift`.
+not, is asserted in `Kiteloop/KiteloopCore/Tests/KiteloopCoreTests/Services/Backlog/BacklogRoundTripTests.swift`.
 
 **Guaranteed.** Everything the parser understood comes back: every status, size,
 lane, `verify:` (flags, quotes and all), `needs:`, `from:`, blocked reason, done

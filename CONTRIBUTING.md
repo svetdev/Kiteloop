@@ -237,10 +237,10 @@ kiteloop/
 cleat's adoption guide — the config key by key, the ratchet, the tiers — is
 [`quality/README.md`](quality/README.md).
 
-Some entry points worth knowing: `Services/Orchestrator.swift` (agents, sessions,
+Some entry points worth knowing: `Services/Agents/Orchestrator.swift` (agents, sessions,
 event bus), `Runtime/ClaudeCodeCLIRuntime.swift` (subprocess + FIFO plumbing),
 `ViewModels/ChatViewModel.swift` (per-agent message stream), and
-`Services/BacklogAutopilot.swift` (the worker/reviewer loop).
+`Services/Autopilot/BacklogAutopilot.swift` (the worker/reviewer loop).
 
 ## Conventions
 
@@ -263,7 +263,7 @@ shipping paths.
 **Persistence.** State is plain files, not a database: `~/.kiteloop/` for global
 config, `.kiteloop/` inside a project for per-project state, all human-readable
 JSON/JSONL/Markdown. Config that an unclean shutdown must not truncate goes
-through `AtomicFileWriter` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/AtomicFileWriter.swift`,
+through `AtomicFileWriter` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/AtomicFileWriter.swift`,
 as `GlobalConfigStore` does) rather than `Data.write(options: .atomic)`.
 
 **Comments.** Doc comments explain *why* a thing exists and what breaks without

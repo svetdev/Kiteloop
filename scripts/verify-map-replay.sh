@@ -6,7 +6,7 @@
 # them apart is to make each rule fail on purpose before trusting it — and then
 # to check it stays quiet on the diffs that are genuinely covered.
 #
-# This replays the shipped rules (Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/VerifyCoverage.swift,
+# This replays the shipped rules (Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Autopilot/VerifyCoverage.swift,
 # which is pure and Foundation-only, so it compiles standalone) against a real
 # changed-file list and the commands an item declared. Replaying a repo's already
 # *merged* items is the part worth the effort: each of those was verified to
@@ -52,7 +52,7 @@ MAP=$1; DIFF=$2; shift 2
 [[ -f $MAP ]] || { print -u2 "no map at $MAP"; exit 2 }
 
 SCRIPT_DIR=${0:A:h}
-SOURCE=$SCRIPT_DIR/../Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/VerifyCoverage.swift
+SOURCE=$SCRIPT_DIR/../Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Autopilot/VerifyCoverage.swift
 [[ -f $SOURCE ]] || { print -u2 "cannot find VerifyCoverage.swift at $SOURCE"; exit 2 }
 
 WORK=$(mktemp -d) || exit 2

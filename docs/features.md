@@ -14,17 +14,17 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 |--------|---------|--------|------|
 | [x] | Stream event parsing (JSON from stdout) | `Runtime/ClaudeCodeCLIRuntime.swift` | `Runtime/ClaudeCodeCLIRuntimeTests.swift` |
 | [x] | Line framing across read boundaries (partial/split lines, split UTF-8) | `Runtime/LineBuffer.swift` | `Runtime/LineBufferTests.swift` |
-| [x] | Stream event model + decoding | `Models/StreamEvent.swift` | `Runtime/StreamEventParsingTests.swift` |
+| [x] | Stream event model + decoding | `Models/Chat/StreamEvent.swift` | `Runtime/StreamEventParsingTests.swift` |
 | [x] | Multimodal attachments (image + text) | `Runtime/ClaudeCodeCLIRuntime.swift` | `Runtime/ClaudeCodeCLIRuntimeAttachmentTests.swift` |
 | [~] | Agent runtime protocol (spawn/stream/interrupt/stop) | `Runtime/AgentRuntime.swift` | — |
 | [~] | Session resumption (`--resume`) | `Runtime/ClaudeCodeCLIRuntime.swift` | — |
 | [~] | Session forking (`--fork-session`) | `Runtime/ClaudeCodeCLIRuntime.swift` | — |
 | [x] | Permission prompts read and answered on the session's own pipes (`control_request` / `control_response`): a call waiting on leave, a question taken back, mode change, one task stopped | `Runtime/PermissionPrompt.swift` | `Runtime/PermissionPromptTests.swift` |
 | [x] | Prompts routed to the session's listener, not a turn's stream — between turns and before anyone listens included | `Runtime/ClaudeCodeCLIRuntime.swift` | `Runtime/ClaudeCodeCLIRuntimePermissionPromptTests.swift` |
-| [x] | Permission cards: a call (allow once / always / deny), the model's questions with choices, an offered plan — open, answer once, lapse | `Services/PermissionCards.swift` | `Services/PermissionCardsTests.swift` |
+| [x] | Permission cards: a call (allow once / always / deny), the model's questions with choices, an offered plan — open, answer once, lapse | `Services/Agents/PermissionCards.swift` | `Services/Agents/PermissionCardsTests.swift` |
 | [x] | A session's prompts become chat cards and the agent waits on you until answered; a subagent's call names its task; live `/mode`; stop one running task | `ViewModels/ChatViewModel.swift` | `ViewModels/ChatViewModelPermissionPromptTests.swift` |
 | [x] | Permission and choices cards in the chat | `Views/Chat/PermissionCard.swift` | `Views/PermissionCardTests.swift` |
-| [x] | Remembered "Always allow…" rules listed in Project Settings, each removable (the CLI's `.claude/settings.local.json`) | `Services/RememberedPermissions.swift` | `Services/RememberedPermissionsTests.swift` |
+| [x] | Remembered "Always allow…" rules listed in Project Settings, each removable (the CLI's `.claude/settings.local.json`) | `Services/Agents/RememberedPermissions.swift` | `Services/Agents/RememberedPermissionsTests.swift` |
 | [x] | Context compaction (the CLI's `/compact` sent to the live session) | `ViewModels/ChatViewModel.swift` | `ViewModels/ChatViewModelSlashCommandTests.swift` |
 | [~] | Hook event capture (`--include-hook-events`) | `Runtime/ClaudeCodeCLIRuntime.swift` | — |
 
@@ -32,18 +32,18 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [~] | Message model (text/thinking/toolCall/toolResult/approval/image/error) | `Models/Message.swift` | — |
-| [~] | Agent model (state machine, tools, permission mode — `auto` by default, skills, effort, budget) | `Models/Agent.swift` | — |
-| [~] | AgentTemplate (reusable configs, 13 avatars, backward-compat decoder) | `Models/AgentTemplate.swift` | — |
-| [~] | KiteloopProject (.kiteloop/ directory structure) | `Models/KiteloopProject.swift` | — |
-| [~] | KiteloopEvent (14 event types for inter-agent coordination) | `Models/KiteloopEvent.swift` | — |
-| [~] | ChatAttachment (image/text files, MIME detection) | `Models/ChatAttachment.swift` | — |
-| [~] | StreamEvent (system/thinking/text/toolUse/toolResult/image/hook/mcpToolCall/result) | `Models/StreamEvent.swift` | — |
-| [x] | Skill (frontmatter parser, source detection) | `Models/Skill.swift` | `Models/SkillTests.swift` |
-| [~] | ProjectConfig (model, permission mode, denied tools, effort, budget, OTLP, Bedrock) | `Models/KiteloopProject.swift` | — |
-| [~] | MCPConfig (per-agent MCP server definitions) | `Models/MCPConfig.swift` | — |
-| [~] | OTLPConfig (tracing export config) | `Models/OTLPConfig.swift` | — |
-| [x] | BedrockConfig (AWS Bedrock proxy config) | `Models/BedrockConfig.swift` | `Models/BedrockConfigTests.swift` |
+| [~] | Message model (text/thinking/toolCall/toolResult/approval/image/error) | `Models/Chat/Message.swift` | — |
+| [~] | Agent model (state machine, tools, permission mode — `auto` by default, skills, effort, budget) | `Models/Agents/Agent.swift` | — |
+| [~] | AgentTemplate (reusable configs, 13 avatars, backward-compat decoder) | `Models/Agents/AgentTemplate.swift` | — |
+| [~] | KiteloopProject (.kiteloop/ directory structure) | `Models/Projects/KiteloopProject.swift` | — |
+| [~] | KiteloopEvent (14 event types for inter-agent coordination) | `Models/Agents/KiteloopEvent.swift` | — |
+| [~] | ChatAttachment (image/text files, MIME detection) | `Models/Chat/ChatAttachment.swift` | — |
+| [~] | StreamEvent (system/thinking/text/toolUse/toolResult/image/hook/mcpToolCall/result) | `Models/Chat/StreamEvent.swift` | — |
+| [x] | Skill (frontmatter parser, source detection) | `Models/Agents/Skill.swift` | `Models/Agents/SkillTests.swift` |
+| [~] | ProjectConfig (model, permission mode, denied tools, effort, budget, OTLP, Bedrock) | `Models/Projects/KiteloopProject.swift` | — |
+| [~] | MCPConfig (per-agent MCP server definitions) | `Models/Settings/MCPConfig.swift` | — |
+| [~] | OTLPConfig (tracing export config) | `Models/Settings/OTLPConfig.swift` | — |
+| [x] | BedrockConfig (AWS Bedrock proxy config) | `Models/Settings/BedrockConfig.swift` | `Models/Settings/BedrockConfigTests.swift` |
 
 ### UI — Chat
 
@@ -53,7 +53,7 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 | [~] | Message bubble (markdown, images, errors) | `Views/Chat/MessageBubble.swift` | — |
 | [~] | Selectable markdown (NSTextView, drag-select) | `Views/Chat/SelectableMarkdownView.swift` | — |
 | [~] | Tool call view (collapsible with diffs/output) | `Views/Chat/ToolCallView.swift` | — |
-| [x] | Folded tool calls (two or more calls in a row are one line naming how many steps and of what kind, opened by a click; open while their turn runs and closed when it ends; a failed call, one not yet answered and one whose task is running keep their own row; the find bar opens the fold its match is in; off in Settings > General) | `Services/ToolCallFolding.swift`, `Views/Chat/ToolCallFoldRow.swift`, `Views/Chat/ChatView.swift` | `Services/ToolCallFoldingTests.swift`, `Views/ChatViewRowTests.swift` |
+| [x] | Folded tool calls (two or more calls in a row are one line naming how many steps and of what kind, opened by a click; open while their turn runs and closed when it ends; a failed call, one not yet answered and one whose task is running keep their own row; the find bar opens the fold its match is in; off in Settings > General) | `Services/Chat/ToolCallFolding.swift`, `Views/Chat/ToolCallFoldRow.swift`, `Views/Chat/ChatView.swift` | `Services/Chat/ToolCallFoldingTests.swift`, `Views/ChatViewRowTests.swift` |
 | [~] | Input bar (send, stop, attach, local-text perf) | `Views/Chat/InputBar.swift` | — |
 | [~] | Slash command autocomplete (`/` popover) | `Views/Chat/SlashCommandPopover.swift` | — |
 | [~] | Ask-human bubble (agent questions) | `Views/Chat/AskHumanBubble.swift` | — |
@@ -76,8 +76,8 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 | [~] | Agent avatar view (Rive + fallback initials) | `Views/Components/AgentAvatarView.swift` | — |
 | [~] | Project picker view (recents on the home screen) | `Views/MainWindow.swift` | — |
 | [~] | Project menu (open, recents, tab reorder) | `Views/MainWindow.swift` | — |
-| [x] | Waiting on you — cross-project approval gates and unanswered questions in one drawer, each row opening where it is cleared | `Services/WaitingOnYou.swift`, `Views/Portfolio/WaitingOnYouDrawer.swift` | `Services/WaitingOnYouTests.swift` |
-| [x] | Stale item sweep — an open backlog item nothing has touched in 28 days is flagged in the Waiting on you drawer, read from the shared backlog branch's own git history; never moves, demotes or archives anything | `Services/StaleItemSweep.swift` | `Services/StaleItemSweepTests.swift` |
+| [x] | Waiting on you — cross-project approval gates and unanswered questions in one drawer, each row opening where it is cleared | `Services/Coordinator/WaitingOnYou.swift`, `Views/Portfolio/WaitingOnYouDrawer.swift` | `Services/Coordinator/WaitingOnYouTests.swift` |
+| [x] | Stale item sweep — an open backlog item nothing has touched in 28 days is flagged in the Waiting on you drawer, read from the shared backlog branch's own git history; never moves, demotes or archives anything | `Services/Autopilot/StaleItemSweep.swift` | `Services/Autopilot/StaleItemSweepTests.swift` |
 | [x] | Backlog lanes in the epic view — each open item shows `now` or `later` and its menu flips it ("Run now" / "Back to later") without leaving its epic; a Now section above the epics lists every now item in run order, tagged with its epic, and says so when nothing is marked | `Views/Portfolio/EpicBacklogView.swift`, `ViewModels/BacklogViewModel.swift` | `ViewModels/BacklogViewModelLaneMigrationTests.swift` |
 
 ---
@@ -88,44 +88,44 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [~] | Orchestrator (route messages, manage agents, compose prompts) | `Services/Orchestrator.swift` | — |
-| [~] | Agent state machine (idle/working/waitingForHuman/crashed) | `Models/Agent.swift` | — |
-| [~] | Agent catalog (8 predefined: Coder, Reviewer, Researcher, Frontend, Infra, QA, Designer, Data) | `Models/PredefinedTemplates.swift` | — |
+| [~] | Orchestrator (route messages, manage agents, compose prompts) | `Services/Agents/Orchestrator.swift` | — |
+| [~] | Agent state machine (idle/working/waitingForHuman/crashed) | `Models/Agents/Agent.swift` | — |
+| [~] | Agent catalog (8 predefined: Coder, Reviewer, Researcher, Frontend, Infra, QA, Designer, Data) | `Models/Agents/PredefinedTemplates.swift` | — |
 | [~] | hire_agent / fire_agent tools (dynamic team composition) | `ViewModels/ChatViewModel.swift` | — |
-| [x] | Team changes wait on a person — with `"agentChangesNeedingApproval": ["team"]` in `~/.kiteloop/global-config.json`, an agent's `hire_agent` / `fire_agent` call stops on an approval card in its chat (who asked, the team before and after, Approve / Deny) and applies only if approved, one change waiting at a time and no other route to those tools applying one; each decision — approved, denied, or abandoned when the agent was stopped, restarted or the app quit before an answer — is one line in `~/.kiteloop/config-changes.jsonl`, naming the project and chained to the line before it by hash, written before the change applies; an approval that cannot be written is refused. Unset, the default, they apply at once | `ViewModels/ChatViewModel.swift`, `Views/Chat/ConfigChangeCard.swift`, `Services/ConfigChangeLog.swift`, `Services/TeamChangeCards.swift` | `ViewModels/ChatViewModelConfigChangeTests.swift`, `Services/ConfigChangeLogTests.swift`, `Services/TeamChangeCardsTests.swift` |
+| [x] | Team changes wait on a person — with `"agentChangesNeedingApproval": ["team"]` in `~/.kiteloop/global-config.json`, an agent's `hire_agent` / `fire_agent` call stops on an approval card in its chat (who asked, the team before and after, Approve / Deny) and applies only if approved, one change waiting at a time and no other route to those tools applying one; each decision — approved, denied, or abandoned when the agent was stopped, restarted or the app quit before an answer — is one line in `~/.kiteloop/config-changes.jsonl`, naming the project and chained to the line before it by hash, written before the change applies; an approval that cannot be written is refused. Unset, the default, they apply at once | `ViewModels/ChatViewModel.swift`, `Views/Chat/ConfigChangeCard.swift`, `Services/Settings/ConfigChangeLog.swift`, `Services/Projects/TeamChangeCards.swift` | `ViewModels/ChatViewModelConfigChangeTests.swift`, `Services/Settings/ConfigChangeLogTests.swift`, `Services/Projects/TeamChangeCardsTests.swift` |
 | [x] | Configuration changes over the control API wait on a person — a call that changes what agents are allowed to do or what Kiteloop does unattended (agents, project and app settings, MCP servers, autopilot, the coordinator, routines, device registrations — not a backlog item, memory or knowledge), made with the operator token or a scoped token, is held open until it is approved or declined from the Waiting on you drawer or `POST /v1/config-changes/{id}/answer` (a human gate); the card and `GET /v1/attention` name the caller, the call and its body with secrets left out, a change outlives its request — a caller whose request timed out finds it with `GET /v1/config-changes`, an approval applies it whether or not the caller is still connected, and `GET /v1/config-changes/{id}` answers the credential that asked (and nobody else's token) with what became of it; a card still waiting at quit is logged as abandoned; each decision is written to `~/.kiteloop/config-changes.jsonl` before the change applies, and `agentAPIChangesNeedApproval` (on by default) switches it off | `Services/Control/ConfigChangeGate.swift`, `Services/Control/HeldConfigChanges.swift`, `Services/Control/ConfigChangeReport.swift`, `Services/Control/KiteloopControlServer+ConfigChanges.swift`, `Views/Portfolio/HeldConfigChangeCard.swift` | `Services/Control/ConfigChangeGateTests.swift`, `Services/Control/HeldConfigChangesTests.swift`, `Services/Control/ConfigChangeReportTests.swift`, `Services/Control/KiteloopControlServerConfigChangeGateTests.swift` |
-| [~] | Tool interception (publish_event, propose_memory, ask_human) | `Services/ToolInterceptor.swift` | — |
-| [~] | Agent-triggered notifications | `Services/Orchestrator.swift` | — |
-| [x] | An agent the person stopped stays stopped until they, or a routine, workflow, event or autopilot run they set up, starts it; another agent's message is refused with a line naming it; the Stop outlives a relaunch | `Services/StoppedAgents.swift`, `Services/Orchestrator+StoppedAgents.swift` | `Services/StoppedAgentsTests.swift`, `Services/Sessions/OrchestratorStoppedAgentsTests.swift` |
+| [~] | Tool interception (publish_event, propose_memory, ask_human) | `Services/Agents/ToolInterceptor.swift` | — |
+| [~] | Agent-triggered notifications | `Services/Agents/Orchestrator.swift` | — |
+| [x] | An agent the person stopped stays stopped until they, or a routine, workflow, event or autopilot run they set up, starts it; another agent's message is refused with a line naming it; the Stop outlives a relaunch | `Services/Agents/StoppedAgents.swift`, `Services/Agents/Orchestrator+StoppedAgents.swift` | `Services/Agents/StoppedAgentsTests.swift`, `Services/Agents/OrchestratorStoppedAgentsTests.swift` |
 
 ### Event System
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [x] | EventBus (pub/sub, JSONL persistence, replay) | `Services/EventBus.swift` | `Services/EventBusTests.swift` |
-| [x] | SubscriptionEngine (auto-trigger agents on events) | `Services/SubscriptionEngine.swift` | `Services/Sessions/SubscriptionEngineTests.swift` |
-| [~] | 14 event types (prReady, reviewComplete, taskComplete, etc.) | `Models/KiteloopEvent.swift` | — |
+| [x] | EventBus (pub/sub, JSONL persistence, replay) | `Services/Agents/EventBus.swift` | `Services/Agents/EventBusTests.swift` |
+| [x] | SubscriptionEngine (auto-trigger agents on events) | `Services/Agents/SubscriptionEngine.swift` | `Services/Agents/SubscriptionEngineTests.swift` |
+| [~] | 14 event types (prReady, reviewComplete, taskComplete, etc.) | `Models/Agents/KiteloopEvent.swift` | — |
 
 ### Memory & Context
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [x] | MemoryManager actor (compose prompts with memory + context + skills) | `Services/MemoryManager.swift` | `Services/Agents/MemoryManagerTests.swift` |
-| [x] | Per-agent memory (`.kiteloop/agents/{id}/memory.md`) | `Services/MemoryManager.swift` | `Services/Agents/MemoryManagerTests.swift` |
-| [x] | Shared project context (`.kiteloop/context.md`) | `Services/MemoryManager.swift` | `Services/Agents/MemoryManagerTests.swift` |
-| [x] | Memory proposals (human approval workflow) | `Services/MemoryManager.swift` | `Services/Agents/MemoryManagerTests.swift` |
+| [x] | MemoryManager actor (compose prompts with memory + context + skills) | `Services/Memory/MemoryManager.swift` | `Services/Memory/MemoryManagerTests.swift` |
+| [x] | Per-agent memory (`.kiteloop/agents/{id}/memory.md`) | `Services/Memory/MemoryManager.swift` | `Services/Memory/MemoryManagerTests.swift` |
+| [x] | Shared project context (`.kiteloop/context.md`) | `Services/Memory/MemoryManager.swift` | `Services/Memory/MemoryManagerTests.swift` |
+| [x] | Memory proposals (human approval workflow) | `Services/Memory/MemoryManager.swift` | `Services/Memory/MemoryManagerTests.swift` |
 | [~] | Memory browser UI | `Views/Memory/MemoryBrowserView.swift` | — |
 | [~] | Memory proposal UI (approve/reject/edit) | `Views/Memory/MemoryProposalView.swift` | — |
 | [~] | Memory view model | `ViewModels/MemoryViewModel.swift` | — |
-| [x] | Claude CLI memory in the Memory tab (read, filter, edit, delete the project's `~/.claude/projects/<slug>/memory/` notes) | `Services/ClaudeMemoryStore.swift`, `ViewModels/ClaudeMemoryViewModel.swift`, `Views/Memory/ClaudeMemoryPane.swift` | `Services/ClaudeMemoryStoreTests.swift`, `ViewModels/ClaudeMemoryViewModelTests.swift` |
-| [x] | Librarian consolidation pass (proposes merges/deletions/archival, applies nothing) | `Services/MemoryLibrarian.swift`, `Services/MemoryLibrarianPass.swift` | `Services/Agents/MemoryLibrarianTests.swift` |
-| [x] | Project context auto-seeding (README, stack, structure) | `Services/ProjectContextSeeder.swift` | `Services/ProjectContextSeederTests.swift` |
+| [x] | Claude CLI memory in the Memory tab (read, filter, edit, delete the project's `~/.claude/projects/<slug>/memory/` notes) | `Services/Memory/ClaudeMemoryStore.swift`, `ViewModels/ClaudeMemoryViewModel.swift`, `Views/Memory/ClaudeMemoryPane.swift` | `Services/Memory/ClaudeMemoryStoreTests.swift`, `ViewModels/ClaudeMemoryViewModelTests.swift` |
+| [x] | Librarian consolidation pass (proposes merges/deletions/archival, applies nothing) | `Services/Memory/MemoryLibrarian.swift`, `Services/Memory/MemoryLibrarianPass.swift` | `Services/Memory/MemoryLibrarianTests.swift` |
+| [x] | Project context auto-seeding (README, stack, structure) | `Services/Projects/ProjectContextSeeder.swift` | `Services/Projects/ProjectContextSeederTests.swift` |
 
 ### Cross-Project & Specialists
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [x] | @mention parsing (invoke specialists inline) | `Services/MentionParser.swift` | `Services/MentionParserTests.swift` |
+| [x] | @mention parsing (invoke specialists inline) | `Services/Chat/MentionParser.swift` | `Services/Chat/MentionParserTests.swift` |
 
 ---
 
@@ -135,17 +135,17 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 
 | Status | Feature | Source | Test |
 |---|---|---|---|
-| [x] | Clean-code loop: specify → implement → verify → clean → harden → review → qa → human gate, tool failures looping back to the coder (`start_clean_code_loop`) | `Services/CleanCodeLoopBuilder.swift` | `Services/CleanCodeLoopBuilderTests.swift` |
-| [x] | Improvement loop: implement → test → review → done with back-edges (`start_improvement_loop`) | `Services/ImprovementLoopBuilder.swift` | `Services/ImprovementLoopBuilderTests.swift` |
-| [x] | QA flow for a `flow:qa` item: specify → worker → clean → harden → reviewer → qa → done around the autopilot's run, driven by the project's `kiteloop-qa.json`, failures back to the worker and the QA report on the item | `Services/QAFlowStages.swift` | `Services/QAFlowTests.swift` |
+| [x] | Clean-code loop: specify → implement → verify → clean → harden → review → qa → human gate, tool failures looping back to the coder (`start_clean_code_loop`) | `Services/Workflow/CleanCodeLoopBuilder.swift` | `Services/Workflow/CleanCodeLoopBuilderTests.swift` |
+| [x] | Improvement loop: implement → test → review → done with back-edges (`start_improvement_loop`) | `Services/Workflow/ImprovementLoopBuilder.swift` | `Services/Workflow/ImprovementLoopBuilderTests.swift` |
+| [x] | QA flow for a `flow:qa` item: specify → worker → clean → harden → reviewer → qa → done around the autopilot's run, driven by the project's `kiteloop-qa.json`, failures back to the worker and the QA report on the item | `Services/QA/QAFlowStages.swift` | `Services/QA/QAFlowTests.swift` |
 
 ### Skills & Commands
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [x] | Skill model (YAML frontmatter parser) | `Models/Skill.swift` | `Models/SkillTests.swift` |
-| [x] | SkillRegistry (scan plugins/user/project dirs) | `Services/SkillRegistry.swift` | `Services/SkillRegistryTests.swift` |
-| [x] | Skill injection into system prompts | `Services/MemoryManager.swift` | `Services/Agents/MemoryManagerTests.swift` |
+| [x] | Skill model (YAML frontmatter parser) | `Models/Agents/Skill.swift` | `Models/Agents/SkillTests.swift` |
+| [x] | SkillRegistry (scan plugins/user/project dirs) | `Services/Agents/SkillRegistry.swift` | `Services/Agents/SkillRegistryTests.swift` |
+| [x] | Skill injection into system prompts | `Services/Memory/MemoryManager.swift` | `Services/Memory/MemoryManagerTests.swift` |
 | [~] | `/command` invocation (rewrite message with skill body) | `ViewModels/ChatViewModel.swift` | — |
 | [~] | Slash command autocomplete popover | `Views/Chat/SlashCommandPopover.swift` | — |
 
@@ -182,35 +182,35 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [x] | Trace store (in-memory + JSONL persistence) | `Services/TraceStore.swift` | `Services/Metrics/TraceStoreTests.swift` |
+| [x] | Trace store (in-memory + JSONL persistence) | `Services/Metrics/TraceStore.swift` | `Services/Metrics/TraceStoreTests.swift` |
 | [x] | Trace view model | `ViewModels/TraceViewModel.swift` | `ViewModels/TraceViewModelRefreshTests.swift` |
 | [x] | Trace viewer (timeline, cost) | `Views/Traces/TraceListView.swift` | `ViewModels/TraceViewModelRefreshTests.swift` |
 | [~] | Trace detail view | `Views/Traces/TraceDetailView.swift` | — |
-| [x] | Cost tracking (per-agent, per-day, JSONL) | `Services/CostTracker.swift` | `Services/CostTrackerTests.swift` |
-| [x] | Status line (polls command, shows model/cost/context%) | `Services/StatusLineService.swift` | `Services/StatusLineServiceTests.swift` |
+| [x] | Cost tracking (per-agent, per-day, JSONL) | `Services/Metrics/CostTracker.swift` | `Services/Metrics/CostTrackerTests.swift` |
+| [x] | Status line (polls command, shows model/cost/context%) | `Services/Agents/StatusLineService.swift` | `Services/Agents/StatusLineServiceTests.swift` |
 | [~] | Context window % indicator (live from stream events) | `ViewModels/ChatViewModel.swift` | — |
-| [x] | Notification store (pending/resolved/dismissed, 7-day prune) | `Services/NotificationStore.swift` | `Services/NotificationStoreTests.swift` |
-| [x] | macOS notifications (task complete, errors) | `Services/NotificationService.swift` | `Services/Sessions/NotificationServiceTests.swift` |
-| [x] | Kiteloop's own sounds per cue (finished, needs you, stopped), with a Settings choice of Kiteloop / System / Off and previews | `Services/SoundCue.swift`, `Services/SoundCues.swift`, `Views/Settings/SoundSettingsSection.swift` | `Services/SoundCueTests.swift`, `Services/Sessions/SoundCuesTests.swift` |
+| [x] | Notification store (pending/resolved/dismissed, 7-day prune) | `Services/Control/NotificationStore.swift` | `Services/Control/NotificationStoreTests.swift` |
+| [x] | macOS notifications (task complete, errors) | `Services/Control/NotificationService.swift` | `Services/Control/NotificationServiceTests.swift` |
+| [x] | Kiteloop's own sounds per cue (finished, needs you, stopped), with a Settings choice of Kiteloop / System / Off and previews | `Services/Foundation/SoundCue.swift`, `Services/Foundation/SoundCues.swift`, `Views/Settings/SoundSettingsSection.swift` | `Services/Foundation/SoundCueTests.swift`, `Services/Foundation/SoundCuesTests.swift` |
 | [~] | Notification list view | `Views/Notifications/NotificationListView.swift` | — |
 | [~] | Notification badge (unread count indicator) | `Views/Notifications/NotificationBadge.swift` | — |
-| [x] | Store read/write failure reporting (error row + Diagnostics line, one row per store+operation) | `Services/StoreProblemReporter.swift` | `Services/StoreProblemReporterTests.swift` |
-| [x] | Undecodable JSON store quarantined aside (`<name>.unreadable-<timestamp>`) and reported instead of overwritten | `Services/QuarantiningJSONFile.swift` | `Services/QuarantiningJSONFileTests.swift` |
+| [x] | Store read/write failure reporting (error row + Diagnostics line, one row per store+operation) | `Services/Foundation/StoreProblemReporter.swift` | `Services/Foundation/StoreProblemReporterTests.swift` |
+| [x] | Undecodable JSON store quarantined aside (`<name>.unreadable-<timestamp>`) and reported instead of overwritten | `Services/Foundation/QuarantiningJSONFile.swift` | `Services/Foundation/QuarantiningJSONFileTests.swift` |
 
 ### Templates & Configuration
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [~] | Agent templates (save/load/instantiate) | `Services/TeamConfigManager.swift` | — |
-| [x] | Template store (CRUD persistence layer) | `Services/AgentCatalogStore.swift` | `AgentCatalogStoreTests.swift` |
-| [x] | Agent catalog store (task specialists) | `Services/AgentCatalogStore.swift` | `AgentCatalogStoreTests.swift` |
-| [x] | Pack inspection (File > Inspect Pack…: what a `pack.json` folder would add and be allowed to do, read-only, secret names never values) | `Models/PackManifest.swift`, `Services/PackInspector.swift` | `Services/PackInspectorTests.swift` |
-| [x] | Pack install (File > Install Pack…: into the front project, after a person reads and confirms the plan in the app; all or nothing; agents join stopped, routines disarmed, connector env and header values never taken, files copied not linked, one line in the configuration change log; no control API route, no uninstall — a pack is removed by hand, entry by entry) | `Services/PackInstallPlan.swift`, `ViewModels/ProjectSession+PackInstall.swift`, `Views/PackInstallSheet.swift` | `Services/PackInstallPlanTests.swift` |
+| [~] | Agent templates (save/load/instantiate) | `Services/Projects/TeamConfigManager.swift` | — |
+| [x] | Template store (CRUD persistence layer) | `Services/Agents/AgentCatalogStore.swift` | `AgentCatalogStoreTests.swift` |
+| [x] | Agent catalog store (task specialists) | `Services/Agents/AgentCatalogStore.swift` | `AgentCatalogStoreTests.swift` |
+| [x] | Pack inspection (File > Inspect Pack…: what a `pack.json` folder would add and be allowed to do, read-only, secret names never values) | `Models/Projects/PackManifest.swift`, `Services/Projects/PackInspector.swift` | `Services/Projects/PackInspectorTests.swift` |
+| [x] | Pack install (File > Install Pack…: into the front project, after a person reads and confirms the plan in the app; all or nothing; agents join stopped, routines disarmed, connector env and header values never taken, files copied not linked, one line in the configuration change log; no control API route, no uninstall — a pack is removed by hand, entry by entry) | `Services/Projects/PackInstallPlan.swift`, `ViewModels/ProjectSession+PackInstall.swift`, `Views/PackInstallSheet.swift` | `Services/Projects/PackInstallPlanTests.swift` |
 | [~] | Agent catalog UI | `Views/Settings/AgentCatalogView.swift` | — |
 | [~] | Template editor UI | `Views/Settings/AgentCatalogView.swift` | — |
-| [x] | Multi-project support (recent projects, switching) | `Services/ProjectStore.swift` | `Services/ProjectStoreTests.swift` |
-| [~] | Per-agent effort level | `Models/Agent.swift` | — |
-| [~] | Per-agent max budget USD | `Models/Agent.swift` | — |
+| [x] | Multi-project support (recent projects, switching) | `Services/Projects/ProjectStore.swift` | `Services/Projects/ProjectStoreTests.swift` |
+| [~] | Per-agent effort level | `Models/Agents/Agent.swift` | — |
+| [~] | Per-agent max budget USD | `Models/Agents/Agent.swift` | — |
 
 ---
 
@@ -220,7 +220,7 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [~] | CLAUDE.md auto-loading (global + project + .claude/) | `Services/MemoryManager.swift` | — |
+| [~] | CLAUDE.md auto-loading (global + project + .claude/) | `Services/Memory/MemoryManager.swift` | — |
 | [~] | Extended thinking support (`--thinking`, `--thinking-budget`) | `Runtime/ClaudeCodeCLIRuntime.swift` | — |
 
 ### Hooks
@@ -255,14 +255,14 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [~] | Cache metrics in stream events (creation/read tokens) | `Models/StreamEvent.swift` | — |
+| [~] | Cache metrics in stream events (creation/read tokens) | `Models/Chat/StreamEvent.swift` | — |
 | [~] | Cache hit rate display in /context and /cost | `ViewModels/ChatViewModel.swift` | — |
 
 ### Task Tracking
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [~] | AgentTask model (parsed from tool calls) | `Models/AgentTask.swift` | — |
+| [~] | AgentTask model (parsed from tool calls) | `Models/Backlog/AgentTask.swift` | — |
 | [~] | Task panel view (progress display) | `Views/Tasks/AgentTaskPanelView.swift` | — |
 | [~] | TaskCreate/TaskUpdate tool interception | `ViewModels/ChatViewModel.swift` | — |
 
@@ -270,7 +270,7 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [~] | ConversationTree model (branches, switch, rollback) | `Models/ConversationTree.swift` | — |
+| [~] | ConversationTree model (branches, switch, rollback) | `Models/Chat/ConversationTree.swift` | — |
 | [~] | /branch command (create/list/switch/delete) | `ViewModels/ChatViewModel.swift` | — |
 | [~] | Branch indicator views | `Views/Chat/BranchIndicatorView.swift` | — |
 
@@ -279,7 +279,7 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
 | [~] | Web preview pane (control bar, back/forward/reload, trusted/external mode picker, pop-out window) | `Views/WebPreview/WebPreviewPanel.swift`, `Views/WebPreview/WebView.swift` | `WebPreviewUITests.swift` |
-| [x] | Navigation policy gate (trusted = local-only; external = user nav allowed, agent nav needs allowlist or confirmation) | `Models/WebNavigationPolicy.swift` | `Models/WebNavigationPolicyTests.swift` |
+| [x] | Navigation policy gate (trusted = local-only; external = user nav allowed, agent nav needs allowlist or confirmation) | `Models/Settings/WebNavigationPolicy.swift` | `Models/Settings/WebNavigationPolicyTests.swift` |
 | [x] | `web_navigate` tool (loads a URL, gated by navigation policy) | `Runtime/KiteloopToolSchemas.swift`, `ViewModels/WebPreviewViewModel.swift` | `ViewModels/WebNavigateToolTests.swift` |
 | [x] | `web_screenshot` tool (PNG capture, disk retention with pruning, one-way send to the current agent) | `Runtime/KiteloopToolSchemas.swift`, `ViewModels/WebPreviewViewModel.swift` | `ViewModels/WebScreenshotToolTests.swift` |
 | [x] | `web_read_text` / `web_inspect_head` tools (page text and head metadata, fenced and defused as untrusted content) | `Runtime/KiteloopToolSchemas.swift`, `ViewModels/WebPreviewViewModel.swift` | `ViewModels/WebReadToolTests.swift` |
@@ -295,13 +295,13 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [x] | Claude Code version detection + pinning | `Services/ClaudeVersionManager.swift` | `Services/ClaudeVersionManagerTests.swift` |
-| [~] | Bedrock config support | `Models/KiteloopProject.swift` | — |
-| [x] | Per-item git worktree isolation ([model](worktree-isolation.md)) | `Services/WorktreeSession.swift`, `Services/WorktreeManager.swift` | `Services/Autopilot/WorktreeSessionTests.swift`, `Services/Autopilot/WorktreeManagerTests.swift` |
-| [x] | Items across companion repositories: one branch name, one verify, all-or-nothing landing ([ADR-0005](adr/0005-multi-repository-items.md)) | `Services/CompanionCheckouts.swift`, `Services/CompanionMerge.swift` | `Services/CompanionCheckoutsTests.swift`, `Services/CompanionMergeTests.swift`, `Services/Autopilot/WorktreeSessionCompanionTests.swift` |
-| [~] | Shared team templates (`.kiteloop/team.json`) | `Services/TeamConfigManager.swift` | — |
-| [x] | Bundled sample project ("Try a Sample Project" — a groomed demo backlog with worker/reviewer pre-assigned) | `Services/SampleProjectService.swift` | `Services/Agents/SampleProjectServiceTests.swift` |
-| [x] | In-app updates (Sparkle: **Check for Updates…** in the app menu and a scheduled check while the app runs, against the appcast at `SUFeedURL`; a newer version is downloaded, its EdDSA signature verified, installed and relaunched — the relaunch goes through the same quit prompt as Cmd-Q, so runs in flight are asked about; App Preferences switches automatic checking and automatic download; Debug builds and test hosts do not update themselves) | `Services/SoftwareUpdater.swift`, `Services/LegacyUpdatePreferences.swift`, `Info.plist` | `Services/SoftwareUpdaterTests.swift`, `Services/LegacyUpdatePreferencesTests.swift` |
+| [x] | Claude Code version detection + pinning | `Services/Agents/ClaudeVersionManager.swift` | `Services/Agents/ClaudeVersionManagerTests.swift` |
+| [~] | Bedrock config support | `Models/Projects/KiteloopProject.swift` | — |
+| [x] | Per-item git worktree isolation ([model](worktree-isolation.md)) | `Services/Git/WorktreeSession.swift`, `Services/Git/WorktreeManager.swift` | `Services/Git/WorktreeSessionTests.swift`, `Services/Git/WorktreeManagerTests.swift` |
+| [x] | Items across companion repositories: one branch name, one verify, all-or-nothing landing ([ADR-0005](adr/0005-multi-repository-items.md)) | `Services/Git/CompanionCheckouts.swift`, `Services/Git/CompanionMerge.swift` | `Services/Git/CompanionCheckoutsTests.swift`, `Services/Git/CompanionMergeTests.swift`, `Services/Git/WorktreeSessionCompanionTests.swift` |
+| [~] | Shared team templates (`.kiteloop/team.json`) | `Services/Projects/TeamConfigManager.swift` | — |
+| [x] | Bundled sample project ("Try a Sample Project" — a groomed demo backlog with worker/reviewer pre-assigned) | `Services/Projects/SampleProjectService.swift` | `Services/Projects/SampleProjectServiceTests.swift` |
+| [x] | In-app updates (Sparkle: **Check for Updates…** in the app menu and a scheduled check while the app runs, against the appcast at `SUFeedURL`; a newer version is downloaded, its EdDSA signature verified, installed and relaunched — the relaunch goes through the same quit prompt as Cmd-Q, so runs in flight are asked about; App Preferences switches automatic checking and automatic download; Debug builds and test hosts do not update themselves) | `Services/Foundation/SoftwareUpdater.swift`, `Services/Foundation/LegacyUpdatePreferences.swift`, `Info.plist` | `Services/Foundation/SoftwareUpdaterTests.swift`, `Services/Foundation/LegacyUpdatePreferencesTests.swift` |
 | [ ] | MDM / internal distribution | — | — |
 
 ---
@@ -316,56 +316,56 @@ through the local control API.
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [x] | Worker/reviewer autopilot over `ready` backlog items (run graph, retries, review rounds) | `Services/BacklogAutopilot.swift` | `Services/Autopilot/BacklogAutopilotBusyStateTests.swift`, `Services/Autopilot/BacklogAutopilotReviewRoundsTests.swift` |
-| [x] | Coordinator queue refill (drafts items when a project's queue runs dry, gated the same way a human-groomed item is; a drafted item is always born `later`, even under an epic named Now) | `Services/CoordinatorQueueRefill.swift` | `Services/Coordinator/CoordinatorQueueRefillTests.swift` |
-| [x] | Refill pass files signal-drafted items too — a flaky test, a test the newest recorded suite row names as failing or hung, a hotspot or an escaped defect the repo's own instruments found, gated and filed the same way a model draft is | `Services/CoordinatorQueueRefill.swift`, `Services/SignalDrafting.swift`, `Services/SuiteFailureReader.swift` | `Services/Coordinator/CoordinatorQueueRefillSignalDraftingTests.swift` |
-| [x] | Coordinator blocked-item triage (retries/escalates/retires a stuck item on a lifetime ceiling) | `Services/CoordinatorBlockedTriage.swift` | `Services/Coordinator/CoordinatorBlockedTriageTests.swift` |
-| [x] | Pull request opened for a finished run (`openPullRequest`), skipped rather than failed when a remote, `gh`, or its login is missing | `Services/PullRequestPublisher.swift` | `Services/PullRequestPublisherTests.swift` |
-| [x] | Pull request checks followed to green, handing a failing check back to the worker for a bounded number of fix rounds before the human gate opens | `Services/PullRequestChecks.swift` | `Services/PullRequestChecksTests.swift`, `Services/Autopilot/PullRequestChecksAutopilotTests.swift` |
-| [x] | One pass over a pull request's review threads — each fixed or answered before the human is summoned | `Services/PullRequestComments.swift` | `Services/PullRequestCommentsTests.swift` |
-| [x] | Autonomous scheduling loop (the timer that looks on a cadence, at launch and when a run finishes; the kill switch that arms it) | `Services/CoordinatorRunScheduler.swift` | `Services/Coordinator/CoordinatorRunSchedulerTests.swift` |
-| [x] | The start decision itself (which project and which item, or a hold saying why nothing started) | `Services/RunScheduling.swift` | `Services/Coordinator/RunSchedulingTests.swift` |
-| [x] | Runs at once (how many runs the fleet may have in flight across projects — clamped to its range, persisted, read back at launch) | `Services/CoordinatorRunScheduler.swift` | `Services/Coordinator/CoordinatorRunSchedulerTests.swift` |
-| [x] | Per-project holds on repeated failed runs, expiring when that project's queue changes rather than on a timer | `Services/RunScheduling.swift`, `Services/CoordinatorRunScheduler.swift` | `Services/Coordinator/RunSchedulingTests.swift`, `Services/Coordinator/CoordinatorRunSchedulerTests.swift` |
-| [x] | Durable start log (every start and finish appended, read back at launch with an unfinished start as `interrupted`, compacted to its count and age bounds) | `Services/CoordinatorRunScheduler.swift` | `Services/Coordinator/CoordinatorRunSchedulerTests.swift` |
-| [x] | Draft, approve, send: an agent's always-ask rules stop the matching call on a card in every permission mode (refused where nobody attends), and the card's text fields can be reworded before allowing — what runs is what was sent | `Services/PermissionCards.swift`, `Runtime/ClaudeCodeCLIRuntime.swift`, `Views/Chat/PermissionCard.swift` | `Services/PermissionCardsTests.swift`, `Runtime/ClaudeCodeCLIRuntimeScopeTests.swift`, `Views/PermissionCardTests.swift` |
-| [x] | A question a chat ends on survives a restart (`ask_human` and the model's choices): still open, still waiting on you, answered by saying the answer to the resumed conversation | `Services/CarriedQuestions.swift`, `ViewModels/ChatViewModel.swift` | `Services/CarriedQuestionsTests.swift`, `ViewModels/ChatViewModelCarriedQuestionTests.swift` |
-| [x] | A project's pinned document (a project setting and `POST /v1/projects/pin`; listed with the project and shown first on the phone) | `Models/KiteloopProject.swift`, `Services/Control/KiteloopControlServer.swift` | `Services/Control/KiteloopControlServerHireAgentTests.swift` |
-| [x] | Routines: a prompt sent to one agent on a schedule (a time of day or an interval within hours, on chosen weekdays), kept in `~/.kiteloop/routines.json` with a ledger of every firing | `Models/Routine.swift`, `Services/RoutineStore.swift` | `Services/RoutineStoreTests.swift` |
-| [x] | What a routine owes (a daily one missed while the Mac slept runs late; a missed poll lapses when the next would have come; nothing from before it was armed) | `Services/RoutineSchedule.swift` | `Services/RoutineScheduleTests.swift` |
-| [x] | The routine loop (one sleep to the next occurrence; a check that can skip the turn; the daily budget refuses a scheduled turn and is charged for it; an unreachable agent leaves the occurrence waiting until its project opens; Run now) | `Services/RoutineRunner.swift` | `Services/Coordinator/RoutineRunnerTests.swift` |
-| [x] | A routine fired by a changed folder (`watch`: a folder inside the project, never one a `..` or a symbolic link takes outside it; a change made during a routine's turn in the project fires nothing) | `Services/WatchedFolder.swift`, `Services/RoutineRunner.swift` | `Services/WatchedFolderTests.swift`, `Services/Coordinator/RoutineRunnerTests.swift` |
-| [x] | A project's Routines page (a card per routine: arming switch, its trigger in words — a schedule, an event or a watched folder — its own budget when it has one, next run, last outcome, recent runs, Run Now; make, edit and delete one in a sheet that sets the trigger's kind and its fields, a fresh chat or the open one, and the routine's budget, refuses an unknown event kind, a folder outside the project and a ceiling not above zero by the checks the control API makes, and names the webhooks that fire the routine, never a secret) | `Views/Routines/RoutinesView.swift`, `Views/Routines/RoutineCard.swift`, `Views/Routines/RoutineEditorSheet.swift`, `Services/RoutineDraft.swift` | `Views/RoutinesViewTests.swift`, `Services/RoutineDraftTests.swift` |
+| [x] | Worker/reviewer autopilot over `ready` backlog items (run graph, retries, review rounds) | `Services/Autopilot/BacklogAutopilot.swift` | `Services/Autopilot/BacklogAutopilotBusyStateTests.swift`, `Services/Autopilot/BacklogAutopilotReviewRoundsTests.swift` |
+| [x] | Coordinator queue refill (drafts items when a project's queue runs dry, gated the same way a human-groomed item is; a drafted item is always born `later`, even under an epic named Now) | `Services/Coordinator/CoordinatorQueueRefill.swift` | `Services/Coordinator/CoordinatorQueueRefillTests.swift` |
+| [x] | Refill pass files signal-drafted items too — a flaky test, a test the newest recorded suite row names as failing or hung, a hotspot or an escaped defect the repo's own instruments found, gated and filed the same way a model draft is | `Services/Coordinator/CoordinatorQueueRefill.swift`, `Services/Coordinator/SignalDrafting.swift`, `Services/Coordinator/SuiteFailureReader.swift` | `Services/Coordinator/CoordinatorQueueRefillSignalDraftingTests.swift` |
+| [x] | Coordinator blocked-item triage (retries/escalates/retires a stuck item on a lifetime ceiling) | `Services/Coordinator/CoordinatorBlockedTriage.swift` | `Services/Coordinator/CoordinatorBlockedTriageTests.swift` |
+| [x] | Pull request opened for a finished run (`openPullRequest`), skipped rather than failed when a remote, `gh`, or its login is missing | `Services/Git/PullRequestPublisher.swift` | `Services/Git/PullRequestPublisherTests.swift` |
+| [x] | Pull request checks followed to green, handing a failing check back to the worker for a bounded number of fix rounds before the human gate opens | `Services/Git/PullRequestChecks.swift` | `Services/Git/PullRequestChecksTests.swift`, `Services/Git/PullRequestChecksAutopilotTests.swift` |
+| [x] | One pass over a pull request's review threads — each fixed or answered before the human is summoned | `Services/Git/PullRequestComments.swift` | `Services/Git/PullRequestCommentsTests.swift` |
+| [x] | Autonomous scheduling loop (the timer that looks on a cadence, at launch and when a run finishes; the kill switch that arms it) | `Services/Coordinator/CoordinatorRunScheduler.swift` | `Services/Coordinator/CoordinatorRunSchedulerTests.swift` |
+| [x] | The start decision itself (which project and which item, or a hold saying why nothing started) | `Services/Autopilot/RunScheduling.swift` | `Services/Autopilot/RunSchedulingTests.swift` |
+| [x] | Runs at once (how many runs the fleet may have in flight across projects — clamped to its range, persisted, read back at launch) | `Services/Coordinator/CoordinatorRunScheduler.swift` | `Services/Coordinator/CoordinatorRunSchedulerTests.swift` |
+| [x] | Per-project holds on repeated failed runs, expiring when that project's queue changes rather than on a timer | `Services/Autopilot/RunScheduling.swift`, `Services/Coordinator/CoordinatorRunScheduler.swift` | `Services/Autopilot/RunSchedulingTests.swift`, `Services/Coordinator/CoordinatorRunSchedulerTests.swift` |
+| [x] | Durable start log (every start and finish appended, read back at launch with an unfinished start as `interrupted`, compacted to its count and age bounds) | `Services/Coordinator/CoordinatorRunScheduler.swift` | `Services/Coordinator/CoordinatorRunSchedulerTests.swift` |
+| [x] | Draft, approve, send: an agent's always-ask rules stop the matching call on a card in every permission mode (refused where nobody attends), and the card's text fields can be reworded before allowing — what runs is what was sent | `Services/Agents/PermissionCards.swift`, `Runtime/ClaudeCodeCLIRuntime.swift`, `Views/Chat/PermissionCard.swift` | `Services/Agents/PermissionCardsTests.swift`, `Runtime/ClaudeCodeCLIRuntimeScopeTests.swift`, `Views/PermissionCardTests.swift` |
+| [x] | A question a chat ends on survives a restart (`ask_human` and the model's choices): still open, still waiting on you, answered by saying the answer to the resumed conversation | `Services/Autopilot/CarriedQuestions.swift`, `ViewModels/ChatViewModel.swift` | `Services/Autopilot/CarriedQuestionsTests.swift`, `ViewModels/ChatViewModelCarriedQuestionTests.swift` |
+| [x] | A project's pinned document (a project setting and `POST /v1/projects/pin`; listed with the project and shown first on the phone) | `Models/Projects/KiteloopProject.swift`, `Services/Control/KiteloopControlServer.swift` | `Services/Control/KiteloopControlServerHireAgentTests.swift` |
+| [x] | Routines: a prompt sent to one agent on a schedule (a time of day or an interval within hours, on chosen weekdays), kept in `~/.kiteloop/routines.json` with a ledger of every firing | `Models/Routines/Routine.swift`, `Services/Routines/RoutineStore.swift` | `Services/Routines/RoutineStoreTests.swift` |
+| [x] | What a routine owes (a daily one missed while the Mac slept runs late; a missed poll lapses when the next would have come; nothing from before it was armed) | `Services/Routines/RoutineSchedule.swift` | `Services/Routines/RoutineScheduleTests.swift` |
+| [x] | The routine loop (one sleep to the next occurrence; a check that can skip the turn; the daily budget refuses a scheduled turn and is charged for it; an unreachable agent leaves the occurrence waiting until its project opens; Run now) | `Services/Routines/RoutineRunner.swift` | `Services/Routines/RoutineRunnerTests.swift` |
+| [x] | A routine fired by a changed folder (`watch`: a folder inside the project, never one a `..` or a symbolic link takes outside it; a change made during a routine's turn in the project fires nothing) | `Services/Routines/WatchedFolder.swift`, `Services/Routines/RoutineRunner.swift` | `Services/Routines/WatchedFolderTests.swift`, `Services/Routines/RoutineRunnerTests.swift` |
+| [x] | A project's Routines page (a card per routine: arming switch, its trigger in words — a schedule, an event or a watched folder — its own budget when it has one, next run, last outcome, recent runs, Run Now; make, edit and delete one in a sheet that sets the trigger's kind and its fields, a fresh chat or the open one, and the routine's budget, refuses an unknown event kind, a folder outside the project and a ceiling not above zero by the checks the control API makes, and names the webhooks that fire the routine, never a secret) | `Views/Routines/RoutinesView.swift`, `Views/Routines/RoutineCard.swift`, `Views/Routines/RoutineEditorSheet.swift`, `Services/Routines/RoutineDraft.swift` | `Views/RoutinesViewTests.swift`, `Services/Routines/RoutineDraftTests.swift` |
 | [x] | Routines over the control API (`/v1/routines`: list, put, delete, run now, the ledger) | `Services/Control/RoutineEndpoints.swift` | `Services/Control/KiteloopControlServerRoutinesTests.swift` |
-| [x] | A webhook delivery waits for its routine's turn (kept on disk first; sent when the agent can be reached; every delivery waiting is answered by one turn; one its sender repeats is taken once) | `Services/RoutineInbox.swift`, `Services/RoutineRunner+Waiting.swift` | `Services/RoutineInboxTests.swift`, `Services/Coordinator/RoutineRunnerTests.swift` |
-| [x] | Follow-ups: an agent asks, inside a routine's turn, to be sent a note later (`follow_up`; the routine's own — sent only while it is armed, under its budgets, charged to it; kept across a relaunch; listed on the routine's card and taken back there or over the API) | `Services/RoutineInbox.swift`, `Services/RoutineRunner+Waiting.swift`, `Runtime/KiteloopToolSchemas.swift` | `Services/RoutineInboxTests.swift`, `Services/Coordinator/RoutineRunnerTests.swift`, `Services/Control/KiteloopControlServerRoutinesTests.swift` |
-| [x] | Quiet runs and the daily digest (a routine's `notify`: every run, only a run with something to report, or once a day in a digest at the time set in Settings) and what a fresh chat is told the routine already reported | `Services/RoutineReports.swift`, `Services/RoutineRunner.swift` | `Services/RoutineReportsTests.swift`, `Services/Coordinator/RoutineRunnerTests.swift` |
-| [x] | Rehearsing a routine (whether it would send now, why not, its check's output and the text its agent would get; nothing sent; `POST /v1/routines/{id}/rehearse` and the card's menu) | `Services/RoutineRunner+Waiting.swift`, `Views/Routines/RoutineRehearsalSheet.swift` | `Services/Coordinator/RoutineRunnerTests.swift`, `Views/RoutinesViewTests.swift` |
-| [x] | Daily spend ceiling, portfolio-wide and per-project (refuses an autonomous start, never a human one) | `Services/DailyBudget.swift` | `Services/DailyBudgetTests.swift` |
-| [x] | Fleet quiesce (holds every project's queue and gates new starts; a quit waits out the drain and is called off by a resume) | `Services/FleetQuiesceControl.swift` | `Services/Coordinator/FleetQuiesceControlTests.swift` |
-| [x] | Autonomy dial (`off` / `propose` / `land`: `propose` parks a review-passed run at the human gate, `land` approves and merges it; one control over the three deprecated switches) | `Services/BacklogAutopilot.swift`, `Views/Settings/AutopilotRunSettingsForm.swift` | `Services/Control/KiteloopControlServerAutopilotTests.swift` |
-| [x] | `approvalGate` on `GET`/`PUT /v1/autopilot` (one value — `propose` or `land` — for what happens to a review-passed run; the two switches it replaced map onto it) | `Services/BacklogAutopilot.swift` | `Services/Control/KiteloopControlServerAutopilotTests.swift` |
-| [x] | Derived run timeouts and worker turn budget (worker deadline p95 × 1.5, floor 15 min, cap 60, default 20; merge gate default 30 min; worker turns floor 50, cap 150 — read off the project's landed runs, not set by hand) | `Services/RunTimeouts.swift` | `Services/RunTimeoutsTests.swift` |
-| [x] | Autonomy arming (a switch that would arm unattended work or grooming against no ceiling is refused, naming what is missing — the panel's toggles and the `PUT` handlers both ask here) | `Services/AutonomyArming.swift` | `Services/AutonomyArmingTests.swift` |
-| [x] | Trust ladder (five rungs — by hand, projects that can run, grooming, and up — each met or not by the switches, gates and holds that already exist, with the control that advances the first unmet one) | `Services/AutonomyLadder.swift` | `Services/AutonomyLadderTests.swift` |
+| [x] | A webhook delivery waits for its routine's turn (kept on disk first; sent when the agent can be reached; every delivery waiting is answered by one turn; one its sender repeats is taken once) | `Services/Routines/RoutineInbox.swift`, `Services/Routines/RoutineRunner+Waiting.swift` | `Services/Routines/RoutineInboxTests.swift`, `Services/Routines/RoutineRunnerTests.swift` |
+| [x] | Follow-ups: an agent asks, inside a routine's turn, to be sent a note later (`follow_up`; the routine's own — sent only while it is armed, under its budgets, charged to it; kept across a relaunch; listed on the routine's card and taken back there or over the API) | `Services/Routines/RoutineInbox.swift`, `Services/Routines/RoutineRunner+Waiting.swift`, `Runtime/KiteloopToolSchemas.swift` | `Services/Routines/RoutineInboxTests.swift`, `Services/Routines/RoutineRunnerTests.swift`, `Services/Control/KiteloopControlServerRoutinesTests.swift` |
+| [x] | Quiet runs and the daily digest (a routine's `notify`: every run, only a run with something to report, or once a day in a digest at the time set in Settings) and what a fresh chat is told the routine already reported | `Services/Routines/RoutineReports.swift`, `Services/Routines/RoutineRunner.swift` | `Services/Routines/RoutineReportsTests.swift`, `Services/Routines/RoutineRunnerTests.swift` |
+| [x] | Rehearsing a routine (whether it would send now, why not, its check's output and the text its agent would get; nothing sent; `POST /v1/routines/{id}/rehearse` and the card's menu) | `Services/Routines/RoutineRunner+Waiting.swift`, `Views/Routines/RoutineRehearsalSheet.swift` | `Services/Routines/RoutineRunnerTests.swift`, `Views/RoutinesViewTests.swift` |
+| [x] | Daily spend ceiling, portfolio-wide and per-project (refuses an autonomous start, never a human one) | `Services/Metrics/DailyBudget.swift` | `Services/Metrics/DailyBudgetTests.swift` |
+| [x] | Fleet quiesce (holds every project's queue and gates new starts; a quit waits out the drain and is called off by a resume) | `Services/Coordinator/FleetQuiesceControl.swift` | `Services/Coordinator/FleetQuiesceControlTests.swift` |
+| [x] | Autonomy dial (`off` / `propose` / `land`: `propose` parks a review-passed run at the human gate, `land` approves and merges it; one control over the three deprecated switches) | `Services/Autopilot/BacklogAutopilot.swift`, `Views/Settings/AutopilotRunSettingsForm.swift` | `Services/Control/KiteloopControlServerAutopilotTests.swift` |
+| [x] | `approvalGate` on `GET`/`PUT /v1/autopilot` (one value — `propose` or `land` — for what happens to a review-passed run; the two switches it replaced map onto it) | `Services/Autopilot/BacklogAutopilot.swift` | `Services/Control/KiteloopControlServerAutopilotTests.swift` |
+| [x] | Derived run timeouts and worker turn budget (worker deadline p95 × 1.5, floor 15 min, cap 60, default 20; merge gate default 30 min; worker turns floor 50, cap 150 — read off the project's landed runs, not set by hand) | `Services/Autopilot/RunTimeouts.swift` | `Services/Autopilot/RunTimeoutsTests.swift` |
+| [x] | Autonomy arming (a switch that would arm unattended work or grooming against no ceiling is refused, naming what is missing — the panel's toggles and the `PUT` handlers both ask here) | `Services/Coordinator/AutonomyArming.swift` | `Services/Coordinator/AutonomyArmingTests.swift` |
+| [x] | Trust ladder (five rungs — by hand, projects that can run, grooming, and up — each met or not by the switches, gates and holds that already exist, with the control that advances the first unmet one) | `Services/Coordinator/AutonomyLadder.swift` | `Services/Coordinator/AutonomyLadderTests.swift` |
 
 ### Pickup Gates
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [x] | Definition-of-Ready (groomed What/How/Validation, a `verify:` command, size ≤ M, `needs:<id>` done) | `Services/DefinitionOfReady.swift` | `Services/DefinitionOfReadyTests.swift` |
-| [x] | Grounding check (refuses a draft whose backticked paths/symbols, or `verify:` command, name nothing in the repo) | `Services/GroundingCheck.swift` | `Services/GroundingCheckTests.swift`, `Services/GroundingCheckHardeningTests.swift` |
-| [x] | Grooming correction (a grooming the grounding check refuses goes back to the groomer with the refusal to reword, for a bounded number of rounds; one still refused is not written) | `Services/GroomingCorrection.swift`, `Services/BacklogGroomer.swift` | `Services/GroomingCorrectionTests.swift`, `Services/Backlog/BacklogGroomerTests.swift` |
-| [x] | Retry ceiling (bounds no-work attempts on an item across runs, not per run) | `Services/RetryCeiling.swift` | `Services/Autopilot/RetryCeilingTests.swift` |
+| [x] | Definition-of-Ready (groomed What/How/Validation, a `verify:` command, size ≤ M, `needs:<id>` done) | `Services/Backlog/DefinitionOfReady.swift` | `Services/Backlog/DefinitionOfReadyTests.swift` |
+| [x] | Grounding check (refuses a draft whose backticked paths/symbols, or `verify:` command, name nothing in the repo) | `Services/Backlog/GroundingCheck.swift` | `Services/Backlog/GroundingCheckTests.swift`, `Services/Backlog/GroundingCheckHardeningTests.swift` |
+| [x] | Grooming correction (a grooming the grounding check refuses goes back to the groomer with the refusal to reword, for a bounded number of rounds; one still refused is not written) | `Services/Backlog/GroomingCorrection.swift`, `Services/Backlog/BacklogGroomer.swift` | `Services/Backlog/GroomingCorrectionTests.swift`, `Services/Backlog/BacklogGroomerTests.swift` |
+| [x] | Retry ceiling (bounds no-work attempts on an item across runs, not per run) | `Services/Autopilot/RetryCeiling.swift` | `Services/Autopilot/RetryCeilingTests.swift` |
 
 ### Done Gates
 
 | Status | Feature | Source | Test |
 |--------|---------|--------|------|
-| [x] | Run work evidence (whether a finished run left a branch and a non-empty diff behind, read from git) | `Services/RunWorkEvidence.swift` | `Services/Autopilot/RunWorkEvidenceTests.swift` |
-| [x] | Empty-diff handoff (tells the worker, before handoff, that it changed nothing) | `Services/EmptyDiffHandoff.swift` | `Services/Autopilot/EmptyDiffHandoffTests.swift` |
-| [x] | Diff rules (an unrelated item touching `docs/suite-status.md` blocks; an undocumented behaviour change is advisory) | `Services/DiffRules.swift` | `Services/DiffRulesTests.swift` |
-| [x] | Review findings (blocking vs. advisory verdict routing, lenient on anything unreadable) | `Services/ReviewFindings.swift` | `Services/ReviewFindingsTests.swift` |
+| [x] | Run work evidence (whether a finished run left a branch and a non-empty diff behind, read from git) | `Services/Autopilot/RunWorkEvidence.swift` | `Services/Autopilot/RunWorkEvidenceTests.swift` |
+| [x] | Empty-diff handoff (tells the worker, before handoff, that it changed nothing) | `Services/Autopilot/EmptyDiffHandoff.swift` | `Services/Autopilot/EmptyDiffHandoffTests.swift` |
+| [x] | Diff rules (an unrelated item touching `docs/suite-status.md` blocks; an undocumented behaviour change is advisory) | `Services/Autopilot/DiffRules.swift` | `Services/Autopilot/DiffRulesTests.swift` |
+| [x] | Review findings (blocking vs. advisory verdict routing, lenient on anything unreadable) | `Services/Autopilot/ReviewFindings.swift` | `Services/Autopilot/ReviewFindingsTests.swift` |
 
 ### Control API
 
@@ -391,9 +391,9 @@ the phone scans.
 |--------|---------|--------|------|
 | [~] | Pairing sheet (`kiteloop://connect?base=…&code=…` QR with a one-time code, network picker, reachability banner, Allow / Don't Allow for the device that sent the code) | `Views/Settings/AppPreferencesView.swift` | — |
 | [x] | Pairing requests (a code only asks; the token is issued on the person's Allow, and a code two devices sent pairs neither) | `Services/Control/PairingRequests.swift` | `Services/Control/PairingRequestsTests.swift` |
-| [x] | Pairing address candidates (tailnet vs. LAN classification, phone-facing label) | `Services/PairingAddresses.swift` | `Services/PairingAddressesTests.swift` |
-| [x] | Pre-scan reachability probe (races an unauthenticated `/health` check against a timeout) | `Services/PairingReachabilityProbe.swift` | `Services/PairingReachabilityProbeTests.swift` |
-| [x] | Reachability banner text (`.unreachable` names the toggle or the forwarder script depending on whether the server is running) | `Services/PairingRemedy.swift` | `Services/PairingRemedyTests.swift` |
+| [x] | Pairing address candidates (tailnet vs. LAN classification, phone-facing label) | `Services/Control/PairingAddresses.swift` | `Services/Control/PairingAddressesTests.swift` |
+| [x] | Pre-scan reachability probe (races an unauthenticated `/health` check against a timeout) | `Services/Control/PairingReachabilityProbe.swift` | `Services/Control/PairingReachabilityProbeTests.swift` |
+| [x] | Reachability banner text (`.unreachable` names the toggle or the forwarder script depending on whether the server is running) | `Services/Control/PairingRemedy.swift` | `Services/Control/PairingRemedyTests.swift` |
 
 ---
 

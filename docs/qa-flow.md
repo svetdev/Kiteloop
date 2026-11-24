@@ -29,7 +29,7 @@ the QA report and the storyboard's path are written to the item's Notes, where
 whoever approves it reads them.
 
 The stages are added around the autopilot's own graph
-(`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/QAFlowStages.swift`); the
+(`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/QA/QAFlowStages.swift`); the
 worker and reviewer are the same nodes as in a standard run.
 
 ## Onboarding a project: `kiteloop-qa.json`

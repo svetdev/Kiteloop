@@ -328,7 +328,7 @@ failed. The gates it runs here and what each refuses:
   can sit in the tree, compile, be unit-tested, and be constructed by nothing
   the app runs, and the suite tally then counts coverage of code no run can
   reach; nine were in that state when the pass was written. Declared names
-  rather than the filename, since `Services/ItemDossier.swift` declares
+  rather than the filename, since `Services/Backlog/ItemDossier.swift` declares
   `ItemDisagreements`. It is a ratchet: `"exempt"` in the section names any
   service accepted on purpose, with its reason, and an exemption for a service
   that is reached again or gone fails. Today the list is empty.
@@ -993,7 +993,7 @@ Two places the app touches the world now have one door each, and a test can
 stand in that door.
 
 **Subprocesses.** Every `Process()` the app runs to completion goes through
-`SubprocessOutput` (`Services/SubprocessOutput.swift`), which goes through
+`SubprocessOutput` (`Services/Foundation/SubprocessOutput.swift`), which goes through
 `SubprocessRunning`: `LiveSubprocessRunner` holds the bodies that spawn —
 drain-before-wait, null-device stdin, kill-with-descendants past a deadline —
 and `SubprocessOutput.runner` is where a test installs

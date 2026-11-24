@@ -87,7 +87,7 @@ enum GateRetry {
     /// after Ns on merged tree (…)") end in "on merged tree" — rather than the
     /// bare word "verify". `WorktreeManager.conflictRefusal` names the
     /// conflicting paths in the reason it returns, and a path can itself
-    /// contain "verify" (`Services/VerifyCoverage.swift`, `MergeVerifyPlan.swift`,
+    /// contain "verify" (`Services/Autopilot/VerifyCoverage.swift`, `MergeVerifyPlan.swift`,
     /// `scripts/kiteloop-verify.py`), which the bare word would have misread
     /// as the one class this loop must never retry. An empty or missing
     /// reason answers `.other` — there is nothing here to read as a conflict.

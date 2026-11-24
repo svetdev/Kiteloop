@@ -6,14 +6,14 @@
  },
  "entries": [
   {
-   "file": "Kiteloop/Kiteloop/Models/ModelPricing.swift",
+   "file": "Kiteloop/Kiteloop/Models/Metrics/ModelPricing.swift",
    "text": "calendar.timeZone = TimeZone(secondsFromGMT: 0)!",
    "line": 182,
    "escape": "force unwrap",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Models/StreamEvent.swift",
+   "file": "Kiteloop/Kiteloop/Models/Chat/StreamEvent.swift",
    "text": "enum StreamEvent: @unchecked Sendable {",
    "line": 3,
    "escape": "unchecked Sendable",
@@ -90,70 +90,70 @@
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/AgentKnowledgeStore.swift",
+   "file": "Kiteloop/Kiteloop/Services/Memory/AgentKnowledgeStore.swift",
    "text": "final class AgentKnowledgeStore: @unchecked Sendable, KnowledgeProviding {",
    "line": 6,
    "escape": "unchecked Sendable",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogTemplate.swift",
+   "file": "Kiteloop/Kiteloop/Services/Backlog/BacklogTemplate.swift",
    "text": "// swiftlint:disable:next force_try",
    "line": 472,
    "escape": "swiftlint:disable",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogTemplate.swift",
+   "file": "Kiteloop/Kiteloop/Services/Backlog/BacklogTemplate.swift",
    "text": "try! BacklogTemplate.parse(Self.skeletonSource(for: self), name: rawValue)",
    "line": 473,
    "escape": "force try",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/HealthMonitor.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/HealthMonitor.swift",
    "text": "final class HealthMonitor: @unchecked Sendable {",
    "line": 5,
    "escape": "unchecked Sendable",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/ItemDossier.swift",
+   "file": "Kiteloop/Kiteloop/Services/Backlog/ItemDossier.swift",
    "text": ": \"the run in flight is on \\(context.inFlightItemID!), not this item\"",
    "line": 409,
    "escape": "force unwrap",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/PackageResolver.swift",
+   "file": "Kiteloop/Kiteloop/Services/Agents/PackageResolver.swift",
    "text": "/// `report` is sync and the reporter is `@unchecked Sendable`, so the scan",
    "line": 110,
    "escape": "unchecked Sendable",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/RetryCeiling.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/RetryCeiling.swift",
    "text": "+ ((trimmed?.isEmpty ?? true) ? \"\" : \": \\(trimmed!)\")",
    "line": 512,
    "escape": "force unwrap",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/RunQualityJudge.swift",
+   "file": "Kiteloop/Kiteloop/Services/Metrics/RunQualityJudge.swift",
    "text": "dims[key] = clamp(score(key)!)",
    "line": 276,
    "escape": "force unwrap",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/TeamConfigWatcher.swift",
+   "file": "Kiteloop/Kiteloop/Services/Projects/TeamConfigWatcher.swift",
    "text": "final class TeamConfigWatcher: @unchecked Sendable {",
    "line": 6,
    "escape": "unchecked Sendable",
    "count": 1
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/TraceStore.swift",
+   "file": "Kiteloop/Kiteloop/Services/Metrics/TraceStore.swift",
    "text": "let firstTurn = turns.min(by: { $0.startTime < $1.startTime })!",
    "line": 102,
    "escape": "force unwrap",
@@ -244,21 +244,21 @@
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/AtomicFileWriter.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/AtomicFileWriter.swift",
    "text": "Darwin.write(fd, buffer.baseAddress!.advanced(by: offset), data.count - offset)",
    "line": 208,
    "escape": "force unwrap",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogFileWatcher.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogFileWatcher.swift",
    "text": "package final class BacklogFileWatcher: @unchecked Sendable {",
    "line": 27,
    "escape": "unchecked Sendable",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BuildEnvironment.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/BuildEnvironment.swift",
    "text": "return merged.keys.sorted().map { Export(name: $0, value: merged[$0]!) }",
    "line": 102,
    "escape": "force unwrap",
@@ -279,91 +279,91 @@
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/DirectoryWatcher.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/DirectoryWatcher.swift",
    "text": "package final class DirectoryWatcher: @unchecked Sendable {",
    "line": 4,
    "escape": "unchecked Sendable",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/KiteloopFileLogger.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/KiteloopFileLogger.swift",
    "text": "package final class KiteloopFileLogger: @unchecked Sendable {",
    "line": 8,
    "escape": "unchecked Sendable",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/MentionParser.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Chat/MentionParser.swift",
    "text": "private static let mentionPattern = try! NSRegularExpression(",
    "line": 18,
    "escape": "force try",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/NotificationStore.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Control/NotificationStore.swift",
    "text": "let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date())!",
    "line": 269,
    "escape": "force unwrap",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/PremiseReport.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Autopilot/PremiseReport.swift",
    "text": "private static let leading = try! NSRegularExpression(",
    "line": 90,
    "escape": "force try",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/PremiseReport.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Autopilot/PremiseReport.swift",
    "text": "private static let trailing = try! NSRegularExpression(",
    "line": 97,
    "escape": "force try",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/PullRequestComments.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/PullRequestComments.swift",
    "text": "query($owner:String!,$repo:String!,$number:Int!){\\",
    "line": 193,
    "escape": "force unwrap",
    "count": 3
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/PullRequestComments.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/PullRequestComments.swift",
    "text": "mutation($thread:ID!,$body:String!){\\",
    "line": 568,
    "escape": "force unwrap",
    "count": 2
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/PullRequestComments.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/PullRequestComments.swift",
    "text": "mutation($thread:ID!){resolveReviewThread(input:{threadId:$thread}){thread{isResolved}}}",
    "line": 574,
    "escape": "force unwrap",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/StoreProblemReporter.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/StoreProblemReporter.swift",
    "text": "package final class StoreProblemReporter: @unchecked Sendable {",
    "line": 21,
    "escape": "unchecked Sendable",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/WorkflowStateTemplater.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/WorkflowStateTemplater.swift",
    "text": "private static let placeholderRegex = try! NSRegularExpression(",
    "line": 16,
    "escape": "force try",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/WorkflowStateTemplater.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/WorkflowStateTemplater.swift",
    "text": "private static let conditionalRegex = try! NSRegularExpression(",
    "line": 21,
    "escape": "force try",
    "count": 1
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/WorkflowStateTemplater.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/WorkflowStateTemplater.swift",
    "text": "let fullRange = Range(match.range, in: result)!",
    "line": 49,
    "escape": "force unwrap",

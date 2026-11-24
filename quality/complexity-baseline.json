@@ -13,21 +13,21 @@
    "lines": 43
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/Orchestrator.swift",
+   "file": "Kiteloop/Kiteloop/Services/Agents/Orchestrator.swift",
    "text": "self.init(",
    "line": 97,
    "cc": 11,
    "lines": 886
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/PullRequestComments.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/PullRequestComments.swift",
    "text": "outputKey: .init(",
    "line": 305,
    "cc": 4,
    "lines": 295
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
    "text": "private func awaitWorkflowCompletion(executionID: String) async -> ExecutionStatus {",
    "line": 5402,
    "cc": 11,
@@ -48,7 +48,7 @@
    "lines": 44
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogParser.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogParser.swift",
    "text": "package static func findBacklogPath(vaultURL: URL, repoPath: String) -> URL? {",
    "line": 24,
    "cc": 28,
@@ -76,7 +76,7 @@
    "lines": 62
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogParser.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogParser.swift",
    "text": "package static func parseWithIssues(_ content: String) -> Result {",
    "line": 205,
    "cc": 22,
@@ -104,21 +104,21 @@
    "lines": 172
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/EventBus.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Agents/EventBus.swift",
    "text": "package func publish(_ event: KiteloopEvent) {",
    "line": 87,
    "cc": 2,
    "lines": 172
   },
   {
-   "file": "Kiteloop/Kiteloop/Models/StreamEvent.swift",
+   "file": "Kiteloop/Kiteloop/Models/Chat/StreamEvent.swift",
    "text": "static func parse(_ jsonLine: String) throws -> StreamEvent {",
    "line": 87,
    "cc": 21,
    "lines": 121
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/WorkflowEngine.swift",
+   "file": "Kiteloop/Kiteloop/Services/Workflow/WorkflowEngine.swift",
    "text": "private func evaluateCondition(",
    "line": 764,
    "cc": 22,
@@ -139,7 +139,7 @@
    "lines": 109
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/MemoryLibrarian.swift",
+   "file": "Kiteloop/Kiteloop/Services/Memory/MemoryLibrarian.swift",
    "text": "static func parse(_ reply: String, corpus: Corpus) -> (proposals: [MemoryProposal], notes: [String]) {",
    "line": 257,
    "cc": 21,
@@ -167,28 +167,28 @@
    "lines": 155
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/CleanCodeLoopBuilder.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/CleanCodeLoopBuilder.swift",
    "text": "private static func shellNode(id: String, command: String, timeout: Int) -> WorkflowNode {",
    "line": 241,
    "cc": 1,
    "lines": 145
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/TokenStore.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Control/TokenStore.swift",
    "text": "package static func get(_ key: String) -> String? { shared.get(key) }",
    "line": 40,
    "cc": 1,
    "lines": 144
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/RunScheduling.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/RunScheduling.swift",
    "text": "static func decide(portfolio: PortfolioSnapshot,",
    "line": 569,
    "cc": 18,
    "lines": 103
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogSerializer.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogSerializer.swift",
    "text": "package static func serializeItem(_ item: BacklogItem) -> String {",
    "line": 73,
    "cc": 16,
@@ -223,14 +223,14 @@
    "lines": 122
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogAIEditor.swift",
+   "file": "Kiteloop/Kiteloop/Services/Backlog/BacklogAIEditor.swift",
    "text": "static func apply(_ ops: [BacklogEditOp], to viewModel: BacklogViewModel) -> [String] {",
    "line": 148,
    "cc": 16,
    "lines": 61
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogTemplate.swift",
+   "file": "Kiteloop/Kiteloop/Services/Backlog/BacklogTemplate.swift",
    "text": "private static func parseHeader(_ lines: [String], name: String) throws -> BacklogTemplate {",
    "line": 123,
    "cc": 16,
@@ -251,7 +251,7 @@
    "lines": 32
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/CoordinatorRunScheduler.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorRunScheduler.swift",
    "text": "private func performStart(_ target: RunScheduling.Target,",
    "line": 531,
    "cc": 13,
@@ -265,14 +265,14 @@
    "lines": 119
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
    "text": "package init(pathExists: @escaping @Sendable (String) -> Bool,",
    "line": 373,
    "cc": 2,
    "lines": 115
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogAIEditor.swift",
+   "file": "Kiteloop/Kiteloop/Services/Backlog/BacklogAIEditor.swift",
    "text": "private static func map(_ raw: RawOp) -> MappedOp {",
    "line": 449,
    "cc": 15,
@@ -286,14 +286,14 @@
    "lines": 62
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/CoordinatorQueueRefill.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorQueueRefill.swift",
    "text": "private func perform(_ decision: QueueRefill.PassDecision,",
    "line": 765,
    "cc": 15,
    "lines": 93
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/ToolInterceptor.swift",
+   "file": "Kiteloop/Kiteloop/Services/Agents/ToolInterceptor.swift",
    "text": "static func handle(",
    "line": 19,
    "cc": 15,
@@ -314,21 +314,21 @@
    "lines": 102
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogParser.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogParser.swift",
    "text": "package static func parseRegistry(_ yaml: String) -> [RegistryEntry] {",
    "line": 123,
    "cc": 15,
    "lines": 62
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/ImprovementLoopBuilder.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/ImprovementLoopBuilder.swift",
    "text": "package static func build(from contract: Contract) -> WorkflowGraph {",
    "line": 80,
    "cc": 1,
    "lines": 112
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
    "text": "(\"changedFiles\", changedFileCount.map(String.init)),",
    "line": 3328,
    "cc": 5,
@@ -377,21 +377,21 @@
    "lines": 79
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/ChatAttachment.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Chat/ChatAttachment.swift",
    "text": "package static func mimeType(for filename: String) -> String {",
    "line": 20,
    "cc": 14,
    "lines": 18
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/WebNavigationPolicy.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Settings/WebNavigationPolicy.swift",
    "text": "package static func decide(",
    "line": 28,
    "cc": 14,
    "lines": 27
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/StatusLineService.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Agents/StatusLineService.swift",
    "text": "package func updateSessionData(model: String? = nil, costUSD: Double? = nil,",
    "line": 35,
    "cc": 14,
@@ -405,7 +405,7 @@
    "lines": 44
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/WorktreeSession.swift",
+   "file": "Kiteloop/Kiteloop/Services/Git/WorktreeSession.swift",
    "text": "func end(outcome: BacklogAutopilot.ItemResult.Outcome) async -> Teardown {",
    "line": 377,
    "cc": 13,
@@ -426,28 +426,28 @@
    "lines": 69
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogParser.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogParser.swift",
    "text": "func flushSection() {",
    "line": 894,
    "cc": 13,
    "lines": 34
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/DefinitionOfReady.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/DefinitionOfReady.swift",
    "text": "package static func evaluate(item: BacklogItem, detail: BacklogItemDetail?,",
    "line": 186,
    "cc": 13,
    "lines": 51
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
    "text": "package static func shellWords(in segment: String) -> [String] {",
    "line": 1528,
    "cc": 13,
    "lines": 26
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/WorkflowReservationQueue.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/WorkflowReservationQueue.swift",
    "text": "private func wakeNextWaiter(for agent: String) {",
    "line": 81,
    "cc": 13,
@@ -468,7 +468,7 @@
    "lines": 97
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
    "text": "private func runCommentPass(",
    "line": 7477,
    "cc": 7,
@@ -489,14 +489,14 @@
    "lines": 94
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/CoordinatorQueueRefill.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorQueueRefill.swift",
    "text": "private func draft(target: QueueRefill.Target,",
    "line": 1443,
    "cc": 9,
    "lines": 93
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
    "text": "private func runCheckFixRound(",
    "line": 6384,
    "cc": 7,
@@ -517,7 +517,7 @@
    "lines": 41
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/AutonomyLadder.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/AutonomyLadder.swift",
    "text": "static func assess(_ x: Inputs) -> [Rung] {",
    "line": 44,
    "cc": 12,
@@ -545,21 +545,21 @@
    "lines": 79
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/MemoryManager.swift",
+   "file": "Kiteloop/Kiteloop/Services/Memory/MemoryManager.swift",
    "text": "func composeSystemContext(agent: Agent, skillRegistry: SkillRegistry?) async -> String {",
    "line": 312,
    "cc": 12,
    "lines": 46
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/RetryCeiling.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/RetryCeiling.swift",
    "text": "static func evaluate(itemID: String, projectPath: String?,",
    "line": 232,
    "cc": 12,
    "lines": 42
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/WorkflowEngine.swift",
+   "file": "Kiteloop/Kiteloop/Services/Workflow/WorkflowEngine.swift",
    "text": "func resolveHumanApproval(",
    "line": 424,
    "cc": 12,
@@ -608,21 +608,21 @@
    "lines": 16
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
    "text": "package static func topLevelSegments(in command: String) -> [String] {",
    "line": 1563,
    "cc": 12,
    "lines": 36
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/StructuredOutputExtractor.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Chat/StructuredOutputExtractor.swift",
    "text": "package static func balancedSlices(in text: String, open: Character, close: Character) -> [String] {",
    "line": 57,
    "cc": 12,
    "lines": 37
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
    "text": "private func recordMetric(",
    "line": 3949,
    "cc": 7,
@@ -636,14 +636,14 @@
    "lines": 86
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/ImprovementLoopBuilder.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/ImprovementLoopBuilder.swift",
    "text": "\"changes_summary\": .init(type: \"string\", required: true, description: \"What was changed\"),",
    "line": 89,
    "cc": 3,
    "lines": 84
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/StrandedWorkSweep.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/StrandedWorkSweep.swift",
    "text": "static func sweep(doneItemIDs: [String], git: Git) -> StrandedWorkReport {",
    "line": 153,
    "cc": 11,
@@ -657,14 +657,14 @@
    "lines": 83
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/CleanCodeLoopBuilder.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/CleanCodeLoopBuilder.swift",
    "text": "\"acceptance\": .init(type: \"string\", required: true, description: \"Given/When/Then scenarios the change must satisfy\"),",
    "line": 127,
    "cc": 2,
    "lines": 83
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BlockedTriage.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/BlockedTriage.swift",
    "text": "static func failure(of run: Run, policy: Policy = Policy()) -> Failure {",
    "line": 172,
    "cc": 11,
@@ -685,28 +685,28 @@
    "lines": 16
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/MetricIndex.swift",
+   "file": "Kiteloop/Kiteloop/Services/Metrics/MetricIndex.swift",
    "text": "private static func classify(",
    "line": 1066,
    "cc": 10,
    "lines": 15
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/RunQualityJudge.swift",
+   "file": "Kiteloop/Kiteloop/Services/Metrics/RunQualityJudge.swift",
    "text": "nonisolated static func jsonObjects(in text: String) -> [String] {",
    "line": 313,
    "cc": 11,
    "lines": 29
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/RunWorkEvidence.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/RunWorkEvidence.swift",
    "text": "static func inspect(projectRoot: URL?, branch: String?, isolated: Bool) async -> Verdict {",
    "line": 98,
    "cc": 11,
    "lines": 46
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/WorktreeManager.swift",
+   "file": "Kiteloop/Kiteloop/Services/Git/WorktreeManager.swift",
    "text": "func sweep(activeKeys: Set<String> = []) -> SweepReport {",
    "line": 490,
    "cc": 11,
@@ -741,49 +741,49 @@
    "lines": 51
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/KiteloopProject.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Projects/KiteloopProject.swift",
    "text": "package static func gitignoreAddition(for contents: String) -> String? {",
    "line": 145,
    "cc": 11,
    "lines": 19
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Message.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Chat/Message.swift",
    "text": "package func encode(to encoder: Encoder) throws {",
    "line": 167,
    "cc": 10,
    "lines": 14
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Message.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Chat/Message.swift",
    "text": "package init(from decoder: Decoder) throws {",
    "line": 182,
    "cc": 10,
    "lines": 14
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
    "text": "package static func looksLikePath(_ token: String) -> Bool {",
    "line": 1174,
    "cc": 11,
    "lines": 43
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
    "text": "package static func build(root: URL,",
    "line": 1714,
    "cc": 11,
    "lines": 71
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/PullRequestChecks.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/PullRequestChecks.swift",
    "text": "package static func next(",
    "line": 138,
    "cc": 11,
    "lines": 35
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/ToolCallLabel.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Chat/ToolCallLabel.swift",
    "text": "package static func rowSummary(tool: String, input: [String: Any], limit: Int = 80) -> String {",
    "line": 66,
    "cc": 11,
@@ -811,21 +811,21 @@
    "lines": 28
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/CoordinatorQueueRefill.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorQueueRefill.swift",
    "text": "private func groom(pass: InFlightPass,",
    "line": 919,
    "cc": 7,
    "lines": 78
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/WorkflowEngine.swift",
+   "file": "Kiteloop/Kiteloop/Services/Workflow/WorkflowEngine.swift",
    "text": "func handleEvent(_ event: WorkflowEvent) async throws -> TransitionResult {",
    "line": 249,
    "cc": 10,
    "lines": 78
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/DebateOrchestrator.swift",
+   "file": "Kiteloop/Kiteloop/Services/Workflow/DebateOrchestrator.swift",
    "text": "func run(contract: DebateContract) async -> DebateResult {",
    "line": 59,
    "cc": 8,
@@ -839,42 +839,42 @@
    "lines": 42
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/ItemDossier.swift",
+   "file": "Kiteloop/Kiteloop/Services/Backlog/ItemDossier.swift",
    "text": "static func rows(item: BacklogItem,",
    "line": 173,
    "cc": 10,
    "lines": 68
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/ItemDossier.swift",
+   "file": "Kiteloop/Kiteloop/Services/Backlog/ItemDossier.swift",
    "text": "private static func reason(_ kind: ItemAction.Kind, _ context: Context) -> String? {",
    "line": 372,
    "cc": 10,
    "lines": 23
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/ItemGitTruth.swift",
+   "file": "Kiteloop/Kiteloop/Services/Git/ItemGitTruth.swift",
    "text": "static func read(projectRoot: URL?, itemID: String) async -> ItemGitTruth {",
    "line": 116,
    "cc": 10,
    "lines": 52
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/RunEconomics.swift",
+   "file": "Kiteloop/Kiteloop/Services/Metrics/RunEconomics.swift",
    "text": "static func make(records: [TaskMetricRecord], projectPath: String?,",
    "line": 234,
    "cc": 10,
    "lines": 40
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/RunKnowledgeDistiller.swift",
+   "file": "Kiteloop/Kiteloop/Services/Memory/RunKnowledgeDistiller.swift",
    "text": "static func isNotable(_ event: Event) -> Bool {",
    "line": 64,
    "cc": 10,
    "lines": 10
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/WorktreeSession.swift",
+   "file": "Kiteloop/Kiteloop/Services/Git/WorktreeSession.swift",
    "text": "static func begin(",
    "line": 129,
    "cc": 10,
@@ -909,49 +909,49 @@
    "lines": 28
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/MCPConfig.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Settings/MCPConfig.swift",
    "text": "package init(from decoder: Decoder) throws {",
    "line": 59,
    "cc": 10,
    "lines": 29
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogParser.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogParser.swift",
    "text": "package static func parseItemLineWithUnrecognisedFields(_ line: String, verifyDefault: String?) -> ItemLine? {",
    "line": 679,
    "cc": 10,
    "lines": 55
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
    "text": "let parts = citation.text.split(separator: \".\").map(String.init)",
    "line": 640,
    "cc": 10,
    "lines": 60
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
    "text": "package static func classify(_ span: String) -> Citation? {",
    "line": 975,
    "cc": 10,
    "lines": 41
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
    "text": "package static func looksLikeSymbol(_ token: String) -> Bool {",
    "line": 1335,
    "cc": 10,
    "lines": 17
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift",
    "text": "package static func looksLikeFilename(_ literal: String) -> Bool {",
    "line": 1922,
    "cc": 10,
    "lines": 13
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/WorktreeBuildOutput.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/WorktreeBuildOutput.swift",
    "text": "package static func redirectingBuilds(in command: String, toDerivedDataPath path: String) -> String {",
    "line": 48,
    "cc": 10,
@@ -979,14 +979,14 @@
    "lines": 50
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/ItemDossier.swift",
+   "file": "Kiteloop/Kiteloop/Services/Backlog/ItemDossier.swift",
    "text": "static func detect(status: BacklogItemStatus,",
    "line": 30,
    "cc": 8,
    "lines": 74
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogAutopilot.swift",
+   "file": "Kiteloop/Kiteloop/Services/Autopilot/BacklogAutopilot.swift",
    "text": "static func buildCommentPassGraph(workerAgentID: String) -> WorkflowGraph {",
    "line": 6964,
    "cc": 1,
@@ -1021,7 +1021,7 @@
    "lines": 46
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/BacklogTemplate.swift",
+   "file": "Kiteloop/Kiteloop/Services/Backlog/BacklogTemplate.swift",
    "text": "private func resolve(_ values: [String: String]) throws -> [String: String] {",
    "line": 322,
    "cc": 9,
@@ -1056,28 +1056,28 @@
    "lines": 18
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/CoordinatorKnowledge.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorKnowledge.swift",
    "text": "static func merge(existing: String, newLearnings: [String]) -> String {",
    "line": 58,
    "cc": 9,
    "lines": 50
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/CoordinatorRunScheduler.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorRunScheduler.swift",
    "text": "private func syncTimer() {",
    "line": 393,
    "cc": 9,
    "lines": 34
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/CoordinatorRunScheduler.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorRunScheduler.swift",
    "text": "private static func loadHistory(from url: URL, now: Date)",
    "line": 956,
    "cc": 9,
    "lines": 49
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/PortfolioSnapshot.swift",
+   "file": "Kiteloop/Kiteloop/Services/Projects/PortfolioSnapshot.swift",
    "text": "static func runState(status: BacklogAutopilot.Status, runQueue: [BacklogItem]) -> RunState? {",
    "line": 591,
    "cc": 9,
@@ -1126,56 +1126,56 @@
    "lines": 11
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Skill.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Agents/Skill.swift",
    "text": "package static func parse(content: String, sourceURL: URL) throws -> Skill {",
    "line": 39,
    "cc": 9,
    "lines": 58
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/PullRequestPublisher.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/PullRequestPublisher.swift",
    "text": "package static func open(",
    "line": 45,
    "cc": 9,
    "lines": 44
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/RunTranscriptStore.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Autopilot/RunTranscriptStore.swift",
    "text": "package func prune(now: Date = Date()) -> PruneReport {",
    "line": 303,
    "cc": 9,
    "lines": 65
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/SessionStore.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Chat/SessionStore.swift",
    "text": "private func loadAll() {",
    "line": 125,
    "cc": 9,
    "lines": 38
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/SkillRegistry.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Agents/SkillRegistry.swift",
    "text": "private func appendCommandFiles(into discovered: inout [Skill]) {",
    "line": 97,
    "cc": 9,
    "lines": 26
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/StructuredOutputExtractor.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Chat/StructuredOutputExtractor.swift",
    "text": "private static func stringify(_ value: Any) -> String? {",
    "line": 111,
    "cc": 9,
    "lines": 19
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/VerifyCoverage.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Autopilot/VerifyCoverage.swift",
    "text": "package static func loadReporting(from url: URL?) -> (map: Map, problem: String?) {",
    "line": 101,
    "cc": 9,
    "lines": 32
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/WorkflowCheckpointStore.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Workflow/WorkflowCheckpointStore.swift",
    "text": "package func latestCheckpoint(executionID: String) throws -> WorkflowCheckpoint? {",
    "line": 93,
    "cc": 9,
@@ -1189,21 +1189,21 @@
    "lines": 15
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/CoordinatorQueueRefill.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorQueueRefill.swift",
    "text": "private func fileDraft(_ proposal: Proposal,",
    "line": 1254,
    "cc": 4,
    "lines": 65
   },
   {
-   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogSerializer.swift",
+   "file": "Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogSerializer.swift",
    "text": "package static func serialize(_ file: BacklogFile) -> String {",
    "line": 8,
    "cc": 8,
    "lines": 64
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/MemoryLibrarianPass.swift",
+   "file": "Kiteloop/Kiteloop/Services/Memory/MemoryLibrarianPass.swift",
    "text": "func run(agents: [Agent], now: Date = Date()) async -> MemoryLibrarian.Outcome {",
    "line": 65,
    "cc": 4,
@@ -1217,7 +1217,7 @@
    "lines": 62
   },
   {
-   "file": "Kiteloop/Kiteloop/Services/CoordinatorQueueRefill.swift",
+   "file": "Kiteloop/Kiteloop/Services/Coordinator/CoordinatorQueueRefill.swift",
    "text": "func answerFromSource(project name: String,",
    "line": 1361,
    "cc": 6,

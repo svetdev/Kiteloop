@@ -1636,93 +1636,18 @@
 		1AA8980D24A19D62853EBB26 /* Services */ = {
 			isa = PBXGroup;
 			children = (
-				6D20540B066EDBAF5D748F82 /* Orchestrator+UnpromptedTurns.swift */,
-				5A0B5E7D0001A11C00D0A002 /* Orchestrator+StoppedAgents.swift */,
-				832C5B322A787A3518DA686F /* Orchestrator+PermissionPrompts.swift */,
-				CFA1E2654452A5B5219B40F4 /* Orchestrator+PendingQuestion.swift */,
-				4900980FD8793B7EDBAF0D2E /* WorktreeManager.swift */,
-				FEB081FF250AE9A765CE15C4 /* GateRefresh.swift */,
-				262DCC629F27D491FF6EBA05 /* AgentCardService.swift */,
-				EC04DDF864EA60BEAD7BFFA6 /* AgentCatalogStore.swift */,
-				ACF2302AC51D5DE556822579 /* AgentKnowledgeStore.swift */,
-				2ED0F227AA8EB10E9A4677EA /* AgentMemoryIndex.swift */,
-				756AB4E1B2F9B4F8948282DD /* AutonomyLadder.swift */,
-				C95288C2DD6858A71D8DA1B4 /* BacklogAIEditor.swift */,
-				2305209E92401633297C9534 /* BacklogAutopilot.swift */,
-				F8F0F0BD4AB341E7B860E732 /* BacklogGroomer.swift */,
-				31E7E75F011B3F30BC53D81C /* BacklogTemplate.swift */,
-				2A98C62FDA6365626BC099FB /* BlockedTriage.swift */,
-				73376C0470EA25E7EF90EBFD /* GateRetry.swift */,
-				764729E01C2B40E6B34D9B6D /* RescueRun.swift */,
-				40B1C236B2218D02F96AD9B0 /* CoordinatorAdvisor.swift */,
-				9908DC5B7C0B2DB65D246EB5 /* CoordinatorBlockedTriage.swift */,
-				429A5093C4BB56DBBF454574 /* CoordinatorKnowledge.swift */,
-				AC69A0A10E20D92976C54715 /* CoordinatorPanelModel.swift */,
-				961A7533094F7A77EE19C0FC /* CoordinatorQueueRefill.swift */,
-				FF2B04890D489512A751EAEA /* CoordinatorRunScheduler.swift */,
-				4AE1A981061E2D9E7CE47337 /* CoordinatorStartsModel.swift */,
-				4306CF0786A2573CE667CBEC /* CostGovernor.swift */,
-				12AF5FF59F6882DA00275C50 /* DailyBudget.swift */,
-				7FF24CB796F3412BA59DBEA8 /* DebateOrchestrator.swift */,
-				5072C083CF4FEB2786EDD877 /* EmptyDiffHandoff.swift */,
-				EB4645E4B84F852666D59690 /* EscapedDefectTracker.swift */,
-				CDA8AB70EC98A3CB20A220BC /* FleetQuiesceControl.swift */,
-				978D2A87C16F56482651BDE6 /* FleetQuiesceStatus.swift */,
-				95380093F40DEE189089A536 /* GlobalConfigStore.swift */,
-				AE30DBFC9B74964C507E74C1 /* HeadlessAgentRunner.swift */,
-				A587DE7E92986C0746DC9D99 /* HealthMonitor.swift */,
-				DA45296F942AE8FCFE78B86D /* ItemDossier.swift */,
-				6F920DD4DB53C3A98EFA1301 /* ItemGitTruth.swift */,
-				58758E5BB80AA598D2C9F4EC /* ItemRunHistory.swift */,
-				ED1936FE6AC06EFD1F644777 /* ItemTimeline.swift */,
-				8EF7ACF306F35DC84C009D27 /* KnowledgePathResolver.swift */,
-				F3E8573F13848B1730745A87 /* KnowledgeRecallService.swift */,
-				DDF57927E7B183E782ECD02F /* MemoryLibrarian.swift */,
-				C8CFA700BA62EF37F7E83EA1 /* MemoryLibrarianPass.swift */,
-				9BC6FCFE2E75202C3E2C353E /* MemoryManager.swift */,
-				E275C6213328A28B53577597 /* MergeOutcomeFold.swift */,
-				B892EA5B432A9025B2091F18 /* MetricIndex.swift */,
-				FFEB6D1710478B419C41D99C /* NotificationService.swift */,
-				50C0DE0000000000000000A1 /* SoundCues.swift */,
-				0C2F62671944816C6EF9F461 /* SoftwareUpdater.swift */,
-				3B84272166C9867A303F0034 /* Orchestrator.swift */,
-				0BE6CDA9C27B0F8D11460DB6 /* Orchestrator+PendingAgentLaunch.swift */,
-				1A7D0C31B4E20A5590CC71D2 /* WorkflowDismiss.swift */,
-				EE54245021883E18F3AB2BF5 /* PackageResolver.swift */,
-				3258952275198CA1CCBCF9A0 /* PendingAgentLaunch.swift */,
-				C50BF25DA78255CF652B3786 /* PortfolioReport.swift */,
-				52DC6C0DC5DD639955A3BF46 /* PortfolioSnapshot.swift */,
-				6EEC550F2274F735EA6AA07C /* ProjectInspection.swift */,
-				7B2DC3D234077054FAC965C4 /* QueueHealth.swift */,
-				9CF6E44C86A591FE7248CA93 /* QueueRefill.swift */,
-				0E7554EDE41BF65ABDDA86AB /* RepoRead.swift */,
-				676CEF1A72539D547B0329DE /* RetryCeiling.swift */,
-				31A2A763826251798E45B500 /* RunEconomics.swift */,
-				F2568F972316CA886999B931 /* RunKnowledgeDistiller.swift */,
-				136F2EF6822067FDDCB8A514 /* RunQualityJudge.swift */,
-				3F1C86CCD13AC3AF6336C017 /* RunScheduling.swift */,
-				FE0AD1DCACEA86D4B6A42E48 /* RoutineRunner.swift */,
-				A1F0C0DE7002F01D00C0FFEF /* RoutineRunner+Waiting.swift */,
-				706BAC85CA4783AAC8974FEA /* ProjectSpendBudgets.swift */,
-				C17F7CBB1CE595F616ED9B2C /* AgentFirstTurn.swift */,
-				917ECCEF15B9C71E5890CA1E /* RunWorkEvidence.swift */,
-				8CB80D099D424A70A7879393 /* SampleProjectService.swift */,
-				C3270240124011E101985C2D /* SizeCalibration.swift */,
-				09D22B622D058BFC2D19A4B8 /* StaleActiveItems.swift */,
-				C7517800D36E56DEA9EB98E0 /* StrandedWorkSweep.swift */,
-				8D1790270DEAC17DE1EB8379 /* SubscriptionEngine.swift */,
-				04CECC0B2A4903992D7F3116 /* TaskMetricStore.swift */,
-				28A6C1B0BCE757104C2851AD /* TaskScopingEngine.swift */,
-				73294A51927C32E717E39541 /* TeamConfigManager.swift */,
-				F3E92760BD82FA1A666D59A5 /* TeamConfigWatcher.swift */,
-				602953A6003CEE362A0D7160 /* ToolInterceptor.swift */,
-				FA9988677513B54742811762 /* TraceStore.swift */,
-				84886E99829B0C963EA24F6C /* WorkflowApprovalBridge.swift */,
-				BBF687BE62F2E90E75A5C425 /* WorkflowEngine.swift */,
-				E74F81862584A2BA04B3FF96 /* WorkflowEventBridge.swift */,
-				A28C2B58CB8593CEBE3C687C /* WorkflowResumeService.swift */,
-				5486FBF464DDABEFC0AC5A2A /* WorkspaceGenerator.swift */,
-				275FB3491C19B31F19882960 /* WorktreeSession.swift */,
+				E09792D9C0417A4849E6123C /* Foundation */,
+				1AE9ECD9B262EAF6C4F3795D /* Routines */,
+				56F5FC3E2385FE6B287701C0 /* Projects */,
+				23A404360E7FB35E3C7A3DAA /* Git */,
+				7708EB87ED9BFC87B0B56FBC /* Settings */,
+				F80C542EE02336E950D5C0BD /* Workflow */,
+				6D0490ECDABD045C0017CA43 /* Metrics */,
+				70200D3829EF2A7EA72AE64F /* Autopilot */,
+				6E787C759736F97FD9363AA8 /* Backlog */,
+				310190A0BFC6B0861AE2AA36 /* Coordinator */,
+				16B7EC38155151F2A95FC347 /* Memory */,
+				65157621F92D2E4730FE2287 /* Agents */,
 				A447C8B9EC05987523669F64 /* Control */,
 			);
 			path = Services;
@@ -1960,6 +1885,7 @@
 		A447C8B9EC05987523669F64 /* Control */ = {
 			isa = PBXGroup;
 			children = (
+				FFEB6D1710478B419C41D99C /* NotificationService.swift */,
 				30DFF9C027E1B4D7A42AE41C /* PushRelay.swift */,
 				D9C53301229DEC56C26793B7 /* RoutineEndpoints.swift */,
 				C0A7A6E00000000000000003A /* KiteloopControlServer+AppSettings.swift */,
@@ -1989,20 +1915,11 @@
 		ADF0D63A8B0355C60E440FC5 /* Models */ = {
 			isa = PBXGroup;
 			children = (
-				8F9C18C50760AB2D72882784 /* UnattendedIndicatorModel.swift */,
-				2122A91B694CAABF5BB19C58 /* AgentStateBadge.swift */,
-				992AAD6A24FB8DBCDBADA354 /* Agent.swift */,
-				2D04898FCFEE3B2098BDEBEA /* AgentPackage.swift */,
-				B5AB17729FD35387332DD670 /* AgentTemplate.swift */,
-				51AE66567DD42E0C701B1B25 /* MetricAggregate.swift */,
-				EC442F86C539BC30C9B3C2BA /* ModelPricing.swift */,
-				AD0018CB9F50E711C0462AEE /* OpeningContext.swift */,
-				5F17F6D7DCA23887BBD2FDA6 /* OrgManifest.swift */,
-				93A0640855697204BBF04174 /* PredefinedTemplates.swift */,
-				89CF4CF32487880476E34E31 /* StreamEvent.swift */,
-				901FB78B0105A22FF8A6C743 /* TaskMetric.swift */,
-				F2809C123622E7A423B341EA /* TokenUsage.swift */,
-				A51D1056BAB6FE19ABDF0C01 /* TraceSpan.swift */,
+				30FA72E862547FF977D95E5C /* Autopilot */,
+				2564DEDCC94F7A318CA6F5E4 /* Projects */,
+				D5DD92CBE03F8C0E7FFC0376 /* Chat */,
+				7B6A465911B573D30A08DF22 /* Metrics */,
+				E83D23438B0C2E3630BDEEA4 /* Agents */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -2010,15 +1927,10 @@
 		BBC257876CA62101642C581D /* Models */ = {
 			isa = PBXGroup;
 			children = (
-				BE4706EC11C66EC0E0E3E569 /* StreamEventContextWindowTests.swift */,
-				68D504CCDCD49ABBCA65B75B /* AgentCodableTests.swift */,
-				C28FFC61EA782184F344AA7A /* AgentTemplateCodableTests.swift */,
-				F5FA95DD301028CD9C7FA470 /* ModelPricingTests.swift */,
-				7C16A39B123E04C9C213C713 /* OpeningContextTests.swift */,
-				7653DBEB2EE7864BE5A58F5F /* OrgManifestDecodeTests.swift */,
-				FF47966FC26B7D61212FB423 /* StreamEventImageTests.swift */,
-				CBDB3A64A6BA95F61FE386FC /* StreamEventPermissionTests.swift */,
-				2E5703AA66BF40E3B5FAADA1 /* TaskMetricCodableTests.swift */,
+				86C8D2C14621FE04979EE66E /* Projects */,
+				A855A7D86233DEDCA33EC586 /* Chat */,
+				92A86062FC36EA027E04B682 /* Metrics */,
+				0630949DA4CB2E29DF48E4EF /* Agents */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -2258,34 +2170,26 @@
 		F81438D17B7C62EBBB47D46C /* Services */ = {
 			isa = PBXGroup;
 			children = (
-				6B12293A28616BB1D8E97758 /* AutonomyArmingTests.swift */,
-				3C7A1E44B9D5027E61FA8C10 /* SoftwareUpdaterTests.swift */,
+				72192B1CBE920429D950D9D2 /* Settings */,
+				7C5206F7440E16367F8A15A7 /* Routines */,
+				9194087565F820770CA4FBF4 /* Chat */,
+				AF42F880E528E9137C36ECCE /* Foundation */,
+				A1F6C3C2B593051E3A664A05 /* Git */,
+				050B47285D72862916AF8E6A /* Projects */,
+				2ADCC3EBEB1DEB17AE8F073B /* Memory */,
 				1AE16ACA7099C9DA193D48EB /* Agents */,
 				2AE031C2E75A45365BB146CA /* Autopilot */,
 				2FF0C0D38F2AE6F31C29DB5B /* Backlog */,
 				1B2257A509DD214912C02430 /* Control */,
 				B58F4293B45953D3FA231E94 /* Coordinator */,
 				DB9403F7F996C9B6D3ED340F /* Metrics */,
-				1BCCBEB66806B6CEBC54607A /* Sessions */,
 				B09931058EE818729244D223 /* Workflow */,
-				2D2E46683468BC9469C1A198 /* AutonomyLadderTests.swift */,
-				426D18275F288E133D68FAB4 /* DailyBudgetTests.swift */,
-				435F9EBD96163C89C5627EC8 /* ProjectSpendBudgetsTests.swift */,
-				92E2D368642489CD433FDD03 /* EscapedDefectTrackerTests.swift */,
-				7D5537806BD6E56475B4B39B /* GlobalConfigStoreAtomicSaveTests.swift */,
-				A1C0FFEE5EC2E7000000F001 /* GlobalConfigStoreConnectorSecretsTests.swift */,
-				B5329E55CD4F90DFBC38C894 /* GlobalConfigStoreControlServerTests.swift */,
-				453ADCAA2FE6A484E69C38AC /* HealthMonitorTests.swift */,
 				A925C9458D60918BC10A4DBB /* LedgerDurableRewriteTests.swift */,
 				F51DDF92C958384558B65FC5 /* Phase1IntegrationTests.swift */,
 				481FFE4FB1408E5780787FB8 /* Phase2AIntegrationTests.swift */,
 				22F24B6BC7F5C408A770DB5D /* Phase2BIntegrationTests.swift */,
 				4DB90602B13E885FBF4E4D09 /* Phase2CIntegrationTests.swift */,
 				1BD453DEFA0796A4CD8BCA49 /* Phase3IntegrationTests.swift */,
-				006C4D72E61382B0BD43EF83 /* PendingAgentLaunchTests.swift */,
-				7A14FF94F62DD3FB47DF26FA /* QueueHealthTests.swift */,
-				0076B33E3EDC0C261744315E /* RunKnowledgeDistillerTests.swift */,
-				7E1D6A3E43D59535669797CE /* KiteloopFileLoggerTests.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -2302,26 +2206,22 @@
 		1AE16ACA7099C9DA193D48EB /* Agents */ = {
 			isa = PBXGroup;
 			children = (
+				8084909ECAC70D89BC4091E5 /* SubscriptionEngineTests.swift */,
+				1B32FD3C04F8205A6AF11A2C /* OrchestratorWorkflowTests.swift */,
+				5A0B5E7D0001A11C00D0A004 /* OrchestratorStoppedAgentsTests.swift */,
+				F6A06A254F384156A300EFB0 /* OrchestratorRoutingTests.swift */,
+				7DDF7CE9FF96A85040D77E7B /* OrchestratorResumeTests.swift */,
+				1158DEC3EFD5F85922EE678D /* OrchestratorLifecycleTests.swift */,
+				006C4D72E61382B0BD43EF83 /* PendingAgentLaunchTests.swift */,
 				9DA6E6AE4CE0BBA67CF63C84 /* AgentCardServiceTests.swift */,
-				0314D5820ADC370227313B47 /* AgentKnowledgeStoreLossyReadTests.swift */,
-				0314D5820ADC370227313B46 /* AgentKnowledgeStoreWatcherTests.swift */,
-				79AB8C154C2D2C7E6EB8BF69 /* AgentMemoryIndexTests.swift */,
-				EE3379E0473762A2A30E6460 /* KnowledgePathResolverTests.swift */,
-				0F01EEDAF44E1A3187232658 /* KnowledgeRecallServiceTests.swift */,
-				4CAFD6725EA0CE4B385FE356 /* MemoryLibrarianTests.swift */,
-				99643ABD09283ADA2B8E0537 /* MemoryManagerTests.swift */,
 				751D0AD6419735369A5CA293 /* PackageResolverProblemReportTests.swift */,
 				4C7CA77ABF264C53B145E545 /* PackageResolverRescanTests.swift */,
-				9E6F10DC89D84C66B030C5DB /* SampleProjectServiceTests.swift */,
 				DB6D399F84D3D6B6C1257E9A /* TaskLearningEngineTests.swift */,
-				BE0D024B139D737E03BBE0C5 /* TaskScopingEngineTests.swift */,
-				A7CF5A9EC88923767EEC9572 /* TeamConfigWatcherTests.swift */,
 				E629B97E3B517AB849DA1803 /* ToolInterceptorKnowledgeUpdateTests.swift */,
 				B2C3D4E5F60718293A4B5C6D /* ToolInterceptorSaveKnowledgeArgumentsTests.swift */,
 				ABA30B00DAB506DDCB6B65AC /* ToolInterceptorRecallQueryTests.swift */,
 				2B8D5F1E0C3A4D6B7E9F1022 /* ToolInterceptorRecallScopeTests.swift */,
 				D3EBFF176B20DCD47A9F090C /* ToolInterceptorScopeTests.swift */,
-				3AA4F0F9BEE699D998ED0B3C /* WorkspaceGeneratorTests.swift */,
 			);
 			path = Agents;
 			sourceTree = "<group>";
@@ -2329,20 +2229,18 @@
 		2AE031C2E75A45365BB146CA /* Autopilot */ = {
 			isa = PBXGroup;
 			children = (
+				7CFBE9C46E9A46623337AF3A /* HeadlessAgentRunnerTests.swift */,
+				453ADCAA2FE6A484E69C38AC /* HealthMonitorTests.swift */,
+				4A283D08B1D04B0B47B97723 /* RunSchedulingTests.swift */,
+				BE0D024B139D737E03BBE0C5 /* TaskScopingEngineTests.swift */,
 				6D73CBA1A79975772A509F06 /* BacklogAutopilotUsageLimitTests.swift */,
 				81B4F2BA5DE81195D7E1F6BA /* BacklogAutopilotCostSampleTests.swift */,
-				41158B70868E2197B5884C4F /* QuarantiningJSONFileAdoptionTests.swift */,
-				2038734125E127B3F8913129 /* StoreProblemReporterAdoptionTests.swift */,
-				4F39CC0E9DA7A8E83A4F7160 /* PullRequestChecksAutopilotTests.swift */,
-				4F50217C749E4818871C3B45 /* WorktreeManagerTests.swift */,
 				2120D61B8BFC39DFECD5C777 /* GateRejectionAutopilotTests.swift */,
 				0232B7640684AF64BC79F3F4 /* GateRetryTests.swift */,
 				226079789A9246FA8CCEBDED /* RescueRunTests.swift */,
 				E9A7940CB2ABD5D559440BE0 /* BacklogAutopilotGateRetryTests.swift */,
 				F1C6F2743042449BB23F9E95 /* BacklogAutopilotRescueRunTests.swift */,
 				848375AF00B604E90308396E /* ReviewFindingsAutopilotTests.swift */,
-				BA68B8C1D20A49682B6F06C7 /* WorktreeBuildOutputAutopilotTests.swift */,
-				D6B66A5F7C85D3BD1498035F /* StructuredOutputExtractorFindingsTests.swift */,
 				E0E3E9BA7BC59670C4F4EDFB /* RunSteerNoteTests.swift */,
 				6A366F884DC519737F3109F8 /* BacklogAutopilotCoverageGapRunTests.swift */,
 				B3B43D028F74F758E1BC5496 /* BacklogAutopilotPreReviewGateRunTests.swift */,
@@ -2370,26 +2268,16 @@
 				13CB78E65D1D369E41D1A682 /* BacklogAutopilotAutoMergeVerifyTimeoutTests.swift */,
 				EB75EE2E0A9233495E175ADF /* BacklogAutopilotStrandedRunTests.swift */,
 				5C39041EC13DAB19C9E5043C /* BacklogAutopilotWorktreeIsolationTests.swift */,
-				FE376B700CDFFFFF97ACA918 /* DebateOrchestratorTests.swift */,
 				DA259BF41102F50B24787588 /* EmptyDiffHandoffTests.swift */,
-				8ABABD850507DA6DABE201E6 /* ItemDossierTests.swift */,
-				116D063C3901CF620C8929B3 /* ItemGitTruthTests.swift */,
-				C4747C498222C51BD6F8EB5C /* ItemRunHistoryTests.swift */,
-				42A259F108B64067041373B0 /* ItemTimelineTests.swift */,
 				C25B9AC3CCB408878AF551A2 /* MergeOutcomeFoldTests.swift */,
 				F79B5DAC13094CC0BE3C4605 /* PickupRefusalDraftTests.swift */,
 				BB10LANEORDER0001FILE01 /* AutopilotLaneOrderTests.swift */,
-				673FEBB8F753EF6FA7009829 /* RepoReadTests.swift */,
 				5E95EF4F596E7B2B27B06812 /* RetryCeilingTests.swift */,
 				8EFCE1EC2E9F4B759E7C5714 /* ReviewerDiffFactsBlockTests.swift */,
 				93EBD2DE6A9976B7EE20D65D /* GateRefreshTests.swift */,
-				1D0AC2FF64B39334510027E0 /* RunEconomicsTests.swift */,
-				348C7FA1B123CE921AC498D2 /* RunQualityJudgeTests.swift */,
 				88CE885C59937BC78D3BE576 /* RunWorkEvidenceTests.swift */,
 				7E871E363C41224081ED4890 /* StaleActiveItemsTests.swift */,
 				6C8502565D9B3A7EA4C49B28 /* StrandedWorkSweepTests.swift */,
-				E7F68908398D21F32FD3DBA5 /* WorktreeSessionTests.swift */,
-				C0A9A10000000000000000F6 /* WorktreeSessionCompanionTests.swift */,
 			);
 			path = Autopilot;
 			sourceTree = "<group>";
@@ -2397,13 +2285,14 @@
 		2FF0C0D38F2AE6F31C29DB5B /* Backlog */ = {
 			isa = PBXGroup;
 			children = (
+				42A259F108B64067041373B0 /* ItemTimelineTests.swift */,
+				C4747C498222C51BD6F8EB5C /* ItemRunHistoryTests.swift */,
+				8ABABD850507DA6DABE201E6 /* ItemDossierTests.swift */,
 				B0A1CE11E7C0A7CE11000002 /* BacklogAIEditorCancelTests.swift */,
 				7F692DB364725BA3817D095C /* BacklogAIEditorDecodeTests.swift */,
 				317991ABF2864F3EBE22E474 /* BacklogGroomerTests.swift */,
 				41C4208A1F527750364D6971 /* BacklogTemplateTests.swift */,
 				27836078552530872D43A951 /* PortfolioPrioritiesTests.swift */,
-				A51356AE752CB3E02E35C1A7 /* PortfolioReportTests.swift */,
-				30CF4E55D0F3FCC28BAC61FC /* PortfolioSnapshotTests.swift */,
 				EF9C4A4973460E2EAA5FD8C7 /* PortfolioSummaryLoaderTests.swift */,
 			);
 			path = Backlog;
@@ -2412,6 +2301,8 @@
 		1B2257A509DD214912C02430 /* Control */ = {
 			isa = PBXGroup;
 			children = (
+				6FDC91B6948DE944388311D8 /* NotificationServiceTests.swift */,
+				8B53E168BC509B35A7B1FA3E /* FleetQuiesceTests.swift */,
 				0577EEB4EA91D2D8FE1C1447 /* KiteloopControlServerQuickRepliesTests.swift */,
 				BC4D0CC9D277D2CF9642971F /* KiteloopControlServerPairedPhoneTests.swift */,
 				5C0F7E0A1B2C3D4E5F600002 /* KiteloopControlServerScopedTokenTests.swift */,
@@ -2471,6 +2362,10 @@
 		B58F4293B45953D3FA231E94 /* Coordinator */ = {
 			isa = PBXGroup;
 			children = (
+				7A14FF94F62DD3FB47DF26FA /* QueueHealthTests.swift */,
+				92E2D368642489CD433FDD03 /* EscapedDefectTrackerTests.swift */,
+				2D2E46683468BC9469C1A198 /* AutonomyLadderTests.swift */,
+				6B12293A28616BB1D8E97758 /* AutonomyArmingTests.swift */,
 				A0F11B93077E56945B520A2F /* BlockedTriageTests.swift */,
 				517E9C41509A70F5C6F10B80 /* CoordinatorAdvisorTests.swift */,
 				7D970D61C5826F9F8F698C38 /* CoordinatorBlockedTriageTests.swift */,
@@ -2483,10 +2378,7 @@
 				DDC0CEF8497C710374716953 /* CoordinatorStartsModelTests.swift */,
 				6631C7C48388A8181F01C28B /* FleetQuiesceControlTests.swift */,
 				524DD488BF43AB2B1F7369CC /* FleetQuiesceStatusTests.swift */,
-				8B53E168BC509B35A7B1FA3E /* FleetQuiesceTests.swift */,
 				D2401543CFBA83B98CDF6333 /* QueueRefillTests.swift */,
-				4A283D08B1D04B0B47B97723 /* RunSchedulingTests.swift */,
-				3429277E5093EFCC5AEAB458 /* RoutineRunnerTests.swift */,
 			);
 			path = Coordinator;
 			sourceTree = "<group>";
@@ -2494,6 +2386,10 @@
 		DB9403F7F996C9B6D3ED340F /* Metrics */ = {
 			isa = PBXGroup;
 			children = (
+				435F9EBD96163C89C5627EC8 /* ProjectSpendBudgetsTests.swift */,
+				426D18275F288E133D68FAB4 /* DailyBudgetTests.swift */,
+				348C7FA1B123CE921AC498D2 /* RunQualityJudgeTests.swift */,
+				1D0AC2FF64B39334510027E0 /* RunEconomicsTests.swift */,
 				217733701B7F324F3C49E194 /* CostGovernorTests.swift */,
 				CC18214124B89DB946F336BC /* MetricIndexTests.swift */,
 				8D5550F4695EA5F9841EA121 /* SizeCalibrationTests.swift */,
@@ -2506,26 +2402,10 @@
 			path = Metrics;
 			sourceTree = "<group>";
 		};
-		1BCCBEB66806B6CEBC54607A /* Sessions */ = {
-			isa = PBXGroup;
-			children = (
-				7CFBE9C46E9A46623337AF3A /* HeadlessAgentRunnerTests.swift */,
-				6FDC91B6948DE944388311D8 /* NotificationServiceTests.swift */,
-				50C0DE0000000000000000A3 /* SoundCuesTests.swift */,
-				1158DEC3EFD5F85922EE678D /* OrchestratorLifecycleTests.swift */,
-				5A0B5E7D0001A11C00D0A004 /* OrchestratorStoppedAgentsTests.swift */,
-				7DDF7CE9FF96A85040D77E7B /* OrchestratorResumeTests.swift */,
-				F6A06A254F384156A300EFB0 /* OrchestratorRoutingTests.swift */,
-				1B32FD3C04F8205A6AF11A2C /* OrchestratorWorkflowTests.swift */,
-				EAD56902A473866D2ED8D266 /* ProjectInspectionTests.swift */,
-				8084909ECAC70D89BC4091E5 /* SubscriptionEngineTests.swift */,
-			);
-			path = Sessions;
-			sourceTree = "<group>";
-		};
 		B09931058EE818729244D223 /* Workflow */ = {
 			isa = PBXGroup;
 			children = (
+				FE376B700CDFFFFF97ACA918 /* DebateOrchestratorTests.swift */,
 				22EA38F16EE721E40FE0F2EF /* WorkflowEngineConditionTests.swift */,
 				4F13F4D748FB686D79C8DA32 /* SubWorkflowIntegrationTests.swift */,
 				7121E5DD8F58AC0E267FEF79 /* WorkflowApprovalBridgeTests.swift */,
@@ -2539,6 +2419,342 @@
 				C94400D3C2AC9BEDD99D7C1A /* WorkflowTerminalNodeTests.swift */,
 			);
 			path = Workflow;
+			sourceTree = "<group>";
+		};
+		65157621F92D2E4730FE2287 /* Agents */ = {
+			isa = PBXGroup;
+			children = (
+				602953A6003CEE362A0D7160 /* ToolInterceptor.swift */,
+				8D1790270DEAC17DE1EB8379 /* SubscriptionEngine.swift */,
+				3258952275198CA1CCBCF9A0 /* PendingAgentLaunch.swift */,
+				EE54245021883E18F3AB2BF5 /* PackageResolver.swift */,
+				3B84272166C9867A303F0034 /* Orchestrator.swift */,
+				6D20540B066EDBAF5D748F82 /* Orchestrator+UnpromptedTurns.swift */,
+				5A0B5E7D0001A11C00D0A002 /* Orchestrator+StoppedAgents.swift */,
+				832C5B322A787A3518DA686F /* Orchestrator+PermissionPrompts.swift */,
+				CFA1E2654452A5B5219B40F4 /* Orchestrator+PendingQuestion.swift */,
+				0BE6CDA9C27B0F8D11460DB6 /* Orchestrator+PendingAgentLaunch.swift */,
+				C17F7CBB1CE595F616ED9B2C /* AgentFirstTurn.swift */,
+				EC04DDF864EA60BEAD7BFFA6 /* AgentCatalogStore.swift */,
+				262DCC629F27D491FF6EBA05 /* AgentCardService.swift */,
+			);
+			path = Agents;
+			sourceTree = "<group>";
+		};
+		16B7EC38155151F2A95FC347 /* Memory */ = {
+			isa = PBXGroup;
+			children = (
+				F2568F972316CA886999B931 /* RunKnowledgeDistiller.swift */,
+				9BC6FCFE2E75202C3E2C353E /* MemoryManager.swift */,
+				C8CFA700BA62EF37F7E83EA1 /* MemoryLibrarianPass.swift */,
+				DDF57927E7B183E782ECD02F /* MemoryLibrarian.swift */,
+				F3E8573F13848B1730745A87 /* KnowledgeRecallService.swift */,
+				8EF7ACF306F35DC84C009D27 /* KnowledgePathResolver.swift */,
+				2ED0F227AA8EB10E9A4677EA /* AgentMemoryIndex.swift */,
+				ACF2302AC51D5DE556822579 /* AgentKnowledgeStore.swift */,
+			);
+			path = Memory;
+			sourceTree = "<group>";
+		};
+		310190A0BFC6B0861AE2AA36 /* Coordinator */ = {
+			isa = PBXGroup;
+			children = (
+				9CF6E44C86A591FE7248CA93 /* QueueRefill.swift */,
+				7B2DC3D234077054FAC965C4 /* QueueHealth.swift */,
+				978D2A87C16F56482651BDE6 /* FleetQuiesceStatus.swift */,
+				CDA8AB70EC98A3CB20A220BC /* FleetQuiesceControl.swift */,
+				EB4645E4B84F852666D59690 /* EscapedDefectTracker.swift */,
+				4AE1A981061E2D9E7CE47337 /* CoordinatorStartsModel.swift */,
+				FF2B04890D489512A751EAEA /* CoordinatorRunScheduler.swift */,
+				961A7533094F7A77EE19C0FC /* CoordinatorQueueRefill.swift */,
+				AC69A0A10E20D92976C54715 /* CoordinatorPanelModel.swift */,
+				429A5093C4BB56DBBF454574 /* CoordinatorKnowledge.swift */,
+				9908DC5B7C0B2DB65D246EB5 /* CoordinatorBlockedTriage.swift */,
+				40B1C236B2218D02F96AD9B0 /* CoordinatorAdvisor.swift */,
+				2A98C62FDA6365626BC099FB /* BlockedTriage.swift */,
+				756AB4E1B2F9B4F8948282DD /* AutonomyLadder.swift */,
+			);
+			path = Coordinator;
+			sourceTree = "<group>";
+		};
+		6E787C759736F97FD9363AA8 /* Backlog */ = {
+			isa = PBXGroup;
+			children = (
+				ED1936FE6AC06EFD1F644777 /* ItemTimeline.swift */,
+				58758E5BB80AA598D2C9F4EC /* ItemRunHistory.swift */,
+				DA45296F942AE8FCFE78B86D /* ItemDossier.swift */,
+				31E7E75F011B3F30BC53D81C /* BacklogTemplate.swift */,
+				F8F0F0BD4AB341E7B860E732 /* BacklogGroomer.swift */,
+				C95288C2DD6858A71D8DA1B4 /* BacklogAIEditor.swift */,
+			);
+			path = Backlog;
+			sourceTree = "<group>";
+		};
+		70200D3829EF2A7EA72AE64F /* Autopilot */ = {
+			isa = PBXGroup;
+			children = (
+				28A6C1B0BCE757104C2851AD /* TaskScopingEngine.swift */,
+				C7517800D36E56DEA9EB98E0 /* StrandedWorkSweep.swift */,
+				09D22B622D058BFC2D19A4B8 /* StaleActiveItems.swift */,
+				917ECCEF15B9C71E5890CA1E /* RunWorkEvidence.swift */,
+				3F1C86CCD13AC3AF6336C017 /* RunScheduling.swift */,
+				676CEF1A72539D547B0329DE /* RetryCeiling.swift */,
+				764729E01C2B40E6B34D9B6D /* RescueRun.swift */,
+				E275C6213328A28B53577597 /* MergeOutcomeFold.swift */,
+				A587DE7E92986C0746DC9D99 /* HealthMonitor.swift */,
+				AE30DBFC9B74964C507E74C1 /* HeadlessAgentRunner.swift */,
+				73376C0470EA25E7EF90EBFD /* GateRetry.swift */,
+				FEB081FF250AE9A765CE15C4 /* GateRefresh.swift */,
+				5072C083CF4FEB2786EDD877 /* EmptyDiffHandoff.swift */,
+				2305209E92401633297C9534 /* BacklogAutopilot.swift */,
+			);
+			path = Autopilot;
+			sourceTree = "<group>";
+		};
+		6D0490ECDABD045C0017CA43 /* Metrics */ = {
+			isa = PBXGroup;
+			children = (
+				FA9988677513B54742811762 /* TraceStore.swift */,
+				04CECC0B2A4903992D7F3116 /* TaskMetricStore.swift */,
+				C3270240124011E101985C2D /* SizeCalibration.swift */,
+				136F2EF6822067FDDCB8A514 /* RunQualityJudge.swift */,
+				31A2A763826251798E45B500 /* RunEconomics.swift */,
+				706BAC85CA4783AAC8974FEA /* ProjectSpendBudgets.swift */,
+				B892EA5B432A9025B2091F18 /* MetricIndex.swift */,
+				12AF5FF59F6882DA00275C50 /* DailyBudget.swift */,
+				4306CF0786A2573CE667CBEC /* CostGovernor.swift */,
+			);
+			path = Metrics;
+			sourceTree = "<group>";
+		};
+		F80C542EE02336E950D5C0BD /* Workflow */ = {
+			isa = PBXGroup;
+			children = (
+				A28C2B58CB8593CEBE3C687C /* WorkflowResumeService.swift */,
+				E74F81862584A2BA04B3FF96 /* WorkflowEventBridge.swift */,
+				BBF687BE62F2E90E75A5C425 /* WorkflowEngine.swift */,
+				1A7D0C31B4E20A5590CC71D2 /* WorkflowDismiss.swift */,
+				84886E99829B0C963EA24F6C /* WorkflowApprovalBridge.swift */,
+				7FF24CB796F3412BA59DBEA8 /* DebateOrchestrator.swift */,
+			);
+			path = Workflow;
+			sourceTree = "<group>";
+		};
+		7708EB87ED9BFC87B0B56FBC /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				95380093F40DEE189089A536 /* GlobalConfigStore.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		23A404360E7FB35E3C7A3DAA /* Git */ = {
+			isa = PBXGroup;
+			children = (
+				275FB3491C19B31F19882960 /* WorktreeSession.swift */,
+				4900980FD8793B7EDBAF0D2E /* WorktreeManager.swift */,
+				0E7554EDE41BF65ABDDA86AB /* RepoRead.swift */,
+				6F920DD4DB53C3A98EFA1301 /* ItemGitTruth.swift */,
+			);
+			path = Git;
+			sourceTree = "<group>";
+		};
+		56F5FC3E2385FE6B287701C0 /* Projects */ = {
+			isa = PBXGroup;
+			children = (
+				5486FBF464DDABEFC0AC5A2A /* WorkspaceGenerator.swift */,
+				F3E92760BD82FA1A666D59A5 /* TeamConfigWatcher.swift */,
+				73294A51927C32E717E39541 /* TeamConfigManager.swift */,
+				8CB80D099D424A70A7879393 /* SampleProjectService.swift */,
+				6EEC550F2274F735EA6AA07C /* ProjectInspection.swift */,
+				52DC6C0DC5DD639955A3BF46 /* PortfolioSnapshot.swift */,
+				C50BF25DA78255CF652B3786 /* PortfolioReport.swift */,
+			);
+			path = Projects;
+			sourceTree = "<group>";
+		};
+		1AE9ECD9B262EAF6C4F3795D /* Routines */ = {
+			isa = PBXGroup;
+			children = (
+				FE0AD1DCACEA86D4B6A42E48 /* RoutineRunner.swift */,
+				A1F0C0DE7002F01D00C0FFEF /* RoutineRunner+Waiting.swift */,
+			);
+			path = Routines;
+			sourceTree = "<group>";
+		};
+		E09792D9C0417A4849E6123C /* Foundation */ = {
+			isa = PBXGroup;
+			children = (
+				50C0DE0000000000000000A1 /* SoundCues.swift */,
+				0C2F62671944816C6EF9F461 /* SoftwareUpdater.swift */,
+			);
+			path = Foundation;
+			sourceTree = "<group>";
+		};
+		E83D23438B0C2E3630BDEEA4 /* Agents */ = {
+			isa = PBXGroup;
+			children = (
+				93A0640855697204BBF04174 /* PredefinedTemplates.swift */,
+				B5AB17729FD35387332DD670 /* AgentTemplate.swift */,
+				2122A91B694CAABF5BB19C58 /* AgentStateBadge.swift */,
+				2D04898FCFEE3B2098BDEBEA /* AgentPackage.swift */,
+				992AAD6A24FB8DBCDBADA354 /* Agent.swift */,
+			);
+			path = Agents;
+			sourceTree = "<group>";
+		};
+		7B6A465911B573D30A08DF22 /* Metrics */ = {
+			isa = PBXGroup;
+			children = (
+				A51D1056BAB6FE19ABDF0C01 /* TraceSpan.swift */,
+				F2809C123622E7A423B341EA /* TokenUsage.swift */,
+				901FB78B0105A22FF8A6C743 /* TaskMetric.swift */,
+				EC442F86C539BC30C9B3C2BA /* ModelPricing.swift */,
+				51AE66567DD42E0C701B1B25 /* MetricAggregate.swift */,
+			);
+			path = Metrics;
+			sourceTree = "<group>";
+		};
+		D5DD92CBE03F8C0E7FFC0376 /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				89CF4CF32487880476E34E31 /* StreamEvent.swift */,
+				AD0018CB9F50E711C0462AEE /* OpeningContext.swift */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
+		2564DEDCC94F7A318CA6F5E4 /* Projects */ = {
+			isa = PBXGroup;
+			children = (
+				5F17F6D7DCA23887BBD2FDA6 /* OrgManifest.swift */,
+			);
+			path = Projects;
+			sourceTree = "<group>";
+		};
+		30FA72E862547FF977D95E5C /* Autopilot */ = {
+			isa = PBXGroup;
+			children = (
+				8F9C18C50760AB2D72882784 /* UnattendedIndicatorModel.swift */,
+			);
+			path = Autopilot;
+			sourceTree = "<group>";
+		};
+		2ADCC3EBEB1DEB17AE8F073B /* Memory */ = {
+			isa = PBXGroup;
+			children = (
+				0076B33E3EDC0C261744315E /* RunKnowledgeDistillerTests.swift */,
+				99643ABD09283ADA2B8E0537 /* MemoryManagerTests.swift */,
+				4CAFD6725EA0CE4B385FE356 /* MemoryLibrarianTests.swift */,
+				0F01EEDAF44E1A3187232658 /* KnowledgeRecallServiceTests.swift */,
+				EE3379E0473762A2A30E6460 /* KnowledgePathResolverTests.swift */,
+				79AB8C154C2D2C7E6EB8BF69 /* AgentMemoryIndexTests.swift */,
+				0314D5820ADC370227313B46 /* AgentKnowledgeStoreWatcherTests.swift */,
+				0314D5820ADC370227313B47 /* AgentKnowledgeStoreLossyReadTests.swift */,
+			);
+			path = Memory;
+			sourceTree = "<group>";
+		};
+		050B47285D72862916AF8E6A /* Projects */ = {
+			isa = PBXGroup;
+			children = (
+				EAD56902A473866D2ED8D266 /* ProjectInspectionTests.swift */,
+				30CF4E55D0F3FCC28BAC61FC /* PortfolioSnapshotTests.swift */,
+				A51356AE752CB3E02E35C1A7 /* PortfolioReportTests.swift */,
+				3AA4F0F9BEE699D998ED0B3C /* WorkspaceGeneratorTests.swift */,
+				A7CF5A9EC88923767EEC9572 /* TeamConfigWatcherTests.swift */,
+				9E6F10DC89D84C66B030C5DB /* SampleProjectServiceTests.swift */,
+			);
+			path = Projects;
+			sourceTree = "<group>";
+		};
+		A1F6C3C2B593051E3A664A05 /* Git */ = {
+			isa = PBXGroup;
+			children = (
+				E7F68908398D21F32FD3DBA5 /* WorktreeSessionTests.swift */,
+				C0A9A10000000000000000F6 /* WorktreeSessionCompanionTests.swift */,
+				4F50217C749E4818871C3B45 /* WorktreeManagerTests.swift */,
+				BA68B8C1D20A49682B6F06C7 /* WorktreeBuildOutputAutopilotTests.swift */,
+				673FEBB8F753EF6FA7009829 /* RepoReadTests.swift */,
+				4F39CC0E9DA7A8E83A4F7160 /* PullRequestChecksAutopilotTests.swift */,
+				116D063C3901CF620C8929B3 /* ItemGitTruthTests.swift */,
+			);
+			path = Git;
+			sourceTree = "<group>";
+		};
+		AF42F880E528E9137C36ECCE /* Foundation */ = {
+			isa = PBXGroup;
+			children = (
+				3C7A1E44B9D5027E61FA8C10 /* SoftwareUpdaterTests.swift */,
+				50C0DE0000000000000000A3 /* SoundCuesTests.swift */,
+				7E1D6A3E43D59535669797CE /* KiteloopFileLoggerTests.swift */,
+				2038734125E127B3F8913129 /* StoreProblemReporterAdoptionTests.swift */,
+				41158B70868E2197B5884C4F /* QuarantiningJSONFileAdoptionTests.swift */,
+			);
+			path = Foundation;
+			sourceTree = "<group>";
+		};
+		9194087565F820770CA4FBF4 /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				D6B66A5F7C85D3BD1498035F /* StructuredOutputExtractorFindingsTests.swift */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
+		7C5206F7440E16367F8A15A7 /* Routines */ = {
+			isa = PBXGroup;
+			children = (
+				3429277E5093EFCC5AEAB458 /* RoutineRunnerTests.swift */,
+			);
+			path = Routines;
+			sourceTree = "<group>";
+		};
+		72192B1CBE920429D950D9D2 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				B5329E55CD4F90DFBC38C894 /* GlobalConfigStoreControlServerTests.swift */,
+				A1C0FFEE5EC2E7000000F001 /* GlobalConfigStoreConnectorSecretsTests.swift */,
+				7D5537806BD6E56475B4B39B /* GlobalConfigStoreAtomicSaveTests.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		0630949DA4CB2E29DF48E4EF /* Agents */ = {
+			isa = PBXGroup;
+			children = (
+				C28FFC61EA782184F344AA7A /* AgentTemplateCodableTests.swift */,
+				68D504CCDCD49ABBCA65B75B /* AgentCodableTests.swift */,
+			);
+			path = Agents;
+			sourceTree = "<group>";
+		};
+		92A86062FC36EA027E04B682 /* Metrics */ = {
+			isa = PBXGroup;
+			children = (
+				2E5703AA66BF40E3B5FAADA1 /* TaskMetricCodableTests.swift */,
+				F5FA95DD301028CD9C7FA470 /* ModelPricingTests.swift */,
+			);
+			path = Metrics;
+			sourceTree = "<group>";
+		};
+		A855A7D86233DEDCA33EC586 /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				CBDB3A64A6BA95F61FE386FC /* StreamEventPermissionTests.swift */,
+				FF47966FC26B7D61212FB423 /* StreamEventImageTests.swift */,
+				BE4706EC11C66EC0E0E3E569 /* StreamEventContextWindowTests.swift */,
+				7C16A39B123E04C9C213C713 /* OpeningContextTests.swift */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
+		86C8D2C14621FE04979EE66E /* Projects */ = {
+			isa = PBXGroup;
+			children = (
+				7653DBEB2EE7864BE5A58F5F /* OrgManifestDecodeTests.swift */,
+			);
+			path = Projects;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */

@@ -201,9 +201,10 @@ Grouped by subsystem; every file passed the reference sweep.
 
 ## Tests
 
-`KiteloopTests/` mirrors the source layout, with `Services/` split by subsystem
-(`Control/`, `Autopilot/`, `Backlog/`, `Coordinator/`, `Workflow/`, `Metrics/`,
-`Agents/`, `Sessions/`) and the shared helpers in `Support/`; every test file's
+`KiteloopTests/` mirrors the source layout, with `Services/` and `Models/` split
+by the same areas as the sources (`Agents/`, `Autopilot/`, `Backlog/`, `Chat/`,
+`Control/`, `Coordinator/`, `Foundation/`, `Git/`, `Memory/`, `Metrics/`,
+`Projects/`, `QA/`, `Routines/`, `Settings/`, `Workflow/`) and the shared helpers in `Support/`; every test file's
 subject exists. `KiteloopCore/` is the host-less core — a local Swift package
 the app depends on, with its own tests under `swift test` (`docs/testing.md`).
 The replay fixture JSONs drive the capture-replay tests. `KiteloopUITests/`

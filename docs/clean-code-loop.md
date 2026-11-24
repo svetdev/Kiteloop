@@ -46,10 +46,10 @@ From a chat with any agent, the `start_clean_code_loop` tool:
 {"goal": "the backlog parser accepts `needs:` with spaces after the commas",
  "scope": ["Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/BacklogParser*.swift",
            "Kiteloop/KiteloopCore/Tests/**"],
- "frozen_interfaces": ["Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/BacklogItem.swift"],
+ "frozen_interfaces": ["Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Backlog/BacklogItem.swift"],
  "test_command": "./scripts/run-core-tests.sh",
  "clean_command": "./quality/bin/check-complexity.sh && ./quality/bin/check-layering.py --quiet",
- "harden_command": "./quality/bin/mutate.py Services/BacklogParser.swift",
+ "harden_command": "./quality/bin/mutate.py Services/Backlog/BacklogParser.swift",
  "implementer": "Builder", "reviewer": "Reviewer",
  "max_iterations": 6, "timeout_minutes": 90}
 ```

@@ -30,7 +30,7 @@ min) and `stale-item-sweep` at 1212s (~20 min, the item that got rejected for
 coverage gaps below). A queue of a dozen ready items at a 6-minute median is
 over an hour of wall clock with nothing else happening concurrently.
 
-`VerifyCoverage` (`KiteloopCore/Sources/KiteloopCore/Services/VerifyCoverage.swift`)
+`VerifyCoverage` (`KiteloopCore/Sources/KiteloopCore/Services/Autopilot/VerifyCoverage.swift`)
 already has the one piece of machinery this question needs: a deterministic,
 tested glob matcher (`matches(glob:path:)`) that decides whether a changed
 path falls under a rule. It is proposed here as the arbiter of "disjoint"

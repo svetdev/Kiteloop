@@ -7,9 +7,9 @@ is *explanation*. For the operating steps see
 [`control-api.md`](control-api.md); for the decision behind it see
 [ADR-0001](adr/0001-autonomous-run-model.md).)
 
-Implementation: `Kiteloop/Services/WorktreeSession.swift` (the per-item lifecycle),
-`Kiteloop/Services/WorktreeManager.swift` (the git plumbing),
-`Kiteloop/Services/BacklogAutopilot.swift` (where they hang off the run).
+Implementation: `Kiteloop/Services/Git/WorktreeSession.swift` (the per-item lifecycle),
+`Kiteloop/Services/Git/WorktreeManager.swift` (the git plumbing),
+`Kiteloop/Services/Autopilot/BacklogAutopilot.swift` (where they hang off the run).
 
 ## Why
 
@@ -453,13 +453,13 @@ pushes a companion.
 
 | Behaviour | Test |
 |---|---|
-| Create / commit / remove / git-repo detection | `KiteloopTests/Services/Autopilot/WorktreeManagerTests.swift` |
-| Prune, orphan reaping, and the guards that veto it | `KiteloopTests/Services/Autopilot/WorktreeManagerTests.swift` |
-| Fallback rules and teardown mapping | `KiteloopTests/Services/Autopilot/WorktreeSessionTests.swift` |
-| Setup that cannot isolate fails the item, and the agent pin | `KiteloopTests/Services/Autopilot/WorktreeSessionTests.swift` |
+| Create / commit / remove / git-repo detection | `KiteloopTests/Services/Git/WorktreeManagerTests.swift` |
+| Prune, orphan reaping, and the guards that veto it | `KiteloopTests/Services/Git/WorktreeManagerTests.swift` |
+| Fallback rules and teardown mapping | `KiteloopTests/Services/Git/WorktreeSessionTests.swift` |
+| Setup that cannot isolate fails the item, and the agent pin | `KiteloopTests/Services/Git/WorktreeSessionTests.swift` |
 | Work that landed in the project checkout instead of the branch | `KiteloopTests/Services/Autopilot/RunWorkEvidenceTests.swift` |
-| Approval refused over an empty branch and a dirty checkout | `KiteloopTests/Services/Autopilot/WorktreeManagerTests.swift`, `KiteloopTests/ViewModels/BacklogViewModelStatusTests.swift` |
+| Approval refused over an empty branch and a dirty checkout | `KiteloopTests/Services/Git/WorktreeManagerTests.swift`, `KiteloopTests/ViewModels/BacklogViewModelStatusTests.swift` |
 | Isolation read off the checkout, not a stored setting | `KiteloopTests/Services/Autopilot/BacklogAutopilotWorktreeIsolationTests.swift` |
 | The branch/worktree link the history shows | `KiteloopTests/Services/Autopilot/BacklogAutopilotBranchLinkTests.swift` |
 | Salvage verify against a worktree | `KiteloopTests/Services/Autopilot/AutopilotSalvageTests.swift` |
-| `.kiteloop/worktrees/` stays ignored | `KiteloopCore/Tests/KiteloopCoreTests/Models/KiteloopProjectGitignoreTests.swift` |
+| `.kiteloop/worktrees/` stays ignored | `KiteloopCore/Tests/KiteloopCoreTests/Models/Projects/KiteloopProjectGitignoreTests.swift` |

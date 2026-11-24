@@ -33,7 +33,7 @@ All app code lives under `Kiteloop/` (the Xcode project directory):
 - **Tool bridge:** Named pipes (FIFOs) for MCP tool calls between Claude Code and Kiteloop
 - **Permissions:** spawn flags — `--permission-mode` (default `auto`), `--permission-prompts host`/`none`
 - **Subprocess seam:** every child the app runs to completion goes through
-  `SubprocessOutput` → `SubprocessRunning` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/SubprocessOutput.swift`);
+  `SubprocessOutput` → `SubprocessRunning` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/SubprocessOutput.swift`);
   a test installs `ScriptedSubprocessRunner` (`KiteloopTestSupport`) via
   `withScriptedSubprocesses` to make git refuse or a command time out without a
   child. The control server answers in process through
@@ -45,9 +45,9 @@ All app code lives under `Kiteloop/` (the Xcode project directory):
 ## Conventions
 
 - SwiftUI views in `Views/`, ViewModels in `ViewModels/`, services in `Services/`
-- Tests mirror the source layout; `KiteloopTests/Services/` is split by subsystem —
-  `Control/`, `Autopilot/`, `Backlog/`, `Coordinator/`, `Workflow/`, `Metrics/`,
-  `Agents/`, `Sessions/` — and the helpers both test targets share (`eventually`,
+- `Services/` and `Models/` are split by area folder, app and package alike (the
+  areas: `docs/repo-map.md`); tests mirror them, and the helpers both
+  test targets share (`eventually`,
   `makeTemporaryDirectory`, `ScriptedSubprocessRunner`) live once, in the
   package's `KiteloopTestSupport` target
 - @Observable for ViewModels and services, @MainActor for UI-bound classes
@@ -117,7 +117,7 @@ What each preflight check asserts and why: `docs/testing.md`.
 
 - **Add a new agent package:** Create `knowledge/agents/<name>/` with agent.json + profile.md + knowledge/
 - **Add a bundled avatar:** Drop PNG in `Assets.xcassets/<Name>.imageset/`, add to `AgentAvatarView.bundledAvatars`
-- **Add a new setting:** Add field to `GlobalConfig` struct in `KiteloopCore/…/Services/GlobalConfig.swift`
+- **Add a new setting:** Add field to `GlobalConfig` struct in `KiteloopCore/…/Services/Settings/GlobalConfig.swift`
 - **Ship a build:** bump `MARKETING_VERSION` in **three** places that must not
   drift — the Debug and Release entries in `Kiteloop.xcodeproj/project.pbxproj`,
   and `Kiteloop/project.yml` (the XcodeGen spec `xcodegen generate` regenerates
@@ -129,7 +129,7 @@ What each preflight check asserts and why: `docs/testing.md`.
   `--dry-run` rehearses the whole release without credentials; the signed,
   notarized path and its one-time setup are `docs/release-runbook.md`.
 - **Add a control API endpoint:** Case in `ControlRoute` + row in `ControlRouter.table` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Control/ControlRouter.swift`), arm in `dispatch(_:_:)`'s area handler + handler in `Services/Control/KiteloopControlServer.swift`; arm in `detail(for:)` + its family switch in `Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Control/ControlAPISpec.swift` — that switch is exhaustive over `ControlRoute`, so a missing arm is a compile error, not an optional extra; add the endpoint to `ControlRouterTests.testEveryEndpointMatchesItsRoute`, a case to `KiteloopTests/Services/Control/KiteloopControlServer*Tests.swift`, and check it against `ControlAPISpecTests`; document it in `docs/control-api.md` (endpoint table + its own section), which `./scripts/check-control-api-docs.py` checks against the routing table
-- **Add an autopilot setting:** Property + `Defaults` entry in `Services/BacklogAutopilot.swift`, field in its `AutopilotConfig` Codable (load/save), in `resetConfigToDefaults()` and in `isConfigAtDefaults` (enables Reset), a control in `Views/Settings/AutopilotRunSettingsForm.swift` if the page needs one, and the field in the `GET`/`PUT`/`reset` payloads in `KiteloopControlServer.swift` + `docs/control-api.md`
+- **Add an autopilot setting:** Property + `Defaults` entry in `Services/Autopilot/BacklogAutopilot.swift`, field in its `AutopilotConfig` Codable (load/save), in `resetConfigToDefaults()` and in `isConfigAtDefaults` (enables Reset), a control in `Views/Settings/AutopilotRunSettingsForm.swift` if the page needs one, and the field in the `GET`/`PUT`/`reset` payloads in `KiteloopControlServer.swift` + `docs/control-api.md`
 
 Driving the app headlessly (control API) and configuring autopilot for a
 project: full reference `docs/control-api.md`; operational walkthrough
@@ -142,7 +142,7 @@ see `docs/success-metrics.md` and `docs/adr/0001-autonomous-run-model.md`. Most
 of what follows is enforced by a check, named beside the rule; the rest is
 judgement the reviewer owes. The worker and reviewer read this every run.
 
-**Definition-of-Ready** — enforced at pickup by `Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/DefinitionOfReady.swift`,
+**Definition-of-Ready** — enforced at pickup by `Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Backlog/DefinitionOfReady.swift`,
 which names the failing clause: a groomed detail file with **What / How /
 Validation**; a **`verify:`**, unless a verify-map rule matches
 every path; **size ≤ M**; every **`needs:<id>`** on the

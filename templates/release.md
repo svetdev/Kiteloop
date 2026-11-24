@@ -9,7 +9,7 @@ variables:
 ---
 
 Kiteloop's ship-a-build checklist, from `CLAUDE.md` → Common Tasks. The
-frontmatter above is the template header `BacklogTemplate` (`Kiteloop/Kiteloop/Services/BacklogTemplate.swift`)
+frontmatter above is the template header `BacklogTemplate` (`Kiteloop/Kiteloop/Services/Backlog/BacklogTemplate.swift`)
 decodes: `description`, `epic` (the epic stamped items are filed under, when
 the backlog has one by that name) and `variables`, each with `name`, an
 optional `description`, `required` (default true) and an optional `pattern`

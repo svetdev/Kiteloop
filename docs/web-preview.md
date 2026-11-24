@@ -55,7 +55,7 @@ listing again.
 
 ### 1. The gate
 
-`WebNavigationPolicy.decide` (`KiteloopCore/Sources/KiteloopCore/Models/WebNavigationPolicy.swift:28`) is a pure
+`WebNavigationPolicy.decide` (`KiteloopCore/Sources/KiteloopCore/Models/Settings/WebNavigationPolicy.swift:28`) is a pure
 function over four inputs — pane mode, URL, who asked, and the session allowlist:
 
 | | `file://`, `about:` | localhost / `127.0.0.1` / `::1` | any other host | non-HTTP scheme |
@@ -129,7 +129,7 @@ An agent is offered a `web_*` tool only if its `tools` list names it:
 filters the common set down to what the agent asked for, and only those names are
 registered with the tool bridge. An agent without them cannot see the pane at all.
 
-Of the bundled templates (`Models/PredefinedTemplates.swift`), the full set ships
+Of the bundled templates (`Models/Agents/PredefinedTemplates.swift`), the full set ships
 enabled on **Claude** (the default generalist), **Frontend**, **QA** and
 **Designer** — the roles that have a rendered page to look at. The rest — Coder,
 Reviewer, Researcher, Infra, Data, Copilot Critic — do not carry them. Add or

@@ -230,7 +230,7 @@ in it resolves from there. In this repo the Xcode project is
 work; write `cd Kiteloop && …`, or the sturdier `cd "$(git rev-parse
 --show-toplevel)/Kiteloop" && …`.
 
-The grounding check (`Services/GroundingCheck.swift`) refuses that at pickup
+The grounding check (`Services/Backlog/GroundingCheck.swift`) refuses that at pickup
 rather than letting it reach a merge gate, naming the path, the directory the
 command runs in, and the `cd` that fixes it:
 
@@ -263,7 +263,7 @@ Kiteloop is a GUI app, so it launches with a thin `PATH` — none of the login
 shell's additions reach it. Every place the app asks "can this project run
 tool X" — the grounding check at pickup, the verify shell at the merge gate and
 the salvage re-check, the agents' own `claude` processes, the credential checks
-— reads **one** search path (`Services/ExecutableSearchPath.swift`), composed
+— reads **one** search path (`Services/Foundation/ExecutableSearchPath.swift`), composed
 in this order and deduplicated:
 
 1. the login shell's `PATH` — `/bin/zsh -lc 'printf %s "$PATH"'`, captured
@@ -537,7 +537,7 @@ Patterns are repo-relative and anchored at both ends. A rule counts as run when
 its command appears anywhere in a declared verify command, so `cd repo && cargo
 check --workspace && npm test` satisfies a rule for `cargo check --workspace`.
 
-Rules live in `Services/VerifyCoverage.swift`.
+Rules live in `Services/Autopilot/VerifyCoverage.swift`.
 
 ### Prove a map before trusting it
 

@@ -45,7 +45,7 @@ agents, and the record of what happened.
                    + FIFOs: Kiteloop MCP tool bridge
 ```
 
-`Orchestrator` (`Services/Orchestrator.swift`) is `@MainActor` and
+`Orchestrator` (`Services/Agents/Orchestrator.swift`) is `@MainActor` and
 `@Observable`: views read it directly and there is no HTTP hop inside the app.
 The rule that follows from that is the one convention worth restating —
 **never block the main actor with synchronous I/O**. Every `git` call, every
@@ -59,12 +59,12 @@ down with it.
 
 Three distinct things, often conflated:
 
-- **Template** (`Models/AgentTemplate.swift`) — a reusable definition: name,
+- **Template** (`Models/Agents/AgentTemplate.swift`) — a reusable definition: name,
   model, system prompt, tool lists, permission mode. Distributed as an
-  **agent package** (`Models/AgentPackage.swift`): a `knowledge/agents/<name>/`
+  **agent package** (`Models/Agents/AgentPackage.swift`): a `knowledge/agents/<name>/`
   directory holding `agent.json`, a profile and knowledge files. Bundled
   examples live in `Kiteloop/examples/agents/`.
-- **Agent** (`Models/Agent.swift`) — a template instantiated into a project's
+- **Agent** (`Models/Agents/Agent.swift`) — a template instantiated into a project's
   team, with an identity that persists across messages, restarts and runs. The
   roster is `.kiteloop/team.json`; `Agent.state` is one of `idle`, `working`,
   `waitingForHuman`, `crashed`.
@@ -162,7 +162,7 @@ the rest of the tool bridge:
   not a background autopilot worker or reviewer.
 - **Gated by `WebNavigationPolicy`, not the CLI's permission flags.** Navigation is
   a pure decision (`WebNavigationPolicy.decide`,
-  `Models/WebNavigationPolicy.swift`) over the pane's mode, the URL and who
+  `Models/Settings/WebNavigationPolicy.swift`) over the pane's mode, the URL and who
   asked — allow, deny, or park for a human to confirm — rather than a risky
   call surfaced through the approval queue above. There is deliberately no
   tool that runs agent-authored JavaScript against the page.
@@ -181,7 +181,7 @@ is the worktree, the gate and a person. The macOS side of running unattended is
 
 ## The autopilot run
 
-`Services/BacklogAutopilot.swift` runs a queue of backlog items, one item at a
+`Services/Autopilot/BacklogAutopilot.swift` runs a queue of backlog items, one item at a
 time per project, each through a worker → reviewer loop. The run loop is
 `start()` → `continueFromCurrentIndex()`.
 
@@ -195,7 +195,7 @@ An item is only picked up if it clears three gates, in this order:
 
 1. **Stage** — its status is in `workflow.autopilotPickupStages` (default:
    `ready` only). Drafts are excluded on purpose.
-2. **Definition of Ready** — `KiteloopCore/Sources/KiteloopCore/Services/DefinitionOfReady.swift`, the machine
+2. **Definition of Ready** — `KiteloopCore/Sources/KiteloopCore/Services/Backlog/DefinitionOfReady.swift`, the machine
    half of the ODD in `CLAUDE.md`: a groomed detail file with What/How/Validation
    (or the same content inline in the item line), a `verify:` command, and a size
    of M or smaller. The verdict names the unmet `Requirement` — `detail`, `what`,
@@ -203,7 +203,7 @@ An item is only picked up if it clears three gates, in this order:
    clause to go and fix. The fourth ODD bullet, an explicit out-of-scope list, is
    *not* enforced: an empty one is a legitimate statement and reads identically to
    an unwritten one.
-3. **Grounding** — `KiteloopCore/Sources/KiteloopCore/Services/GroundingCheck.swift` asks whether the item is
+3. **Grounding** — `KiteloopCore/Sources/KiteloopCore/Services/Backlog/GroundingCheck.swift` asks whether the item is
    *true* about the repo, not merely shaped right: every backticked path and
    symbol it cites has to exist. An item that cites something imaginary sends the
    worker hunting for it.
@@ -246,7 +246,7 @@ its own vagueness — which is what used to happen. Refusals are recorded in the
 
 ### Isolation
 
-`WorktreeSession.begin` (`Services/WorktreeSession.swift`) creates
+`WorktreeSession.begin` (`Services/Git/WorktreeSession.swift`) creates
 `.kiteloop/worktrees/<item-id>` on branch `kiteloop/<item-id>` and **restarts the
 worker and reviewer into it** — a session's working directory is fixed at spawn,
 so a fresh session is how an agent ends up editing the worktree. It returns nil
@@ -258,7 +258,7 @@ One detail that costs real money when it is missing: a worktree's `xcodebuild`
 would otherwise derive its own `~/Library/Developer/Xcode/DerivedData` tree from
 the worktree path, and register a second `.app` under the same bundle id — 113
 dead build trees, and `open -a Kiteloop` resolving to a two-day-old binary out of
-a long-merged worktree. `KiteloopCore/Sources/KiteloopCore/Services/WorktreeBuildOutput.swift` rewrites every
+a long-merged worktree. `KiteloopCore/Sources/KiteloopCore/Services/Git/WorktreeBuildOutput.swift` rewrites every
 `xcodebuild` in the item's verify commands to build into
 `<worktree>/.kiteloop/DerivedData`, which is inside an already-gitignored
 directory so the build cannot dirty the worktree's `git status`. The worker is
@@ -332,7 +332,7 @@ A run can walk the whole workflow, reach `done`, and have produced nothing at al
 the gate that asks a human to approve a change that does not exist; approving it
 stamps the item `done`.
 
-`Services/RunWorkEvidence.swift` is the single git-based answer to that question.
+`Services/Autopilot/RunWorkEvidence.swift` is the single git-based answer to that question.
 It asks git, not cost: cost read $0 on nine of thirty-one runs on 2026-08-08 for
 reasons that had nothing to do with the agents, so cost cannot carry this. Two
 entry points, because the two endings leave different evidence:
@@ -358,13 +358,13 @@ whether a run produced anything.
 
 One more gate runs on work that stands: `verifyCoverageGap` asks whether the
 item's `verify:` actually exercises what the diff changed, using the project's
-optional `kiteloop-verify.json` at its root (`KiteloopCore/Sources/KiteloopCore/Services/VerifyCoverage.swift`). A gap
+optional `kiteloop-verify.json` at its root (`KiteloopCore/Sources/KiteloopCore/Services/Autopilot/VerifyCoverage.swift`). A gap
 blocks rather than warns — the work is committed and the branch kept, so nothing
 is lost while someone widens the item's `verify:`.
 
 ### The judge is advisory
 
-`Services/RunQualityJudge.swift` scores a finished run against the reviewer
+`Services/Metrics/RunQualityJudge.swift` scores a finished run against the reviewer
 rubric as an independent one-shot LLM call — not the reviewer agent, to avoid
 self-preference bias. It is **a signal, never a gate**: the score feeds the
 metrics and the badge in the run list, and never changes item state. Its
@@ -404,7 +404,7 @@ MetricIndex.noWorkRuns / .runsWithoutAgentOutput / .transcriptRecords
 
 **The JSONL logs are the source of truth. The SQLite index is derived and
 disposable.** This is the boundary most likely to be violated by someone later,
-so `Services/MetricIndex.swift` states the deal and enforces it:
+so `Services/Metrics/MetricIndex.swift` states the deal and enforces it:
 
 - Nothing is written to the database that did not first land in a log. There is
   no path by which a measurement reaches the index and not the file, because a
@@ -473,7 +473,7 @@ adding a field:
   unattributed ($0) runs from every figure rather than averaging them in as free,
   and `SizeCalibration` drops runs that produced nothing rather than training its
   bands on a broken pipeline.
-- **Cost is derived, and both figures are kept.** `Models/ModelPricing.swift`
+- **Cost is derived, and both figures are kept.** `Models/Metrics/ModelPricing.swift`
   holds a rate card versioned by effective date (`ModelPriceTable.current`).
   A turn is priced at the card in force *when it ran*, so re-pricing history is a
   deliberate act rather than a silent drift, and the `priceVersion` is recorded so
@@ -567,7 +567,7 @@ Failing that, an optional shared vault of backlogs (Settings → General;
 `backlog/` directory beside whichever file was found.
 
 External edits are picked up while the app runs.
-`KiteloopCore/Sources/KiteloopCore/Services/BacklogFileWatcher.swift` uses
+`KiteloopCore/Sources/KiteloopCore/Services/Backlog/BacklogFileWatcher.swift` uses
 **two** dispatch sources for one file, because one is not enough: the
 file source (`O_EVTONLY`) sees in-place writes, but a write-to-temp-and-rename —
 what most editors do, and what every `write(…, atomically: true)` does — unlinks

@@ -513,3 +513,10 @@ Entry format:
 **Why:** A turn cannot be run "without sending anything": the agent's tools act. What can be shown without side effects of the agent's is everything up to the turn, which is also where most routines fail — a closed project, a spent budget, a check that prints nothing.
 **Evidence:** `RoutineRunner.rehearse`, `RoutineRehearsal`; `RoutineRunnerTests.testARehearsalSaysWhatWouldBeSentAndSendsNothing`.
 **Status:** holds — the check itself is run, so a check with side effects has them in a rehearsal too.
+
+## [2026-11-23] Services and Models are split by area folder
+**Kind:** rule
+**What:** A file under `Services/` or `Models/`, in the app or the package, lives in its area's folder — Agents, Autopilot, Backlog, Chat, Control, Coordinator, Foundation, Git, Memory, Metrics, Projects, QA, Routines, Settings, Workflow — and its test sits in the folder of the same name. The layer folders stay on top, so the layering and reachability gates read the tree as before.
+**Why:** The two `Services` folders held 87 and 139 files side by side, and the only boundary anything enforced was the layer order. The areas are the units the package is to be split into targets by, and a boundary nobody can see in the tree is not one anybody keeps.
+**Evidence:** Measured by type references before the move: in the package, 15 pairs of areas named each other's types, each by one to six types; in the app every area reached every other. 291 source files and 261 tests moved, the path-keyed baselines rekeyed with only the path changed; 6,336 tests, 3,206 package tests and 16 gates pass.
+**Status:** holds — the areas are folders only; nothing yet stops one from reaching into another.

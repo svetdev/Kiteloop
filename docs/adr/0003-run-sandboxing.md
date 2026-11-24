@@ -35,7 +35,7 @@ kind — the worktree — and it bounds *where committed output lands*, not what
 the run can do while it runs:
 
 - **Filesystem: none, below the worktree convention.** `WorktreeSession`
-  (`Kiteloop/Kiteloop/Services/WorktreeSession.swift`) moves the worker and
+  (`Kiteloop/Kiteloop/Services/Git/WorktreeSession.swift`) moves the worker and
   reviewer into `.kiteloop/worktrees/<item-id>` and pins their `cwd` there, and
   `docs/worktree-isolation.md` says outright: *"Isolation is a containment
   boundary, not a security sandbox. An agent's `Bash` can still reach outside
@@ -48,11 +48,11 @@ the run can do while it runs:
   `ClaudeCodeCLIRuntime.provision` (`Kiteloop/Kiteloop/Runtime/ClaudeCodeCLIRuntime.swift:435-442`)
   spawns `claude` with `process.environment = Self.sessionEnvironment(spawnEnvironment(auth: auth, cwd: cwd), …)`,
   and `ClaudeAuthConfig.processEnvironment()`
-  (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/BedrockConfig.swift:94-111`)
+  (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Settings/BedrockConfig.swift:94-111`)
   starts from `ProcessInfo.processInfo.environment` — the operator's full
   environment, `PATH`, `HOME`, `SSH_AUTH_SOCK` and all — and adds one of:
   an `ANTHROPIC_API_KEY` read out of `~/.kiteloop/tokens.json`
-  (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/TokenStore.swift:27-36`,
+  (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Control/TokenStore.swift:27-36`,
   a **plaintext JSON file**, not Keychain-backed), or `AWS_PROFILE` +
   `AWS_REGION` for Bedrock SSO (`BedrockConfig.environmentVariables()`,
   same file, lines 141-151), which resolves against the operator's own

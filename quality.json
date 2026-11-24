@@ -86,32 +86,32 @@
         "root": "Kiteloop/Kiteloop",
         "exempt": [
           {
-            "file": "Models/Agent.swift",
+            "file": "Models/Agents/Agent.swift",
             "name": "RuntimeKind",
             "reason": "a model naming which runtime runs it; the enum belongs in Models"
           },
           {
-            "file": "Models/OpeningContext.swift",
+            "file": "Models/Chat/OpeningContext.swift",
             "name": "SizeCalibration",
             "reason": "a model calling a calibration service"
           },
           {
-            "file": "Models/OrgManifest.swift",
+            "file": "Models/Projects/OrgManifest.swift",
             "name": "PackageResolver",
             "reason": "a model that resolves packages; the resolution belongs in a service"
           },
           {
-            "file": "Models/OrgManifest.swift",
+            "file": "Models/Projects/OrgManifest.swift",
             "name": "AgentScanPath",
             "reason": "AgentScanPath is a value; it belongs in Models"
           },
           {
-            "file": "Models/OrgManifest.swift",
+            "file": "Models/Projects/OrgManifest.swift",
             "name": "AgentSource",
             "reason": "AgentSource is a value; it belongs in Models"
           },
           {
-            "file": "Models/TaskMetric.swift",
+            "file": "Models/Metrics/TaskMetric.swift",
             "name": "RunWorkEvidence",
             "reason": "a model reading a service's verdict type; the type belongs in Models"
           },
@@ -151,12 +151,12 @@
             "reason": "the context engine composes a system prompt from the package's skill registry; put registry access behind a protocol in Runtime"
           },
           {
-            "file": "Services/BacklogAIEditor.swift",
+            "file": "Services/Backlog/BacklogAIEditor.swift",
             "name": "BacklogViewModel",
             "reason": "a service driving a view model; the backlog state belongs in a service"
           },
           {
-            "file": "Services/BacklogAutopilot.swift",
+            "file": "Services/Autopilot/BacklogAutopilot.swift",
             "name": "BacklogViewModel",
             "reason": "the autopilot reads the backlog through its view model"
           },
@@ -171,27 +171,27 @@
             "reason": "the server reads the backlog through its view model"
           },
           {
-            "file": "Services/CoordinatorBlockedTriage.swift",
+            "file": "Services/Coordinator/CoordinatorBlockedTriage.swift",
             "name": "BacklogViewModel",
             "reason": "triage reads the backlog through its view model"
           },
           {
-            "file": "Services/CoordinatorQueueRefill.swift",
+            "file": "Services/Coordinator/CoordinatorQueueRefill.swift",
             "name": "BacklogViewModel",
             "reason": "refill reads the backlog through its view model"
           },
           {
-            "file": "Services/ItemRunHistory.swift",
+            "file": "Services/Backlog/ItemRunHistory.swift",
             "name": "AutopilotHistorySummary",
             "reason": "a service building a view's summary type; the type belongs in Services"
           },
           {
-            "file": "Services/RetryCeiling.swift",
+            "file": "Services/Autopilot/RetryCeiling.swift",
             "name": "BacklogViewModel",
             "reason": "the ceiling reads the backlog through its view model"
           },
           {
-            "file": "Services/TeamConfigWatcher.swift",
+            "file": "Services/Projects/TeamConfigWatcher.swift",
             "name": "ProjectSession",
             "reason": "the watcher updates a view-model session; hand it a callback"
           }
@@ -201,47 +201,47 @@
         "root": "Kiteloop/KiteloopCore/Sources/KiteloopCore",
         "exempt": [
           {
-            "file": "Models/BacklogWorkflowConfig.swift",
+            "file": "Models/Workflow/BacklogWorkflowConfig.swift",
             "name": "StoreProblemReporter",
             "reason": "the store reports a load/save failure through the shared reporter; inject it"
           },
           {
-            "file": "Models/BacklogWorkflowConfig.swift",
+            "file": "Models/Workflow/BacklogWorkflowConfig.swift",
             "name": "QuarantiningJSONFile",
             "reason": "the store loads itself through the shared JSON reader; inject it"
           },
           {
-            "file": "Models/KiteloopProject.swift",
+            "file": "Models/Projects/KiteloopProject.swift",
             "name": "StoreProblemReporter",
             "reason": "the store reports a load/save failure through the shared reporter; inject it"
           },
           {
-            "file": "Models/KiteloopProject.swift",
+            "file": "Models/Projects/KiteloopProject.swift",
             "name": "QuarantiningJSONFile",
             "reason": "the store loads itself through the shared JSON reader; inject it"
           },
           {
-            "file": "Models/BedrockConfig.swift",
+            "file": "Models/Settings/BedrockConfig.swift",
             "name": "StoreProblemReporter",
             "reason": "SpawnTimeConfigRead reads global config off disk at spawn time, deliberately outside GlobalConfigStore (which is @MainActor), and reports a read failure through the shared reporter; inject it"
           },
           {
-            "file": "Models/BedrockConfig.swift",
+            "file": "Models/Settings/BedrockConfig.swift",
             "name": "GlobalConfig",
             "reason": "SpawnTimeConfigRead decodes the settings file into GlobalConfig directly, again to dodge GlobalConfigStore's main-actor hop; the decode belongs in a service"
           },
           {
-            "file": "Models/BedrockConfig.swift",
+            "file": "Models/Settings/BedrockConfig.swift",
             "name": "TokenStore",
             "reason": "ClaudeAuthConfig reads the API key from the token store when building a spawned process's environment; inject the token"
           },
           {
-            "file": "Models/CostEntry.swift",
+            "file": "Models/Metrics/CostEntry.swift",
             "name": "DayKey",
             "reason": "a model deriving its own day-bucket key at init; the derivation belongs in a service"
           },
           {
-            "file": "Models/KiteloopProject.swift",
+            "file": "Models/Projects/KiteloopProject.swift",
             "name": "AtomicFileWriter",
             "reason": "the project saves its own config through the shared atomic writer; inject it"
           }
