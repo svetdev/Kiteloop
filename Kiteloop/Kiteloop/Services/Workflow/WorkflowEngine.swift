@@ -347,7 +347,7 @@ actor WorkflowEngine {
             .sorted { $0.priority < $1.priority }
 
         for (index, edge) in outgoingEdges.enumerated() {
-            switch evaluateCondition(edge.condition, state: execution.state, event: event) {
+            switch edge.condition.verdict(state: execution.state, event: event) {
             case .satisfied:
                 return try await applySatisfiedEdge(edge, execution: execution, executionID: executionID, graph: graph)
             case .awaitingApproval(let question):
@@ -573,7 +573,7 @@ actor WorkflowEngine {
                 type: .subWorkflowCompleted,
                 output: childState
             )
-            let evalResult = evaluateCondition(edge.condition, state: parentExec.state, event: fakeEvent)
+            let evalResult: EdgeConditionVerdict = edge.condition.verdict(state: parentExec.state, event: fakeEvent)
             if case .satisfied = evalResult {
                 let fromNode = parentExec.currentNode
                 parentExec.currentNode = edge.to
@@ -755,63 +755,6 @@ actor WorkflowEngine {
     private func logRejected(_ errors: [(filename: String, error: Error)]) {
         for (filename, error) in errors {
             kiteloopLog("[workflow] rejected \(filename): \(error.localizedDescription)", category: "workflow", level: .error)
-        }
-    }
-
-    private enum ConditionEvalResult {
-        case satisfied
-        case notSatisfied
-        case awaitingApproval(question: String)
-    }
-
-    private func evaluateCondition(
-        _ condition: EdgeCondition,
-        state: [String: AnyCodable],
-        event: WorkflowEvent
-    ) -> ConditionEvalResult {
-        switch condition {
-        case .always:
-            return .satisfied
-        case .eventType(let expectedType):
-            if event.type == .nodeCompleted {
-                return .satisfied
-            }
-            if event.type == .eventEmitted,
-               let emittedType = event.output?["_eventType"]?.stringValue,
-               emittedType == expectedType {
-                return .satisfied
-            }
-            return .notSatisfied
-        case .outputMatch(let key, let value):
-            if let output = event.output, output[key]?.stringValue == value {
-                return .satisfied
-            }
-            if state[key]?.stringValue == value {
-                return .satisfied
-            }
-            return .notSatisfied
-        case .humanApproval(let question, _):
-            return .awaitingApproval(question: question)
-        case .allOf(let conditions):
-            for cond in conditions {
-                let result = evaluateCondition(cond, state: state, event: event)
-                switch result {
-                case .notSatisfied: return .notSatisfied
-                case .awaitingApproval: return result
-                case .satisfied: continue
-                }
-            }
-            return .satisfied
-        case .anyOf(let conditions):
-            for cond in conditions {
-                let result = evaluateCondition(cond, state: state, event: event)
-                switch result {
-                case .satisfied: return .satisfied
-                case .awaitingApproval: return result
-                case .notSatisfied: continue
-                }
-            }
-            return .notSatisfied
         }
     }
 }
