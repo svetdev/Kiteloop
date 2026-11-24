@@ -710,6 +710,10 @@
 		01224E7F55D50B4F428608A4 /* AgentPermissionArgumentsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C89CC90F3C18A1676D65B734 /* AgentPermissionArgumentsTests.swift */; };
 		210537A6685D6DE8139E040C /* AgentTemplatePackageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36FB97BFB842470DD59B939E /* AgentTemplatePackageTests.swift */; };
 		88F7E685F842FE0285CE57FD /* ToolInterceptorHandleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0FF2BD0C62D79AF138C9F9A /* ToolInterceptorHandleTests.swift */; };
+		55E7AA17CEA73082F0942E87 /* WorktreeEndpoints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 687F541FA86FB952C5C76A9F /* WorktreeEndpoints.swift */; };
+		42DEBDC7CEC43FB5EEAE33B8 /* KiteloopControlServerWorktreesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43D07F1D88DEEE341E7A1DD6 /* KiteloopControlServerWorktreesTests.swift */; };
+		7C2B22C2AC4CE60A415BBB28 /* WorktreesSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34BA4BECF5E8260A7598091 /* WorktreesSheet.swift */; };
+		E355C30FF554BDAFF4FE6C06 /* WorktreesSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F217AE380052AF384AD7BCC /* WorktreesSheetTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1435,6 +1439,10 @@
 		C89CC90F3C18A1676D65B734 /* AgentPermissionArgumentsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentPermissionArgumentsTests.swift; sourceTree = "<group>"; };
 		36FB97BFB842470DD59B939E /* AgentTemplatePackageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentTemplatePackageTests.swift; sourceTree = "<group>"; };
 		A0FF2BD0C62D79AF138C9F9A /* ToolInterceptorHandleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolInterceptorHandleTests.swift; sourceTree = "<group>"; };
+		687F541FA86FB952C5C76A9F /* WorktreeEndpoints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorktreeEndpoints.swift; sourceTree = "<group>"; };
+		43D07F1D88DEEE341E7A1DD6 /* KiteloopControlServerWorktreesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KiteloopControlServerWorktreesTests.swift; sourceTree = "<group>"; };
+		B34BA4BECF5E8260A7598091 /* WorktreesSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorktreesSheet.swift; sourceTree = "<group>"; };
+		0F217AE380052AF384AD7BCC /* WorktreesSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorktreesSheetTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1507,6 +1515,7 @@
 		1988EEB7FE8DC46FE0A5172A /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				0F217AE380052AF384AD7BCC /* WorktreesSheetTests.swift */,
 				FFEEA22A0A269129240A715C /* AutopilotSpanRowTests.swift */,
 				00624246D4A59149406888DA /* RoutinesViewTests.swift */,
 				04FEAC29EEFD3796F0F74CB8 /* ChatViewFollowsTheStreamTests.swift */,
@@ -1783,6 +1792,7 @@
 		739CECD2C9A09FFF3119F13A /* Settings */ = {
 			isa = PBXGroup;
 			children = (
+				B34BA4BECF5E8260A7598091 /* WorktreesSheet.swift */,
 				DF03AC86FCCC9B24C366F632 /* QuickRepliesSection.swift */,
 				50C0DE0000000000000000A2 /* SoundSettingsSection.swift */,
 				5D4FE41187AB3E4523785BA8 /* PairedPhonesSection.swift */,
@@ -1868,6 +1878,7 @@
 		A447C8B9EC05987523669F64 /* Control */ = {
 			isa = PBXGroup;
 			children = (
+				687F541FA86FB952C5C76A9F /* WorktreeEndpoints.swift */,
 				FFEB6D1710478B419C41D99C /* NotificationService.swift */,
 				30DFF9C027E1B4D7A42AE41C /* PushRelay.swift */,
 				D9C53301229DEC56C26793B7 /* RoutineEndpoints.swift */,
@@ -2283,6 +2294,7 @@
 		1B2257A509DD214912C02430 /* Control */ = {
 			isa = PBXGroup;
 			children = (
+				43D07F1D88DEEE341E7A1DD6 /* KiteloopControlServerWorktreesTests.swift */,
 				6FDC91B6948DE944388311D8 /* NotificationServiceTests.swift */,
 				8B53E168BC509B35A7B1FA3E /* FleetQuiesceTests.swift */,
 				0577EEB4EA91D2D8FE1C1447 /* KiteloopControlServerQuickRepliesTests.swift */,
@@ -2869,6 +2881,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7C2B22C2AC4CE60A415BBB28 /* WorktreesSheet.swift in Sources */,
+				55E7AA17CEA73082F0942E87 /* WorktreeEndpoints.swift in Sources */,
 				CC5958B07AD4FDB75D54D03A /* AutopilotSpanRow.swift in Sources */,
 				2C41A2DEB9E0ADFF9C2F3E66 /* RoutineEditorSheet.swift in Sources */,
 				DAB1CF1EC018755B1E2D85A8 /* RoutineCard.swift in Sources */,
@@ -3143,6 +3157,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E355C30FF554BDAFF4FE6C06 /* WorktreesSheetTests.swift in Sources */,
+				42DEBDC7CEC43FB5EEAE33B8 /* KiteloopControlServerWorktreesTests.swift in Sources */,
 				88F7E685F842FE0285CE57FD /* ToolInterceptorHandleTests.swift in Sources */,
 				210537A6685D6DE8139E040C /* AgentTemplatePackageTests.swift in Sources */,
 				01224E7F55D50B4F428608A4 /* AgentPermissionArgumentsTests.swift in Sources */,

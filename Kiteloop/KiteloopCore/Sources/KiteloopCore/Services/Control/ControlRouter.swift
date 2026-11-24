@@ -172,6 +172,14 @@ package enum ControlRoute: Equatable {
     /// `DELETE /v1/routines/followups/{id}` — take back a follow-up an agent set.
     case cancelFollowUp(id: String)
 
+    // Worktrees
+    /// `GET /v1/worktrees` — every worktree of a project, and whether it can go.
+    case listWorktrees
+    /// `POST /v1/worktrees/remove` — remove one nothing would be lost with.
+    case removeWorktree
+    /// `POST /v1/worktrees/prune` — remove every one nothing would be lost with.
+    case pruneWorktrees
+
     // Description
     case openAPIDocument
 
@@ -266,7 +274,7 @@ package enum ControlRoute: Equatable {
              .getAutopilot, .sittingSummary, .fleetStatus, .usage, .spend, .spendForecast, .attention, .appEvents, .listMemoryProposals,
              .listConfigChanges, .configChangeOutcome,
              .getCoordinatorRefill, .getCoordinatorScheduling, .listProposals,
-             .listRoutines, .listRoutineRuns, .openAPIDocument,
+             .listRoutines, .listRoutineRuns, .listWorktrees, .openAPIDocument,
              .listRuns, .runStatus, .runResult, .runEvents, .runLog:
             return .read
         case .openProject, .askAboutProject, .messageAgent, .interruptAgent,
@@ -276,7 +284,7 @@ package enum ControlRoute: Equatable {
              .groomBacklogItem, .moveBacklogItem, .setBacklogItemLane, .fileBacklogItem,
              .pauseAutopilot, .resumeAutopilot, .quiesceFleet, .resumeFleet,
              .approveMemoryProposal, .rejectMemoryProposal, .approveProposal, .dismissProposal,
-             .runRoutine, .rehearseRoutine, .cancelFollowUp,
+             .runRoutine, .rehearseRoutine, .cancelFollowUp, .removeWorktree, .pruneWorktrees,
              .fireHook, .startRun, .approveRun, .cancelRun, .steerRun,
              .answerConfigChange:
             return .operate
@@ -315,7 +323,7 @@ package enum ControlRoute: Equatable {
              .getAutopilot, .sittingSummary, .fleetStatus, .usage, .spend, .spendForecast,
              .attention, .appEvents, .listMemoryProposals, .listConfigChanges, .configChangeOutcome,
              .getCoordinatorRefill, .getCoordinatorScheduling, .listProposals,
-             .listRoutines, .listRoutineRuns, .openAPIDocument,
+             .listRoutines, .listRoutineRuns, .listWorktrees, .openAPIDocument,
              .listRuns, .runStatus, .runResult, .runEvents, .runLog,
              // Driving the work.
              .openProject, .askAboutProject, .messageAgent, .interruptAgent, .stopAgentTask,
@@ -324,7 +332,7 @@ package enum ControlRoute: Equatable {
              .reorderProjects, .pinProjectDocument,
              .pauseAutopilot, .resumeAutopilot, .quiesceFleet, .resumeFleet,
              .approveProposal, .dismissProposal,
-             .runRoutine, .rehearseRoutine, .cancelFollowUp,
+             .runRoutine, .rehearseRoutine, .cancelFollowUp, .removeWorktree, .pruneWorktrees,
              .fireHook, .startRun, .cancelRun, .steerRun,
              // Human gates: refused for these credentials, never held.
              .approveBacklogItem, .landBacklogItem, .approveRun, .answerConfigChange,
@@ -540,6 +548,10 @@ package enum ControlRouter {
         Row("POST", "/v1/routines/:id/run")     { .runRoutine(id: $0[0]) },
         Row("POST", "/v1/routines/:id/rehearse") { .rehearseRoutine(id: $0[0]) },
         Row("DELETE", "/v1/routines/followups/:id") { .cancelFollowUp(id: $0[0]) },
+
+        Row("GET",  "/v1/worktrees")            { _ in .listWorktrees },
+        Row("POST", "/v1/worktrees/remove")     { _ in .removeWorktree },
+        Row("POST", "/v1/worktrees/prune")      { _ in .pruneWorktrees },
 
         Row("GET",  "/v1/openapi.json")         { _ in .openAPIDocument },
 

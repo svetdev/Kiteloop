@@ -417,6 +417,9 @@ Status codes used: 200, 201, 202, 400, 401, 403, 404, 409, 413, 422, 500, 503.
 | POST | `/v1/routines/{id}/run` | Send a routine's prompt now |
 | POST | `/v1/routines/{id}/rehearse` | What a routine would do if its trigger fired now; nothing is sent |
 | DELETE | `/v1/routines/followups/{id}` | Take back a follow-up an agent set |
+| GET | `/v1/worktrees?project=` | Every worktree of a project, and whether it can go |
+| POST | `/v1/worktrees/remove` | Remove one worktree nothing would be lost with |
+| POST | `/v1/worktrees/prune` | Remove every worktree nothing would be lost with |
 | GET | `/v1/routines/runs` | The ledger of firings, newest first |
 | GET | `/v1/tokens` | The scoped tokens: id, name, scope, when minted (control token only) |
 | POST | `/v1/tokens` | Mint a scoped token; the token is in this answer only (control token only) |
@@ -6311,6 +6314,87 @@ curl -s -X DELETE -H "$H" $B/routines/followups/7C1E…
 ```
 
 **Status:** 200 · 401 · 404 (no follow-up with this id is waiting) · 503
+
+
+## Worktrees
+
+A project's repository can have many checkouts: the ones Kiteloop makes for its
+runs, under `.kiteloop/worktrees`, and any made by hand with `git worktree add`.
+Kiteloop sweeps its own when a project opens. The ones made by hand are seen
+by nothing, and pile up. These three endpoints list every one of them and
+remove the ones nothing would be lost with.
+
+Where a worktree stands is decided by the first of these that applies:
+
+| `standing` | Meaning |
+|---|---|
+| `main` | The project's own checkout. Never removed |
+| `keep` | The app's checkout of the project's backlog branch — `reason` says so |
+| `in-use` | A run is working in it now |
+| `keep` | Removing it would lose something. `reason` says what: it is locked, its tip has commits the base cannot reach, it has uncommitted files, or git could not read it — and what cannot be read is kept |
+| `removable` | Clean, with every commit already on the base |
+
+The base is the project's configured base branch, or its own checkout's `HEAD`.
+A removal never forces anything and never deletes a branch: the branch is the
+record of what was there, and costs a ref.
+
+### GET /v1/worktrees
+
+```bash
+curl -s -H "$H" "$B/worktrees?project=kiteloop"
+```
+
+```json
+{
+  "project": "kiteloop",
+  "base": "HEAD",
+  "removable": 1,
+  "worktrees": [
+    { "path": "/Users/me/code/kiteloop", "branch": "main", "head": "1e8f251…", "managed": false, "standing": "main",
+      "commitsAhead": 0, "uncommittedFiles": 2, "lastCommit": "2026-11-24T15:10:00Z" },
+    { "path": "/Users/me/code/kiteloop-hand/pairing", "branch": "hand/pairing", "head": "9c0d…", "managed": false,
+      "standing": "removable", "commitsAhead": 0, "uncommittedFiles": 0, "lastCommit": "2026-10-02T09:00:00Z" },
+    { "path": "/Users/me/code/kiteloop-hand/connection-check", "branch": "hand/connection-check", "head": "77ab…",
+      "managed": false, "standing": "keep", "reason": "1 commit not on 1e8f251", "commitsAhead": 1,
+      "uncommittedFiles": 0, "lastCommit": "2026-11-01T12:00:00Z" }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `managed` | Whether it is under the project's own `.kiteloop/worktrees` |
+| `standing`, `reason` | See the table above |
+| `commitsAhead` | Commits its tip carries that the base cannot reach. Absent when git could not count them |
+| `uncommittedFiles` | Files changed and not committed there. Absent when git could not read the tree |
+| `lastCommit` | When its tip was committed |
+
+**Status:** 200 · 400 (no `project`) · 401 · 409 (project not open, or its folder is not a git repository)
+
+### POST /v1/worktrees/remove
+
+```bash
+curl -s -X POST -H "$H" -d '{"project":"kiteloop","path":"/Users/me/code/kiteloop-hand/pairing"}' $B/worktrees/remove
+```
+
+The worktree is read again as the call arrives, whatever a listing said, and
+removed only when it is `removable`. The answer is `{"removed": {…}}` with the
+entry as it stood. Anything else is a 409 whose `error` says what removing it
+would lose — `Not removed: 1 commit not on 1e8f251`.
+
+**Status:** 200 · 400 (no `project` or `path`) · 401 · 409 (project not open, or not removable)
+
+### POST /v1/worktrees/prune
+
+```bash
+curl -s -X POST -H "$H" -d '{"project":"kiteloop"}' $B/worktrees/prune
+```
+
+Removes every `removable` worktree of the project, reading each again as it is
+taken, and answers `{"removed": [ … ], "count": 1}`. Every other worktree is
+left exactly as it was.
+
+**Status:** 200 · 400 (no `project`) · 401 · 409 (project not open, or its folder is not a git repository)
 
 ### GET /v1/routines/runs
 

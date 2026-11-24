@@ -35,6 +35,7 @@ struct AutopilotRunSettingsForm: View {
     // the field is committed (Return or focus leaving it), so a half-typed "1"
     // in "12.50" never becomes the live budget.
     @State private var budgetText: String = ""
+    @State private var showsWorktrees = false
     @FocusState private var budgetFocused: Bool
     @State private var workflow: BacklogWorkflowConfig = .default
     @State private var workflowSaveError: String?
@@ -217,8 +218,37 @@ struct AutopilotRunSettingsForm: View {
         Section {
             setupCommandControl
             verifyMapRow
+            worktreesRow
         } header: {
             Text("Project")
+        }
+    }
+
+    /// Opens the list of every worktree git has for the project, where the
+    /// ones made by hand are seen and the ones that can go are removed.
+    private var worktreesRow: some View {
+        LabeledContent("Worktrees") {
+            Button("Show…") { showsWorktrees = true }
+                .accessibilityIdentifier("autopilot-worktrees-button")
+        }
+        .help("Every checkout git has for this project — the ones Kiteloop made for its runs and any made by hand — and the removal of the ones nothing would be lost with.")
+        .sheet(isPresented: $showsWorktrees) {
+            WorktreesSheet(
+                projectName: project.rootURL.lastPathComponent,
+                load: {
+                    let context = await WorktreeEndpoints.context(root: project.rootURL, autopilot: autopilot)
+                    return await Task.detached { WorktreeInventory.read(context) }.value
+                },
+                remove: { path in
+                    let context = await WorktreeEndpoints.context(root: project.rootURL, autopilot: autopilot)
+                    let result = await Task.detached { WorktreeInventory.remove(path: path, context) }.value
+                    if case .failure(let refusal) = result { return refusal.reason }
+                    return nil
+                },
+                removeAll: {
+                    let context = await WorktreeEndpoints.context(root: project.rootURL, autopilot: autopilot)
+                    return await Task.detached { WorktreeInventory.removeAllRemovable(context) }.value?.count
+                })
         }
     }
 

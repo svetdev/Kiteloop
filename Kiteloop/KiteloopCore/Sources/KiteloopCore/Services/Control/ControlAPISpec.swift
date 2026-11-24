@@ -216,7 +216,8 @@ package enum ControlAPISpec {
              .getCoordinatorScheduling, .setCoordinatorScheduling,
              .listProposals, .approveProposal, .dismissProposal,
              .listRoutines, .listRoutineRuns, .putRoutine, .deleteRoutine, .runRoutine,
-             .rehearseRoutine, .cancelFollowUp:
+             .rehearseRoutine, .cancelFollowUp,
+             .listWorktrees, .removeWorktree, .pruneWorktrees:
             return loopDetail(for: route)
         case .startRun, .approveRun, .cancelRun, .steerRun,
              .listRuns, .runStatus, .runResult, .runEvents, .runLog, .manage:
@@ -237,6 +238,7 @@ package enum ControlAPISpec {
             return routineDetail(for: route)
         case .rehearseRoutine: return rehearseRoutineDetail()
         case .cancelFollowUp: return cancelFollowUpDetail()
+        case .listWorktrees, .removeWorktree, .pruneWorktrees: return worktreeDetail(for: route)
         default:
             return coordinatorDetail(for: route)
         }
@@ -483,6 +485,102 @@ package enum ControlAPISpec {
                 Status(code: 200, description: "Taken back.", schema: object(["cancelled": string], required: ["cancelled"])),
                 errorStatus(404, "No follow-up with this id is waiting."),
                 errorStatus(503, "This Kiteloop keeps no routines.")
+            ]
+        )
+    }
+
+    // MARK: - Worktrees
+
+    /// The `/v1/worktrees…` family — every checkout git has registered for a
+    /// project, and the removal of the ones nothing would be lost with.
+    private static func worktreeDetail(for route: ControlRoute) -> Detail {
+        switch route {
+        case .listWorktrees: return listWorktreesDetail()
+        case .removeWorktree: return removeWorktreeDetail()
+        default: return pruneWorktreesDetail()
+        }
+    }
+
+    private static var worktreeEntry: [String: Any] {
+        object([
+            "path": string,
+            "branch": described(string, "The branch checked out there; absent when detached."),
+            "head": described(string, "The commit it is at."),
+            "managed": described(bool, "Whether it is under the project's own `.kiteloop/worktrees`."),
+            "standing": described(string, "`main`, `in-use`, `keep` or `removable`."),
+            "reason": described(string, "Why it is kept; present for `keep`."),
+            "lastCommit": described(string, "When its tip was committed, ISO 8601."),
+            "commitsAhead": described(integer, "Commits its tip carries that the base cannot reach."),
+            "uncommittedFiles": described(integer, "Files changed and not committed there.")
+        ], required: ["path", "head", "managed", "standing"])
+    }
+
+    private static func listWorktreesDetail() -> Detail {
+        Detail(
+            id: "listWorktrees",
+            summary: "Every worktree of a project, and whether it can go",
+            description: """
+            Every checkout git has registered for the project's repository, wherever it \
+            is — the ones Kiteloop made for its runs and the ones made by hand. Each says \
+            where it stands: `main` is the project's own checkout; `in-use` has a run \
+            working in it; `keep` would lose something if removed, and `reason` says what \
+            — commits its base does not have, uncommitted files, a lock, the project's \
+            backlog checkout, or that git could not read it; `removable` is clean with \
+            every commit already on the base.
+            """,
+            query: [projectQuery(required: true)],
+            responses: [
+                Status(code: 200, description: "The worktrees, the project's own first.", schema: object([
+                    "project": string,
+                    "base": described(string, "What commits are counted against: the configured base branch, or `HEAD`."),
+                    "removable": described(integer, "How many of them are `removable`."),
+                    "worktrees": array(of: worktreeEntry)
+                ], required: ["project", "base", "removable", "worktrees"])),
+                errorStatus(400, "No `project` was given."),
+                errorStatus(409, "Project not open, or its folder is not a git repository.")
+            ]
+        )
+    }
+
+    private static func removeWorktreeDetail() -> Detail {
+        Detail(
+            id: "removeWorktree",
+            summary: "Remove one worktree nothing would be lost with",
+            description: """
+            The worktree is read again as the call arrives, whatever a listing said, and \
+            removed only when it is `removable`. Nothing is forced, and its branch is \
+            kept. Anything else is refused with what removing it would lose.
+            """,
+            requestBody: object([
+                "project": described(string, "Project identifier — canonical path, raw path or folder name."),
+                "path": described(string, "The worktree's path, as `GET /v1/worktrees` lists it.")
+            ], required: ["project", "path"]),
+            responses: [
+                Status(code: 200, description: "Removed.", schema: object(["removed": worktreeEntry], required: ["removed"])),
+                errorStatus(400, "Body is missing \"project\" or \"path\"."),
+                errorStatus(409, "Project not open, or the worktree is not removable — the error says why.")
+            ]
+        )
+    }
+
+    private static func pruneWorktreesDetail() -> Detail {
+        Detail(
+            id: "pruneWorktrees",
+            summary: "Remove every worktree nothing would be lost with",
+            description: """
+            Removes each `removable` worktree of the project, reading each again as it \
+            is taken. Every other worktree is left exactly as it was. Branches are kept.
+            """,
+            requestBody: object([
+                "project": described(string, "Project identifier — canonical path, raw path or folder name.")
+            ], required: ["project"]),
+            responses: [
+                Status(code: 200, description: "What was removed; an empty list when nothing could be.", schema: object([
+                    "removed": array(of: worktreeEntry),
+                    "count": integer
+                ], required: ["removed", "count"])),
+                errorStatus(400, "Body is missing \"project\"."),
+                errorStatus(409, "Project not open, or its folder is not a git repository.")
             ]
         )
     }

@@ -527,3 +527,10 @@ Entry format:
 **Why:** Folders showed the areas but let any file reach any other. As targets, a reference from a lower area to a higher one fails to build. Sharing the source root keeps the layer folders the layering and reachability gates read, and the umbrella keeps every existing `import` true.
 **Evidence:** Twenty files changed area first, so that no type pointed up the order; one extension the Git area added to the grounding check moved into the check's own file, the push key's settings left the APNs client, and the `/mode` test moved from the control access rules to the chat type; one declaration became `package`. 3,206 package tests and the app's test build pass.
 **Status:** holds — the app target is still one module; Chat and Agents are one target because their models name each other.
+
+## [2026-11-24] A worktree is removed only when nothing would be lost, and what cannot be read is kept
+**Kind:** rule
+**What:** Kiteloop lists every worktree git has registered for a project, not only its own, and removes one only when it is clean and every commit on its tip is already on the base. A worktree git could not read is kept, not removed. A removal reads the worktree again as it happens, forces nothing, and keeps the branch. The app's checkout of the backlog branch is kept by a rule of its own.
+**Why:** The app swept the worktrees it made and saw none of the ones made by hand, which piled up. A tidy-up that can lose work is worse than the clutter, so the rule errs toward keeping: not knowing what a tree holds is not knowing it holds nothing, and a list a person looked at a minute ago is not what should decide a deletion.
+**Evidence:** Run read-only against this repository: 38 worktrees, 35 removable, 2 kept — a hand branch with one commit never merged, and the backlog checkout, whose branch has 203 commits the base lacks. `WorktreeInventory`; `WorktreeInventoryTests`.
+**Status:** holds — the backlog checkout was first kept only because its branch is ahead of the base; it now has its own rule, so it stays kept in a project whose backlog branch happens to be merged.
