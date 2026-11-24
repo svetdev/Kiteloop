@@ -86,11 +86,6 @@
         "root": "Kiteloop/Kiteloop",
         "exempt": [
           {
-            "file": "Models/Agents/Agent.swift",
-            "name": "RuntimeKind",
-            "reason": "a model naming which runtime runs it; the enum belongs in Models"
-          },
-          {
             "file": "Models/Chat/OpeningContext.swift",
             "name": "SizeCalibration",
             "reason": "a model calling a calibration service"
