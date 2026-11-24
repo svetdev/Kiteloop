@@ -23,83 +23,86 @@ package struct RegistryEntry {
 
 package struct BacklogParser {
 
+    /// The backlog of the repo at `repoPath`, found in the vault three ways,
+    /// in order: the registry names it, a backlog's own `repo:` field names
+    /// it, or a project folder is called what the repo is.
     package static func findBacklogPath(vaultURL: URL, repoPath: String) -> URL? {
         let projectsURL = vaultURL.appending(path: "Projects")
-        let fm = FileManager.default
-        guard let folders = try? fm.contentsOfDirectory(at: projectsURL, includingPropertiesForKeys: [.isDirectoryKey]) else {
+        guard let contents = try? FileManager.default.contentsOfDirectory(
+            at: projectsURL, includingPropertiesForKeys: [.isDirectoryKey]) else {
             backlogLog.error("Cannot read Projects/ in vault at \(projectsURL.path())")
             return nil
         }
+        let folders = contents.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+        let found = registeredBacklog(vaultURL: vaultURL, repoPath: repoPath)
+            ?? backlogNamingRepo(repoPath, in: folders)
+            ?? backlogInFolderNamedLike(repoPath, in: folders)
+        if found == nil { backlogLog.info("No backlog found for repo: \(repoPath) in vault Projects/") }
+        return found
+    }
 
-        let normalized = (repoPath as NSString).standardizingPath
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    /// A path as two can be compared: standardized, with no slash at either end.
+    private static func comparable(_ path: String) -> String {
+        (path as NSString).standardizingPath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
 
-        // Strategy 0: Check registry.yaml for repo → project mapping
-        let registryURL = vaultURL.appending(path: "Logs/registry.yaml")
-        if let registryData = try? Data(contentsOf: registryURL) {
-            let entries = parseRegistry(String(decoding: registryData, as: UTF8.self))
-            for entry in entries {
-                if let repo = entry.repo {
-                    let repoNorm = (repo as NSString).standardizingPath
-                        .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-                    if repoNorm == normalized || normalized.hasSuffix(URL(fileURLWithPath: repoNorm).lastPathComponent) {
-                        if !entry.backlogPath.isEmpty {
-                            let backlogURL = vaultURL.appending(path: entry.backlogPath)
-                            if fm.fileExists(atPath: backlogURL.path()) {
-                                return backlogURL
-                            }
-                        }
-                    }
-                }
-                // Also check aliases
-                for alias in entry.aliases {
-                    let aliasNorm = alias.lowercased()
-                    let repoLast = URL(fileURLWithPath: repoPath).lastPathComponent.lowercased()
-                    if aliasNorm == repoLast {
-                        if !entry.backlogPath.isEmpty {
-                            let backlogURL = vaultURL.appending(path: entry.backlogPath)
-                            if fm.fileExists(atPath: backlogURL.path()) {
-                                return backlogURL
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Check each Projects/<name>/Backlog.md for a repo: frontmatter match, decoded lossily: one bad byte must not hide it
-        for folder in folders {
-            guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
-            let backlogURL = folder.appending(path: "Backlog.md")
-            guard fm.fileExists(atPath: backlogURL.path()),
-                  let content = (try? Data(contentsOf: backlogURL)).map({ String(decoding: $0, as: UTF8.self) }) else { continue }
-
-            if let repo = extractFrontmatterField(content, field: "repo") {
-                let repoNorm = (repo as NSString).standardizingPath
-                    .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-                if repoNorm == normalized || normalized.hasPrefix(repoNorm) || repoNorm.hasPrefix(normalized) {
-                    return backlogURL
-                }
-            }
-        }
-
-        // Fallback: fuzzy match folder name against repo path
+    /// The backlog `Logs/registry.yaml` maps the repo to: the first entry
+    /// whose `repo` is this one, or one of whose aliases is the repo's name,
+    /// and whose backlog file is there.
+    private static func registeredBacklog(vaultURL: URL, repoPath: String) -> URL? {
+        guard let registry = try? Data(contentsOf: vaultURL.appending(path: "Logs/registry.yaml")) else { return nil }
+        let normalized = comparable(repoPath)
         let repoName = URL(fileURLWithPath: repoPath).lastPathComponent.lowercased()
-        let repoSlug = repoName.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: "_", with: "")
-        for folder in folders {
-            guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
-            let folderName = folder.lastPathComponent.lowercased()
-            let folderSlug = folderName.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: "_", with: "").replacingOccurrences(of: " ", with: "")
-            if folderName == repoName || repoSlug.contains(folderSlug) || folderSlug.contains(repoSlug) {
-                let backlogURL = folder.appending(path: "Backlog.md")
-                if fm.fileExists(atPath: backlogURL.path()) {
-                    return backlogURL
-                }
-            }
+        for entry in parseRegistry(String(decoding: registry, as: UTF8.self)) {
+            guard !entry.backlogPath.isEmpty,
+                  names(entry, repo: normalized) || entry.aliases.contains(where: { $0.lowercased() == repoName })
+            else { continue }
+            let backlogURL = vaultURL.appending(path: entry.backlogPath)
+            if FileManager.default.fileExists(atPath: backlogURL.path()) { return backlogURL }
         }
-
-        backlogLog.info("No backlog found for repo: \(repoPath) in vault Projects/")
         return nil
+    }
+
+    /// Whether a registry entry's `repo` is the repo at `normalized`: the
+    /// same path, or a path ending in the entry's repo name.
+    private static func names(_ entry: RegistryEntry, repo normalized: String) -> Bool {
+        guard let repo = entry.repo else { return false }
+        let entryRepo = comparable(repo)
+        return entryRepo == normalized || normalized.hasSuffix(URL(fileURLWithPath: entryRepo).lastPathComponent)
+    }
+
+    /// The first `Projects/<name>/Backlog.md` whose `repo:` frontmatter is
+    /// the repo, a parent of it or a child of it. Decoded lossily: one bad
+    /// byte must not hide it.
+    private static func backlogNamingRepo(_ repoPath: String, in folders: [URL]) -> URL? {
+        let normalized = comparable(repoPath)
+        return folders.lazy.map { $0.appending(path: "Backlog.md") }.first { backlogURL in
+            guard FileManager.default.fileExists(atPath: backlogURL.path()),
+                  let data = try? Data(contentsOf: backlogURL),
+                  let repo = extractFrontmatterField(String(decoding: data, as: UTF8.self), field: "repo")
+            else { return false }
+            let named = comparable(repo)
+            return named == normalized || normalized.hasPrefix(named) || named.hasPrefix(normalized)
+        }
+    }
+
+    /// The backlog in the first project folder called what the repo is, give
+    /// or take case, dashes, underscores and spaces.
+    private static func backlogInFolderNamedLike(_ repoPath: String, in folders: [URL]) -> URL? {
+        let repoName = URL(fileURLWithPath: repoPath).lastPathComponent.lowercased()
+        let repoSlug = slug(repoName)
+        return folders.lazy.filter { folder in
+            let folderName = folder.lastPathComponent.lowercased()
+            let folderSlug = slug(folderName).replacingOccurrences(of: " ", with: "")
+            return folderName == repoName || repoSlug.contains(folderSlug) || folderSlug.contains(repoSlug)
+        }
+        .map { $0.appending(path: "Backlog.md") }
+        .first { FileManager.default.fileExists(atPath: $0.path()) }
+    }
+
+    /// A name with its dashes and underscores taken out.
+    private static func slug(_ name: String) -> String {
+        name.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: "_", with: "")
     }
 
     private static func extractFrontmatterField(_ content: String, field: String) -> String? {
@@ -122,67 +125,63 @@ package struct BacklogParser {
         return nil
     }
 
+    /// The entries of `Logs/registry.yaml`: a key at two spaces opens one, and
+    /// the fields under it at four or more are its own.
     package static func parseRegistry(_ yaml: String) -> [RegistryEntry] {
         var entries: [RegistryEntry] = []
-        let lines = yaml.components(separatedBy: .newlines)
-
-        var currentKey: String?
-        var currentName: String?
-        var currentBacklog: String?
-        var currentRepo: String?
-        var currentAliases: [String] = []
-
-        for line in lines {
+        var draft = RegistryDraft()
+        for line in yaml.components(separatedBy: .newlines) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty || trimmed.hasPrefix("#") { continue }
-
+            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
             let indent = line.prefix(while: { $0 == " " }).count
-
-            if indent == 2 && trimmed.hasSuffix(":") && !trimmed.contains(" ") {
-                if let key = currentKey {
-                    entries.append(RegistryEntry(
-                        name: currentName ?? key,
-                        backlogPath: currentBacklog ?? "",
-                        repo: currentRepo,
-                        aliases: currentAliases
-                    ))
-                }
-                currentKey = String(trimmed.dropLast())
-                currentName = nil
-                currentBacklog = nil
-                currentRepo = nil
-                currentAliases = []
+            if indent == 2, RegistryDraft.opensEntry(trimmed) {
+                entries += draft.entry.map { [$0] } ?? []
+                draft = RegistryDraft(key: String(trimmed.dropLast()))
             } else if indent >= 4 {
-                let parts = trimmed.split(separator: ":", maxSplits: 1)
-                guard parts.count == 2 else { continue }
-                let field = parts[0].trimmingCharacters(in: .whitespaces)
-                let value = parts[1].trimmingCharacters(in: .whitespaces)
+                draft.read(trimmed)
+            }
+        }
+        return entries + (draft.entry.map { [$0] } ?? [])
+    }
 
-                switch field {
-                case "name": currentName = value
-                case "backlog": currentBacklog = value
-                case "repo": currentRepo = value
-                case "aliases":
-                    currentAliases = value
-                        .trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-                        .components(separatedBy: ",")
-                        .map { $0.trimmingCharacters(in: .whitespaces) }
-                        .filter { !$0.isEmpty }
-                default: break
-                }
+    /// A registry entry while its fields are still being read.
+    private struct RegistryDraft {
+        /// The entry's key; nil above the first one, where fields belong to nothing.
+        var key: String?
+        var name: String?
+        var backlog: String?
+        var repo: String?
+        var aliases: [String] = []
+
+        /// A line that is one bare word and a colon.
+        static func opensEntry(_ trimmed: String) -> Bool {
+            trimmed.hasSuffix(":") && !trimmed.contains(" ")
+        }
+
+        var entry: RegistryEntry? {
+            key.map { RegistryEntry(name: name ?? $0, backlogPath: backlog ?? "", repo: repo, aliases: aliases) }
+        }
+
+        mutating func read(_ trimmed: String) {
+            let parts = trimmed.split(separator: ":", maxSplits: 1)
+            guard parts.count == 2 else { return }
+            let value = parts[1].trimmingCharacters(in: .whitespaces)
+            switch parts[0].trimmingCharacters(in: .whitespaces) {
+            case "name": name = value
+            case "backlog": backlog = value
+            case "repo": repo = value
+            case "aliases": aliases = Self.list(value)
+            default: break
             }
         }
 
-        if let key = currentKey {
-            entries.append(RegistryEntry(
-                name: currentName ?? key,
-                backlogPath: currentBacklog ?? "",
-                repo: currentRepo,
-                aliases: currentAliases
-            ))
+        /// `[a, b]` as its names.
+        private static func list(_ value: String) -> [String] {
+            value.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+                .components(separatedBy: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
         }
-
-        return entries
     }
 
     /// A parsed backlog plus the lines the parser had to reject. Callers that
@@ -205,177 +204,173 @@ package struct BacklogParser {
     }
 
     package static func parseWithIssues(_ content: String) -> Result {
-        let lines = content.components(separatedBy: .newlines)
+        var reading = Reading()
+        for (index, line) in content.components(separatedBy: .newlines).enumerated() {
+            reading.read(line, number: index + 1)
+        }
+        return reading.result()
+    }
+
+    /// A backlog file part-way through being read: what its frontmatter said,
+    /// the sections finished so far, the one still open, and what was wrong.
+    private struct Reading {
         var project = ""
         var repo: String?
         var verifyDefault: String?
-        // Frontmatter keys none of the three above — carried into the file so
-        // the write-back stops deleting them.
+        /// Frontmatter keys none of the three above — carried into the file so
+        /// the write-back stops deleting them.
         var unrecognisedFrontmatterLines: [String] = []
-        // Lines between the closing frontmatter marker and the first epic
-        // heading — an introduction, a link block, and usually the file's own
-        // H1. Carried for the same reason as the frontmatter lines above: none
-        // of this belongs to any section, so it used to be dropped on the floor
-        // rather than deleted from one.
+        /// Lines between the closing frontmatter marker and the first epic
+        /// heading — an introduction, a link block, and usually the file's own
+        /// H1. None of this belongs to any section, so it is carried here.
         var preambleLines: [String] = []
         var sections: [BacklogSection] = []
-        var currentSection: String?
-        var currentItems: [BacklogItem] = []
-        var currentDescriptionLines: [String] = []
-        // Lines this section had that no item could be made of. Reported as
-        // issues *and* carried into the section, so the next write-back puts
-        // them back rather than deleting the work they describe.
-        var currentUnparsedLines: [String] = []
-        // Prose this section had once its first item had appeared — a note
-        // between two items, a caveat after the last one. Not an issue: nothing
-        // was refused, and it is carried for the same reason the refused lines
-        // are, so the write-back stops deleting it.
-        var currentTrailingLines: [String] = []
         var inFrontmatter = false
         var frontmatterDone = false
         var issues: [BacklogParseIssue] = []
-        // id → line it first appeared on; ids are the key every lookup and
-        // agent hand-off uses, so a repeat makes one of the two unreachable.
+        /// id → line it first appeared on; ids are the key every lookup and
+        /// agent hand-off uses, so a repeat makes one of the two unreachable.
         var idLines: [String: Int] = [:]
 
-        for (index, line) in lines.enumerated() {
-            let lineNumber = index + 1
+        /// The section whose heading was last read; nil above the first one.
+        var section: String?
+        var items: [BacklogItem] = []
+        var descriptionLines: [String] = []
+        /// Lines this section had that no item could be made of. Reported as
+        /// issues *and* carried into the section, so the next write-back puts
+        /// them back rather than deleting the work they describe.
+        var unparsedLines: [String] = []
+        /// Prose this section had once its first item had appeared — a note
+        /// between two items, a caveat after the last one. Not an issue:
+        /// nothing was refused, and it is carried so the write-back keeps it.
+        var trailingLines: [String] = []
+
+        mutating func read(_ line: String, number: Int) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-
             if trimmed == "---" {
-                if !frontmatterDone {
-                    if inFrontmatter {
-                        frontmatterDone = true
-                        inFrontmatter = false
-                    } else {
-                        inFrontmatter = true
-                    }
-                }
-                continue
-            }
-
-            if inFrontmatter {
-                let parts = trimmed.split(separator: ":", maxSplits: 1)
-                guard parts.count == 2 else { continue }
-                let key = parts[0].trimmingCharacters(in: .whitespaces)
-                let val = parts[1].trimmingCharacters(in: .whitespaces)
-                switch key {
-                case "project": project = val
-                case "repo": repo = val
-                case "verify_default": verifyDefault = val
-                // A key the app has no use for — kept as written so the next
-                // write-back puts it back rather than deleting it. It is the
-                // user's metadata, not a typo, so nothing is reported.
-                default: unrecognisedFrontmatterLines.append(trimmed)
-                }
-                continue
-            }
-
-            if trimmed.hasPrefix("## ") {
-                if let section = currentSection {
-                    sections.append(BacklogSection(
-                        name: section,
-                        description: joinedDescription(currentDescriptionLines),
-                        items: currentItems,
-                        unparsedLines: currentUnparsedLines,
-                        trailingLines: currentTrailingLines
-                    ))
-                }
-                currentSection = String(trimmed.dropFirst(3))
-                    .replacingOccurrences(of: "Epic: ", with: "")
-                currentItems = []
-                currentDescriptionLines = []
-                // Anything unparsed above the first heading belongs to no
-                // section, so it is dropped here rather than adopted by the one
-                // that follows.
-                currentUnparsedLines = []
-                currentTrailingLines = []
-                continue
-            }
-
-            if trimmed.hasPrefix("- [") {
-                guard let parsed = parseItemLineWithUnrecognisedFields(trimmed, verifyDefault: nil) else {
-                    issues.append(BacklogParseIssue(
-                        line: lineNumber,
-                        text: trimmed,
-                        reason: malformedItemReason(trimmed)
-                    ))
-                    currentUnparsedLines.append(trimmed)
-                    continue
-                }
-                let item = parsed.item
-                if !parsed.unrecognised.isEmpty {
-                    issues.append(BacklogParseIssue(
-                        line: lineNumber,
-                        text: trimmed,
-                        reason: droppedFieldsReason(parsed.unrecognised, hasVerifyField: parsed.hasVerifyField)
-                    ))
-                }
-                if !parsed.unreadable.isEmpty {
-                    issues.append(BacklogParseIssue(
-                        line: lineNumber,
-                        text: trimmed,
-                        reason: unreadableValuesReason(parsed.unreadable)
-                    ))
-                }
-                if currentSection == nil {
-                    issues.append(BacklogParseIssue(
-                        line: lineNumber,
-                        text: trimmed,
-                        reason: "`\(item.id)` sits above the first `## ` heading — it isn't part of any epic and won't be kept."
-                    ))
-                }
-                if let first = idLines[item.id] {
-                    issues.append(BacklogParseIssue(
-                        line: lineNumber,
-                        text: trimmed,
-                        reason: "Duplicate id `\(item.id)` — already used on line \(first). Edits and runs may hit the wrong item."
-                    ))
-                } else {
-                    idLines[item.id] = lineNumber
-                }
-                currentItems.append(item)
-                continue
-            }
-
-            // A non-item, non-heading line under an epic heading — captured as
-            // the epic's description while no items have appeared yet, and as a
-            // trailing line once one has. Either way it is kept: this branch used
-            // to be where a note between two items went to be forgotten, so the
-            // first status flip after it was typed deleted it.
-            //
-            // Before the first heading there is no section to attach to at all —
-            // that is the preamble, kept in its own bucket for the same reason.
-            if !trimmed.isEmpty {
-                if currentSection != nil {
-                    if currentItems.isEmpty {
-                        currentDescriptionLines.append(trimmed)
-                    } else {
-                        currentTrailingLines.append(trimmed)
-                    }
-                } else {
-                    preambleLines.append(trimmed)
-                }
+                crossFrontmatterMarker()
+            } else if inFrontmatter {
+                readFrontmatter(trimmed)
+            } else if trimmed.hasPrefix("## ") {
+                openSection(heading: trimmed)
+            } else if trimmed.hasPrefix("- [") {
+                readItem(trimmed, number: number)
+            } else if !trimmed.isEmpty {
+                keepProse(trimmed)
             }
         }
 
-        if let section = currentSection {
+        func result() -> Result {
+            var finished = self
+            finished.closeSection()
+            return Result(
+                file: BacklogFile(project: project, repo: repo, verifyDefault: verifyDefault,
+                                  sections: finished.sections,
+                                  unrecognisedFrontmatterLines: unrecognisedFrontmatterLines,
+                                  preambleLines: preambleLines),
+                issues: issues
+            )
+        }
+
+        /// The first `---` opens the frontmatter and the second closes it;
+        /// any after that is a rule in the body, and is passed over.
+        private mutating func crossFrontmatterMarker() {
+            guard !frontmatterDone else { return }
+            frontmatterDone = inFrontmatter
+            inFrontmatter.toggle()
+        }
+
+        private mutating func readFrontmatter(_ trimmed: String) {
+            let parts = trimmed.split(separator: ":", maxSplits: 1)
+            guard parts.count == 2 else { return }
+            let value = parts[1].trimmingCharacters(in: .whitespaces)
+            switch parts[0].trimmingCharacters(in: .whitespaces) {
+            case "project": project = value
+            case "repo": repo = value
+            case "verify_default": verifyDefault = value
+            // A key the app has no use for — kept as written so the next
+            // write-back puts it back rather than deleting it. It is the
+            // user's metadata, not a typo, so nothing is reported.
+            default: unrecognisedFrontmatterLines.append(trimmed)
+            }
+        }
+
+        private mutating func closeSection() {
+            guard let section else { return }
             sections.append(BacklogSection(
                 name: section,
-                description: joinedDescription(currentDescriptionLines),
-                items: currentItems,
-                unparsedLines: currentUnparsedLines,
-                trailingLines: currentTrailingLines
+                description: joinedDescription(descriptionLines),
+                items: items,
+                unparsedLines: unparsedLines,
+                trailingLines: trailingLines
             ))
         }
 
-        return Result(
-            file: BacklogFile(project: project, repo: repo, verifyDefault: verifyDefault,
-                              sections: sections,
-                              unrecognisedFrontmatterLines: unrecognisedFrontmatterLines,
-                              preambleLines: preambleLines),
-            issues: issues
-        )
+        /// Anything unparsed above the first heading belongs to no section,
+        /// so it is dropped here rather than adopted by the one that follows.
+        private mutating func openSection(heading trimmed: String) {
+            closeSection()
+            section = String(trimmed.dropFirst(3)).replacingOccurrences(of: "Epic: ", with: "")
+            items = []
+            descriptionLines = []
+            unparsedLines = []
+            trailingLines = []
+        }
+
+        private mutating func readItem(_ trimmed: String, number: Int) {
+            guard let parsed = parseItemLineWithUnrecognisedFields(trimmed, verifyDefault: nil) else {
+                report(malformedItemReason(trimmed), line: number, text: trimmed)
+                unparsedLines.append(trimmed)
+                return
+            }
+            for reason in fieldComplaints(about: parsed) + placementComplaints(about: parsed.item.id, line: number) {
+                report(reason, line: number, text: trimmed)
+            }
+            items.append(parsed.item)
+        }
+
+        private mutating func report(_ reason: String, line: Int, text: String) {
+            issues.append(BacklogParseIssue(line: line, text: text, reason: reason))
+        }
+
+        /// What was wrong with the fields of an item line that did parse.
+        private func fieldComplaints(about parsed: ItemLine) -> [String] {
+            var reasons: [String] = []
+            if !parsed.unrecognised.isEmpty {
+                reasons.append(droppedFieldsReason(parsed.unrecognised, hasVerifyField: parsed.hasVerifyField))
+            }
+            if !parsed.unreadable.isEmpty { reasons.append(unreadableValuesReason(parsed.unreadable)) }
+            return reasons
+        }
+
+        /// What is wrong with where an item sits: above every heading, or
+        /// under an id another line already has. A first use is written down.
+        private mutating func placementComplaints(about id: String, line: Int) -> [String] {
+            var reasons: [String] = []
+            if section == nil {
+                reasons.append("`\(id)` sits above the first `## ` heading — it isn't part of any epic and won't be kept.")
+            }
+            if let first = idLines[id] {
+                reasons.append("Duplicate id `\(id)` — already used on line \(first). Edits and runs may hit the wrong item.")
+            } else {
+                idLines[id] = line
+            }
+            return reasons
+        }
+
+        /// A non-item, non-heading line: the epic's description while no
+        /// items have appeared yet, a trailing line once one has, and the
+        /// preamble before the first heading. Kept either way — this used to
+        /// be where a note between two items went to be forgotten.
+        private mutating func keepProse(_ trimmed: String) {
+            if section == nil {
+                preambleLines.append(trimmed)
+            } else if items.isEmpty {
+                descriptionLines.append(trimmed)
+            } else {
+                trailingLines.append(trimmed)
+            }
+        }
     }
 
     /// Why a `- [`-looking line didn't parse, in terms of what to type instead.
