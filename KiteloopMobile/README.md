@@ -68,6 +68,11 @@ new.
 | POST | `/v1/routines/{id}/run` | Routines | Send a routine's prompt now |
 | POST | `/v1/routines/{id}/rehearse` | Routines | What a routine would do if its trigger fired now; nothing is sent |
 | DELETE | `/v1/routines/followups/{id}` | Routines | Take back a follow-up the routine's agent set |
+| GET | `/v1/attention` | Waiting | Everything waiting on you across every open project, longest wait first; items gone quiet are listed apart |
+| POST | `/v1/config-changes/{id}/answer` | Waiting | Approve or decline a settings change an agent asked for, through the call its row names |
+| GET | `/v1/memory/proposals?project=` | Waiting | What each project's agents, or the librarian, want remembered, merged or forgotten |
+| POST | `/v1/memory/proposals/approve` | Waiting | Say yes to one: the change is made to the agent's memory |
+| POST | `/v1/memory/proposals/reject` | Waiting | Say no to one: memory is left as it is |
 | GET | `/v1/workspace/changes?project=` | Chat, Projects | What the agents have changed so far, before any gate |
 | GET | `/v1/workspace/file?project=&path=` | Chat, Projects | A file a tool line names, or a folder of the project, read-only |
 | GET | `/v1/preview/screenshot?project=` | Projects | The Mac's web preview, as a picture |
