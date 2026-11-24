@@ -63,6 +63,26 @@ final class MemoryLibrarianTests: XCTestCase {
 
     // MARK: - Parsing a pass's answer
 
+    func testAProposalThatCannotBeFiledIsDroppedWithItsReason() {
+        let reply = """
+            {"proposals": [
+              {"kind": "rewrite", "agent": "coder", "topic": "bridge-speaks-stdout"},
+              {"kind": "merge", "agent": "coder", "topics": ["bridge-speaks-stdout", "never-written"], "content": "x"},
+              {"kind": "merge", "agent": "coder",
+               "topics": ["sessions-spawned-runtime", "every-session-spawned"], "content": "   "}
+            ]}
+            """
+
+        let (proposals, notes) = MemoryLibrarian.parse(reply, corpus: seededCorpus())
+
+        XCTAssertTrue(proposals.isEmpty)
+        XCTAssertEqual(notes, [
+            "Dropped a proposal for Coder — `rewrite` is not one of merge, delete or archive.",
+            "Dropped a merge for Coder — never-written names no fact in its index.",
+            "Dropped a merge for Coder — it proposed no merged text."
+        ])
+    }
+
     func testSeededCorpusYieldsOneOfEachProposal() {
         let (proposals, notes) = MemoryLibrarian.parse(seededReply, corpus: seededCorpus())
 

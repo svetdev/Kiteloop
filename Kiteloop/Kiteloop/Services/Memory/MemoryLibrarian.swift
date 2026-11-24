@@ -261,78 +261,108 @@ enum MemoryLibrarian {
         guard let raw = object["proposals"] as? [[String: Any]] else {
             return ([], ["The librarian's reply carried no `proposals` list, so nothing was proposed."])
         }
-
         var proposals: [MemoryProposal] = []
         var notes: [String] = []
-
         for entry in raw {
-            let kind = (entry["kind"] as? String)?.lowercased() ?? ""
-            let agentID = (entry["agent"] as? String) ?? ""
-            let reason = ((entry["reason"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let evidence = ((entry["evidence"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-
-            guard let agent = corpus.agents.first(where: { $0.agentID == agentID }) else {
-                notes.append("Dropped a \(kind.isEmpty ? "proposal" : kind) for \(agentID.isEmpty ? "an unnamed agent" : agentID) — no such agent in this project.")
-                continue
-            }
-            let known = Set(agent.facts.map(\.topic))
-
-            switch kind {
-            case "merge":
-                let topics = (entry["topics"] as? [String]) ?? []
-                let content = ((entry["content"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                let unknown = topics.filter { !known.contains($0) }
-                guard unknown.isEmpty else {
-                    notes.append("Dropped a merge for \(agent.agentName) — \(unknown.joined(separator: ", ")) names no fact in its index.")
-                    continue
-                }
-                // Counted raw, a topic named twice reads as two facts and the
-                // merge is filed — so what reaches the gate is a consolidation
-                // of one fact with itself.
-                var seen = Set<String>()
-                let named = topics.filter { seen.insert($0).inserted }
-                guard named.count >= 2 else {
-                    let twice = named.count < topics.count ? ", and this one names the same fact twice" : ""
-                    notes.append("Dropped a merge for \(agent.agentName) — a merge has to name at least two facts\(twice).")
-                    continue
-                }
-                guard !content.isEmpty else {
-                    notes.append("Dropped a merge for \(agent.agentName) — it proposed no merged text.")
-                    continue
-                }
-                proposals.append(MemoryProposal(
-                    agentID: agent.agentID, proposedContent: content,
-                    operation: .merge(topics: topics), source: .librarian,
-                    rationale: reason.isEmpty ? nil : reason
-                ))
-
-            case "delete", "archive":
-                guard let topic = entry["topic"] as? String, known.contains(topic) else {
-                    let named = (entry["topic"] as? String) ?? "an unnamed topic"
-                    notes.append("Dropped a \(kind) for \(agent.agentName) — \(named) names no fact in its index.")
-                    continue
-                }
-                // The one downgrade: a deletion is destructive, so it only stays
-                // a deletion when the librarian said what disproves the fact.
-                let destructive = kind == "delete" && !evidence.isEmpty
-                if kind == "delete" && evidence.isEmpty {
-                    notes.append("Turned a delete of \(topic) (\(agent.agentName)) into an archive — it named no evidence.")
-                }
-                proposals.append(MemoryProposal(
-                    agentID: agent.agentID,
-                    proposedContent: reason.isEmpty ? "\(destructive ? "Delete" : "Archive") \(topic)." : reason,
-                    operation: destructive ? .delete(topic: topic) : .archive(topic: topic),
-                    source: .librarian,
-                    rationale: reason.isEmpty ? nil : reason,
-                    evidence: destructive ? evidence : nil
-                ))
-
-            default:
-                notes.append("Dropped a proposal for \(agent.agentName) — `\(kind)` is not one of merge, delete or archive.")
-            }
+            let reading = reading(of: entry, corpus: corpus)
+            proposals += reading.proposal.map { [$0] } ?? []
+            notes += reading.note.map { [$0] } ?? []
         }
-
         return (proposals, notes)
+    }
+
+    /// What one entry of the reply came to: a proposal, a note saying why
+    /// there is none, or — for a delete turned into an archive — both.
+    private struct EntryReading {
+        var proposal: MemoryProposal?
+        var note: String?
+
+        static func dropped(_ note: String) -> EntryReading { EntryReading(note: note) }
+    }
+
+    /// A field of an entry as text, trimmed; empty when it is absent.
+    private static func text(_ entry: [String: Any], _ key: String) -> String {
+        ((entry[key] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func reading(of entry: [String: Any], corpus: Corpus) -> EntryReading {
+        let kind = (entry["kind"] as? String)?.lowercased() ?? ""
+        let agentID = (entry["agent"] as? String) ?? ""
+        guard let agent = corpus.agents.first(where: { $0.agentID == agentID }) else {
+            let what = kind.isEmpty ? "proposal" : kind
+            let whose = agentID.isEmpty ? "an unnamed agent" : agentID
+            return .dropped("Dropped a \(what) for \(whose) — no such agent in this project.")
+        }
+        switch kind {
+        case "merge":
+            return merge(entry, for: agent)
+        case "delete", "archive":
+            return retirement(entry, kind: kind, for: agent)
+        default:
+            return .dropped("Dropped a proposal for \(agent.agentName) — `\(kind)` is not one of merge, delete or archive.")
+        }
+    }
+
+    /// A merge: every topic it names is a fact the agent has, there are at
+    /// least two different ones, and it says what they become.
+    private static func merge(_ entry: [String: Any], for agent: AgentCorpus) -> EntryReading {
+        let known = Set(agent.facts.map(\.topic))
+        let topics = (entry["topics"] as? [String]) ?? []
+        let unknown = topics.filter { !known.contains($0) }
+        guard unknown.isEmpty else {
+            return .dropped("Dropped a merge for \(agent.agentName) — \(unknown.joined(separator: ", ")) names no fact in its index.")
+        }
+        // Counted raw, a topic named twice reads as two facts and the merge is
+        // filed — so what reaches the gate is a consolidation of one fact
+        // with itself.
+        var seen = Set<String>()
+        let named = topics.filter { seen.insert($0).inserted }
+        guard named.count >= 2 else {
+            let twice = named.count < topics.count ? ", and this one names the same fact twice" : ""
+            return .dropped("Dropped a merge for \(agent.agentName) — a merge has to name at least two facts\(twice).")
+        }
+        let content = text(entry, "content")
+        guard !content.isEmpty else {
+            return .dropped("Dropped a merge for \(agent.agentName) — it proposed no merged text.")
+        }
+        let reason = text(entry, "reason")
+        return EntryReading(proposal: MemoryProposal(
+            agentID: agent.agentID, proposedContent: content,
+            operation: .merge(topics: topics), source: .librarian,
+            rationale: reason.isEmpty ? nil : reason
+        ))
+    }
+
+    /// A delete or an archive of one fact the agent has. The one downgrade: a
+    /// deletion is destructive, so it only stays a deletion when the
+    /// librarian said what disproves the fact.
+    private static func retirement(_ entry: [String: Any], kind: String, for agent: AgentCorpus) -> EntryReading {
+        guard let topic = entry["topic"] as? String, agent.facts.contains(where: { $0.topic == topic }) else {
+            let named = (entry["topic"] as? String) ?? "an unnamed topic"
+            return .dropped("Dropped a \(kind) for \(agent.agentName) — \(named) names no fact in its index.")
+        }
+        let evidence = text(entry, "evidence")
+        // What disproves the fact, when this is a delete that said so.
+        let proof = kind == "delete" && !evidence.isEmpty ? evidence : nil
+        let downgraded = kind == "delete" && proof == nil
+        return EntryReading(
+            proposal: retiring(topic, of: agent, reason: text(entry, "reason"), proof: proof),
+            note: downgraded
+                ? "Turned a delete of \(topic) (\(agent.agentName)) into an archive — it named no evidence." : nil
+        )
+    }
+
+    /// The proposal to delete `topic`, given proof, or to archive it without.
+    private static func retiring(_ topic: String, of agent: AgentCorpus, reason: String, proof: String?) -> MemoryProposal {
+        let verb = proof == nil ? "Archive" : "Delete"
+        return MemoryProposal(
+            agentID: agent.agentID,
+            proposedContent: reason.isEmpty ? "\(verb) \(topic)." : reason,
+            operation: proof == nil ? .archive(topic: topic) : .delete(topic: topic),
+            source: .librarian,
+            rationale: reason.isEmpty ? nil : reason,
+            evidence: proof
+        )
     }
 
     /// The proposals object in a reply, decoded. Models fence JSON, preface it,

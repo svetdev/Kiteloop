@@ -709,6 +709,7 @@
 		F8CDF947397FA8B5DE862FC5 /* AutopilotSpanRowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEEA22A0A269129240A715C /* AutopilotSpanRowTests.swift */; };
 		01224E7F55D50B4F428608A4 /* AgentPermissionArgumentsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C89CC90F3C18A1676D65B734 /* AgentPermissionArgumentsTests.swift */; };
 		210537A6685D6DE8139E040C /* AgentTemplatePackageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36FB97BFB842470DD59B939E /* AgentTemplatePackageTests.swift */; };
+		88F7E685F842FE0285CE57FD /* ToolInterceptorHandleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0FF2BD0C62D79AF138C9F9A /* ToolInterceptorHandleTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1433,6 +1434,7 @@
 		FFEEA22A0A269129240A715C /* AutopilotSpanRowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutopilotSpanRowTests.swift; sourceTree = "<group>"; };
 		C89CC90F3C18A1676D65B734 /* AgentPermissionArgumentsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentPermissionArgumentsTests.swift; sourceTree = "<group>"; };
 		36FB97BFB842470DD59B939E /* AgentTemplatePackageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentTemplatePackageTests.swift; sourceTree = "<group>"; };
+		A0FF2BD0C62D79AF138C9F9A /* ToolInterceptorHandleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolInterceptorHandleTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2186,6 +2188,7 @@
 		1AE16ACA7099C9DA193D48EB /* Agents */ = {
 			isa = PBXGroup;
 			children = (
+				A0FF2BD0C62D79AF138C9F9A /* ToolInterceptorHandleTests.swift */,
 				8084909ECAC70D89BC4091E5 /* SubscriptionEngineTests.swift */,
 				1B32FD3C04F8205A6AF11A2C /* OrchestratorWorkflowTests.swift */,
 				5A0B5E7D0001A11C00D0A004 /* OrchestratorStoppedAgentsTests.swift */,
@@ -3140,6 +3143,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				88F7E685F842FE0285CE57FD /* ToolInterceptorHandleTests.swift in Sources */,
 				210537A6685D6DE8139E040C /* AgentTemplatePackageTests.swift in Sources */,
 				01224E7F55D50B4F428608A4 /* AgentPermissionArgumentsTests.swift in Sources */,
 				F8CDF947397FA8B5DE862FC5 /* AutopilotSpanRowTests.swift in Sources */,

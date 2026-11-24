@@ -36,36 +36,50 @@ struct ToolInterceptor {
             let question = json["question"] as? String ?? "Agent needs your input"
             return "__WAITING_FOR_HUMAN__:\(question)"
         case .recallKnowledge:
-            guard let query = recallQuery(from: json) else { return "Error: query is required" }
-            // The agent's own memory is the second tier of the same mechanism —
-            // only the index rides in the system prompt, so this is the only way
-            // back to what a fact actually said.
-            let memory = await orchestrator.memoryManager.recallMemory(agentID: agentID, query: query)
-            guard let recallService = orchestrator.knowledgeRecallService else {
-                return memory.isEmpty ? "Error: knowledge recall service not available" : memorySection(memory)
-            }
-            let knowledge = await recallService.recall(query: query, agentID: agentID)
-            return memory.isEmpty ? knowledge : knowledge + "\n\n" + memorySection(memory)
+            return await handleRecallKnowledge(json: json, agentID: agentID, orchestrator: orchestrator)
         case .saveKnowledge:
             return "Error: save_knowledge must be handled via ChatViewModel"
         case .discoverAgents:
-            let query = json["query"] as? String ?? ""
-            guard !query.isEmpty else { return "Error: query is required" }
-            let projectID = json["projectID"] as? String
-            let limit = json["limit"] as? Int ?? 10
-            guard let cardService = orchestrator.agentCardService else {
-                return "Error: agent card service not available"
-            }
-            let callerRef = AgentRef(id: agentID, scope: orchestrator.agentScope(for: agentID) ?? (projectID.map { .project(id: $0) } ?? .global))
-            let results = await cardService.discover(query: query, caller: callerRef, projectID: projectID, limit: limit)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = .prettyPrinted
-            guard let data = try? encoder.encode(results),
-                  let jsonString = String(data: data, encoding: .utf8) else {
-                return "Error: failed to encode results"
-            }
-            return jsonString
+            return await handleDiscoverAgents(json: json, agentID: agentID, orchestrator: orchestrator)
         }
+    }
+
+    /// What the agent's packaged knowledge says about a query, followed by
+    /// what its own memory does. The memory is the second tier of the same
+    /// mechanism — only the index rides in the system prompt, so this is the
+    /// only way back to what a fact actually said.
+    @MainActor
+    private static func handleRecallKnowledge(json: [String: Any], agentID: String,
+                                              orchestrator: Orchestrator) async -> String {
+        guard let query = recallQuery(from: json) else { return "Error: query is required" }
+        let memory = await orchestrator.memoryManager.recallMemory(agentID: agentID, query: query)
+        guard let recallService = orchestrator.knowledgeRecallService else {
+            return memory.isEmpty ? "Error: knowledge recall service not available" : memorySection(memory)
+        }
+        let knowledge = await recallService.recall(query: query, agentID: agentID)
+        return memory.isEmpty ? knowledge : knowledge + "\n\n" + memorySection(memory)
+    }
+
+    /// The agents whose cards match a query, as JSON, as seen from the caller's scope.
+    @MainActor
+    private static func handleDiscoverAgents(json: [String: Any], agentID: String,
+                                             orchestrator: Orchestrator) async -> String {
+        let query = json["query"] as? String ?? ""
+        guard !query.isEmpty else { return "Error: query is required" }
+        guard let cardService = orchestrator.agentCardService else {
+            return "Error: agent card service not available"
+        }
+        let projectID = json["projectID"] as? String
+        let fallbackScope = projectID.map { AgentScope.project(id: $0) } ?? .global
+        let caller = AgentRef(id: agentID, scope: orchestrator.agentScope(for: agentID) ?? fallbackScope)
+        let results = await cardService.discover(query: query, caller: caller, projectID: projectID,
+                                                 limit: json["limit"] as? Int ?? 10)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .prettyPrinted
+        guard let data = try? encoder.encode(results), let text = String(data: data, encoding: .utf8) else {
+            return "Error: failed to encode results"
+        }
+        return text
     }
 
     /// Labels recalled memory so it is not mistaken for package knowledge — one
