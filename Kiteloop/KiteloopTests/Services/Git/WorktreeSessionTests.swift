@@ -681,6 +681,22 @@ final class WorktreeSessionTests: XCTestCase {
 
     /// The deletion criterion itself: only a branch with nothing on it is
     /// dropped, and `commitAll`'s "did I commit" never decides it.
+    func testTheRunLogSaysWhatBecameOfTheBranchInEachEnding() {
+        typealias Outcome = WorktreeSession.CommitOutcome
+        let outcomes: [Outcome] = [.committedByTeardown, .committedByWorker, .nothingProduced]
+
+        XCTAssertEqual(outcomes.map { WorktreeSession.commitLine($0, branch: "autopilot/i1") }, [
+            "Committed changes to branch autopilot/i1",
+            "Worker had already committed — kept branch autopilot/i1",
+            "Nothing to commit and no commits on it — dropped branch autopilot/i1",
+        ])
+        XCTAssertEqual(outcomes.map { WorktreeSession.inspectionLine($0, branch: "autopilot/i1", location: "/w/i1") }, [
+            "Committed changes to branch autopilot/i1 — worktree kept at /w/i1 for inspection",
+            "Worker had already committed to branch autopilot/i1 — worktree kept at /w/i1 for inspection",
+            "No changes — left worktree autopilot/i1 at /w/i1 for inspection",
+        ])
+    }
+
     func testOnlyABranchWithoutCommitsIsDropped() {
         XCTAssertEqual(
             WorktreeSession.commitOutcome(teardownCommitted: true, branchHasCommits: true),

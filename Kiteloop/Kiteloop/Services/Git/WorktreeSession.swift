@@ -190,16 +190,22 @@ final class WorktreeSession {
             let reason = error.localizedDescription
             log("Worktree setup failed (\(reason)) — the item is not run, "
                 + "so nothing is written to the project's checkout")
-            // The worktree may already exist and an agent may already be in it
-            // (only the second restart failed). Drop it and put every agent back
-            // on the project root — nothing here is going to use them.
-            await manager.removeWorktree(for: itemID, keepBranch: false)
-            for agentID in agentIDs {
-                orchestrator.unpinWorkingDirectory(for: agentID)
-                orchestrator.stopAgent(agentID)
-                try? await orchestrator.startAgent(agentID, cwd: projectRoot)
-            }
+            await abandonSetup(itemID: itemID, projectRoot: projectRoot, agentIDs: agentIDs, orchestrator: orchestrator, manager: manager)
             return .failed(reason)
+        }
+    }
+
+    /// Undoes a setup that failed part-way. The worktree may already exist and
+    /// an agent may already be in it (only the second restart failed), so it
+    /// is dropped and every agent is put back on the project root — nothing
+    /// here is going to use them.
+    private static func abandonSetup(itemID: String, projectRoot: URL, agentIDs: [String],
+                                     orchestrator: Orchestrator, manager: WorktreeManager) async {
+        await manager.removeWorktree(for: itemID, keepBranch: false)
+        for agentID in agentIDs {
+            orchestrator.unpinWorkingDirectory(for: agentID)
+            orchestrator.stopAgent(agentID)
+            try? await orchestrator.startAgent(agentID, cwd: projectRoot)
         }
     }
 
@@ -441,50 +447,63 @@ final class WorktreeSession {
     /// find; the worktree is still there to poke at.
     @discardableResult
     func end(outcome: BacklogAutopilot.ItemResult.Outcome) async -> Teardown {
-        var survivingBranch: String?
-        var keptWorktree: URL?
-        var teardownCommitted: Int?
         let action = Self.teardownAction(for: outcome)
         let companionWork = await finishCompanions(for: action)
+        var teardown: Teardown
         switch action {
-        case .commit:
-            let loose = await RunWorkEvidence.uncommittedFileCount(worktree: path)
-            let disposition = await commitWork(message: "autopilot: \(itemID)", companionWork: !companionWork.isEmpty)
-            teardownCommitted = disposition == .committedByTeardown ? (loose ?? 0) : nil
-            await manager.removeWorktree(for: itemID, keepBranch: disposition.keepsBranch)
-            switch disposition {
-            case .committedByTeardown: log("Committed changes to branch \(branch)")
-            case .committedByWorker: log("Worker had already committed — kept branch \(branch)")
-            case .nothingProduced: log("Nothing to commit and no commits on it — dropped branch \(branch)")
-            }
-            survivingBranch = disposition.keepsBranch ? branch : nil
-        case .keepForInspection:
-            let disposition = await commitWork(message: "autopilot (blocked): \(itemID)", companionWork: false)
-            // The worktree is kept for a human to look at — the checkout, branch
-            // and diff stay exactly as they are. Its disposable Xcode build
-            // output does not: left behind, it is dead weight that never gets
-            // cleaned up, and any `.app` inside it stays registered under the
-            // real bundle id (see `WorktreeBuildOutput`).
-            await manager.releaseBuildOutput(for: itemID)
-            let location = path.path(percentEncoded: false)
-            switch disposition {
-            case .committedByTeardown:
-                log("Committed changes to branch \(branch) — worktree kept at \(location) for inspection")
-            case .committedByWorker:
-                log("Worker had already committed to branch \(branch) — worktree kept at \(location) for inspection")
-            case .nothingProduced:
-                log("No changes — left worktree \(branch) at \(location) for inspection")
-            }
-            // The branch survives either way here: the worktree is checked out
-            // on it, so unlike the `.commit` path there is no dropping it. An
-            // empty one reads as `noCommits` to `RunWorkEvidence`, which is the
-            // honest answer rather than a missing ref.
-            survivingBranch = branch
-            keptWorktree = path
+        case .commit: teardown = await endCommitting(companionWork: !companionWork.isEmpty)
+        case .keepForInspection: teardown = await endKeptForInspection()
         }
         await restoreAgents()
-        return Teardown(branch: survivingBranch, worktreePath: keptWorktree, committedByTeardown: teardownCommitted,
-                        companionsWithWork: companionWork)
+        teardown.companionsWithWork = companionWork
+        return teardown
+    }
+
+    /// The ending of a run that reached one: its work is committed, the
+    /// worktree goes, and the branch stays only when it carries something.
+    private func endCommitting(companionWork: Bool) async -> Teardown {
+        let loose = await RunWorkEvidence.uncommittedFileCount(worktree: path)
+        let disposition = await commitWork(message: "autopilot: \(itemID)", companionWork: companionWork)
+        await manager.removeWorktree(for: itemID, keepBranch: disposition.keepsBranch)
+        log(Self.commitLine(disposition, branch: branch))
+        return Teardown(branch: disposition.keepsBranch ? branch : nil, worktreePath: nil,
+                        committedByTeardown: disposition == .committedByTeardown ? (loose ?? 0) : nil)
+    }
+
+    /// The ending of a blocked run: its work is committed and the worktree is
+    /// kept for a human to look at — the checkout, branch and diff stay
+    /// exactly as they are. Its disposable Xcode build output does not: left
+    /// behind, it is dead weight that never gets cleaned up, and any `.app`
+    /// inside it stays registered under the real bundle id (see
+    /// `WorktreeBuildOutput`).
+    ///
+    /// The branch survives whatever was committed: the worktree is checked out
+    /// on it, so unlike the committing ending there is no dropping it. An
+    /// empty one reads as `noCommits` to `RunWorkEvidence`, which is the
+    /// honest answer rather than a missing ref.
+    private func endKeptForInspection() async -> Teardown {
+        let disposition = await commitWork(message: "autopilot (blocked): \(itemID)", companionWork: false)
+        await manager.releaseBuildOutput(for: itemID)
+        log(Self.inspectionLine(disposition, branch: branch, location: path.path(percentEncoded: false)))
+        return Teardown(branch: branch, worktreePath: path)
+    }
+
+    /// What the run log says became of a finished run's branch.
+    nonisolated static func commitLine(_ disposition: CommitOutcome, branch: String) -> String {
+        switch disposition {
+        case .committedByTeardown: "Committed changes to branch \(branch)"
+        case .committedByWorker: "Worker had already committed — kept branch \(branch)"
+        case .nothingProduced: "Nothing to commit and no commits on it — dropped branch \(branch)"
+        }
+    }
+
+    /// What the run log says of a blocked run's worktree, kept at `location`.
+    nonisolated static func inspectionLine(_ disposition: CommitOutcome, branch: String, location: String) -> String {
+        switch disposition {
+        case .committedByTeardown: "Committed changes to branch \(branch) — worktree kept at \(location) for inspection"
+        case .committedByWorker: "Worker had already committed to branch \(branch) — worktree kept at \(location) for inspection"
+        case .nothingProduced: "No changes — left worktree \(branch) at \(location) for inspection"
+        }
     }
 
     /// Puts every agent the run held back on the project root.
