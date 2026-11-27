@@ -612,44 +612,12 @@ final class CoordinatorRunScheduler {
             return
         }
         let autopilot = entry.autopilot
-        // The snapshot was taken a few statements ago; the authority on whether
-        // this project is free is the autopilot itself.
-        guard autopilot.status == .idle else {
-            note(.hold(.allBusy), at: now)
-            return
-        }
-        // The switch, read as late as it can be. Turning scheduling off while a
-        // tick was mid-flight must stop this run, not merely the next one.
-        guard enabled else {
-            note(.hold(.disabled), at: now)
-            return
-        }
-        // The fleet hold, read just as late and for the same reason. A quiesce
-        // taken while this tick was in flight has to stop this run: the operator is
-        // draining for a restart, and a run started now is the item that gets
-        // stranded. A paused project is already skipped by the idle guard above —
-        // this covers the idle ones, which is every project once the fleet drains.
-        if controlServer?.fleet.isQuiesced == true {
-            note(.hold(.quiesced), at: now)
+        if let hold = lateHold(for: autopilot) {
+            note(.hold(hold), at: now)
             return
         }
 
-        let budgetText = dailyBudget.text
-        var record = StartRecord(at: now, project: target.project, itemID: target.itemID,
-                                 itemTitle: target.itemTitle, why: target.reason,
-                                 budgetText: budgetText, outcome: StartRecord.running,
-                                 finishedAt: nil)
-        remember(record)
-        append(record, event: "start")
-        publish(entry: entry, payload: [
-            "kind": "autonomous-start",
-            "project": target.project,
-            "item": target.itemID,
-            "title": target.itemTitle,
-            "why": target.reason,
-            "budget": budgetText
-        ])
-        schedulerLog.info("Autonomous start \(record.summary, privacy: .public)")
+        var record = announceStart(of: target, in: entry, at: now)
         // The run's durable record, opened on the same terms a control-API run's
         // is. `GET /v1/runs` and `/v1/runs/{id}/result` are where a night is read
         // back from, and until now they had nothing to say about a run nobody
@@ -672,17 +640,9 @@ final class CoordinatorRunScheduler {
         let outcome = Self.outcome(itemID: target.itemID, results: autopilot.results,
                                    lastStartOutcome: autopilot.lastStartOutcome)
         fold(outcome, of: target)
-        // A gate refusal about the item itself — never a busy slot or a spent
-        // cap, which carry no detail here — is remembered against the item as
-        // it read just now, so the next tick skips it without asking
-        // `DefinitionOfReady` or `GroundingCheck` the same question again.
-        if outcome.name == StartRecord.didNotRun, let reason = outcome.detail {
-            let backlog = entry.session.backlogViewModel
-            if let item = backlog.backlogFile?.sections.flatMap(\.items).first(where: { $0.id == target.itemID }) {
-                let fingerprint = RunScheduling.itemFingerprint(item: item, detail: backlog.loadDetail(for: item))
-                gateRefusals.record(itemID: target.itemID, path: target.path,
-                                    fingerprint: fingerprint, reason: reason)
-            }
+        let didNotRun = outcome.name == StartRecord.didNotRun
+        if didNotRun, let reason = outcome.detail {
+            rememberRefusal(reason, of: target, in: entry)
         }
         record.outcome = outcome.name
         record.finishedAt = Date()
@@ -693,10 +653,72 @@ final class CoordinatorRunScheduler {
         // `interrupted` at the next launch for a run that ended perfectly well.
         if let runID {
             await controlServer?.closeRun(runID, execution: execution,
-                                          didNotRunReason: outcome.name == StartRecord.didNotRun
+                                          didNotRunReason: didNotRun
                                               ? (outcome.detail ?? "run ended without a recorded result") : nil)
         }
+        announceFinish(of: target, in: entry, outcome: outcome)
+    }
 
+    /// Why a start the tick already chose must not go ahead after all, read as
+    /// late as it can be — or nil when it may.
+    private func lateHold(for autopilot: BacklogAutopilot) -> RunScheduling.Hold? {
+        // The snapshot was taken a few statements ago; the authority on whether
+        // this project is free is the autopilot itself.
+        guard autopilot.status == .idle else { return .allBusy }
+        // The switch. Turning scheduling off while a tick was mid-flight must
+        // stop this run, not merely the next one.
+        guard enabled else { return .disabled }
+        // The fleet hold, for the same reason. A quiesce taken while this tick
+        // was in flight has to stop this run: the operator is draining for a
+        // restart, and a run started now is the item that gets stranded. A
+        // paused project is already skipped by the idle guard above — this
+        // covers the idle ones, which is every project once the fleet drains.
+        if controlServer?.fleet.isQuiesced == true { return .quiesced }
+        return nil
+    }
+
+    /// Writes the start down everywhere it is read: the history, the ledger,
+    /// the project's event feed and the log.
+    private func announceStart(of target: RunScheduling.Target, in entry: ControlSessionRegistry.Entry,
+                               at now: Date) -> StartRecord {
+        let budgetText = dailyBudget.text
+        let record = StartRecord(at: now, project: target.project, itemID: target.itemID,
+                                 itemTitle: target.itemTitle, why: target.reason,
+                                 budgetText: budgetText, outcome: StartRecord.running,
+                                 finishedAt: nil)
+        remember(record)
+        append(record, event: "start")
+        publish(entry: entry, payload: [
+            "kind": "autonomous-start",
+            "project": target.project,
+            "item": target.itemID,
+            "title": target.itemTitle,
+            "why": target.reason,
+            "budget": budgetText
+        ])
+        schedulerLog.info("Autonomous start \(record.summary, privacy: .public)")
+        return record
+    }
+
+    /// A gate refusal about the item itself — never a busy slot or a spent
+    /// cap, which carry no detail here — is remembered against the item as
+    /// it read just now, so the next tick skips it without asking
+    /// `DefinitionOfReady` or `GroundingCheck` the same question again.
+    private func rememberRefusal(_ reason: String, of target: RunScheduling.Target,
+                                 in entry: ControlSessionRegistry.Entry) {
+        let backlog = entry.session.backlogViewModel
+        guard let item = backlog.backlogFile?.sections.flatMap(\.items).first(where: { $0.id == target.itemID }) else { return }
+        let fingerprint = RunScheduling.itemFingerprint(item: item, detail: backlog.loadDetail(for: item))
+        gateRefusals.record(itemID: target.itemID, path: target.path, fingerprint: fingerprint, reason: reason)
+    }
+
+    /// Tells the project's event feed how the run ended, and — when the
+    /// ending put the project on hold — says so loudly where it happened. A
+    /// hold is scoped to one project, so it is said in that project's console
+    /// rather than announced to the fleet; `/health` carries the same reason
+    /// for whoever is not looking at a window at 3am.
+    private func announceFinish(of target: RunScheduling.Target, in entry: ControlSessionRegistry.Entry,
+                                outcome: Outcome) {
         var payload: [String: String] = [
             "kind": "autonomous-finish",
             "project": target.project,
@@ -707,10 +729,6 @@ final class CoordinatorRunScheduler {
         if let detail = outcome.detail { payload["detail"] = detail }
         publish(entry: entry, payload: payload)
 
-        // Loud where it happened. A hold is scoped to one project now, so it is
-        // said in that project's console rather than announced to the fleet —
-        // and `/health` carries the same reason for whoever is not looking at a
-        // window at 3am.
         if let hold = holds.hold(atPath: target.path) {
             schedulerLog.error("\(hold.reason, privacy: .public)")
             publish(entry: entry, payload: [
