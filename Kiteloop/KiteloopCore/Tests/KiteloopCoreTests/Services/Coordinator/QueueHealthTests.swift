@@ -1,6 +1,9 @@
 import XCTest
 import KiteloopCore
-@testable import Kiteloop
+@testable import KiteloopCore
+@testable import KiteloopBacklog
+@testable import KiteloopCoordinator
+@testable import KiteloopSettings
 
 /// How much of a project's `ready` column could actually start, and what holds
 /// the rest.

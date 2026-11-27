@@ -1,6 +1,7 @@
 import XCTest
 import KiteloopCore
-@testable import Kiteloop
+@testable import KiteloopCore
+@testable import KiteloopAutopilot
 
 /// The gate retry loop's decision half: which parked items are worth another
 /// merge attempt, and which are excluded — permanently, for a red verify, or

@@ -1,5 +1,6 @@
 import Foundation
-import KiteloopCore
+import KiteloopBacklog
+import KiteloopSettings
 
 /// How much of a project's `ready` column anything could actually start, and —
 /// when the two numbers differ — what is holding the rest.
@@ -32,7 +33,7 @@ import KiteloopCore
 /// Pure and free of run state, like `DefinitionOfReady` itself: a function of the
 /// backlog, the detail files and the ledger. Nothing here relaxes a gate or
 /// reorders a queue — a withheld item is withheld, and this only says so out loud.
-struct QueueHealth: Sendable, Equatable {
+package struct QueueHealth: Sendable, Equatable {
 
     // MARK: - Clauses
 
@@ -45,7 +46,7 @@ struct QueueHealth: Sendable, Equatable {
     /// purpose: "no What section" and "no detail file at all" are one errand for
     /// whoever has to groom the item, and listing them apart would make the
     /// breakdown longer without making it more actionable.
-    enum Clause: String, Sendable, Equatable, CaseIterable {
+    package enum Clause: String, Sendable, Equatable, CaseIterable {
         /// No groomed detail file, or one missing What / How / Validation.
         case notGroomed = "not groomed"
         case noVerify = "no verify: command"
@@ -71,10 +72,10 @@ struct QueueHealth: Sendable, Equatable {
         /// two are phrased differently wherever they are shown together — a
         /// recorded refusal is a fact about the last time a gate looked, not
         /// about now.
-        var isRecorded: Bool { self == .notGrounded || self == .retired }
+        package var isRecorded: Bool { self == .notGrounded || self == .retired }
 
         /// Which clause an unmet Definition-of-Ready requirement belongs to.
-        init(_ requirement: DefinitionOfReady.Requirement) {
+        package init(_ requirement: DefinitionOfReady.Requirement) {
             switch requirement {
             case .detail, .what, .how, .validation: self = .notGroomed
             case .verify: self = .noVerify
@@ -102,7 +103,7 @@ struct QueueHealth: Sendable, Equatable {
         /// verdict is recomputed here from the item as it reads *now*, so an item
         /// refused last night and groomed this morning must not still be counted
         /// against the clause it no longer fails.
-        init?(check: String?) {
+        package init?(check: String?) {
             switch check {
             case GroomingRecord.Check.grounding: self = .notGrounded
             case GroomingRecord.Check.retryCeiling: self = .retired
@@ -116,46 +117,54 @@ struct QueueHealth: Sendable, Equatable {
     /// Grouped by clause rather than listed per item for the reason
     /// `PortfolioReport.Cause` is: a clause list is bounded (there are eight), an
     /// item list is not, and "19 not grounded" is more useful than nineteen ids.
-    struct Withholding: Sendable, Equatable, Identifiable {
-        let clause: Clause
-        let count: Int
+    package struct Withholding: Sendable, Equatable, Identifiable {
+        package let clause: Clause
+        package let count: Int
         /// One verdict verbatim, so the reader has something to go and fix.
-        let example: String?
+        package let example: String?
 
-        var id: String { clause.rawValue }
+        package var id: String { clause.rawValue }
 
         /// e.g. `19 not grounded`.
-        var text: String { "\(count) \(clause.rawValue)" }
+        package var text: String { "\(count) \(clause.rawValue)" }
 
         /// The same with its example, e.g.
         /// `19 not grounded — cites Services/Nope.swift, which doesn't exist`.
-        var detailedText: String {
+        package var detailedText: String {
             example.map { "\(text) — \($0)" } ?? text
+        }
+
+        /// The memberwise init, spelled out: a `package` type's synthesised one is
+        /// internal to the package, and the app constructs this.
+        package init(clause: Clause, count: Int, example: String?) {
+            self.clause = clause
+            self.count = count
+            self.example = example
         }
     }
 
     // MARK: - Fields
 
     /// Items sitting at `ready`.
-    let ready: Int
+    package let ready: Int
     /// Of those, the ones inside the Definition-of-Ready. The control API's
     /// `queue.runnable`, from the same derivation.
-    let runnable: Int
+    package let runnable: Int
     /// Of the runnable ones, how many a pre-run gate is on record as having
     /// refused. Never larger than `runnable`.
-    let heldAtPickup: Int
-    let awaitingApproval: Int
+    package let heldAtPickup: Int
+    package let awaitingApproval: Int
     /// Items in flight. `active` alone, as the control API counts it — an
     /// `in-review` item is a different stage and this pair of numbers is read
     /// against that endpoint.
-    let active: Int
+    package let active: Int
     /// Items sitting on the reviewer — the stage after `active`, counted apart
     /// from it for the reason above.
-    let inReview: Int
+    package let inReview: Int
     /// Items that landed at `blocked`. Orthogonal to the stages (see
     /// `BacklogItemStatus`): an item can reach it from anywhere, and it is the
     /// one state nothing gets out of without a person.
-    let blocked: Int
+    package let blocked: Int
     /// Items filed but not yet groomed. The control API's `queue.draft`, from the
     /// same statuses — this is the app-side counterpart of that count.
     ///
@@ -165,35 +174,35 @@ struct QueueHealth: Sendable, Equatable {
     /// drafts, one stuck behind a reviewer, one fourteen items deep in `blocked`
     /// and one that is finished are four different states, and all four used to
     /// render the same sentence.
-    let drafts: Int
+    package let drafts: Int
     /// Why the rest aren't running, most common first. Every withheld item is
     /// counted exactly once, under the first clause it fails, so the counts
     /// reconcile against `ready` rather than double-counting an item that misses
     /// several.
-    let withheld: [Withholding]
+    package let withheld: [Withholding]
 
     /// A project with no backlog at all — not a queue with nothing in it. The
     /// caller says which of the two it is; this is the shape for the former.
-    static let empty = QueueHealth(ready: 0, runnable: 0, heldAtPickup: 0,
+    package static let empty = QueueHealth(ready: 0, runnable: 0, heldAtPickup: 0,
                                    awaitingApproval: 0, active: 0, inReview: 0, blocked: 0,
                                    drafts: 0, withheld: [])
 
     /// What could actually start: runnable, minus what a gate has refused.
-    var startable: Int { max(0, runnable - heldAtPickup) }
+    package var startable: Int { max(0, runnable - heldAtPickup) }
 
     /// A queue with items in it that nothing could pick up. The state that used
     /// to read as the healthiest project in the portfolio.
-    var isStalled: Bool { ready > 0 && startable == 0 }
+    package var isStalled: Bool { ready > 0 && startable == 0 }
 
     /// Whether the queue is entirely free of holds — every ready item could run.
-    var isClear: Bool { ready > 0 && startable == ready }
+    package var isClear: Bool { ready > 0 && startable == ready }
 
     // MARK: - Phrasing
 
     /// How many clauses the one-line summary names before it stops counting. The
     /// line sits under a project name on a landing screen; the full list is
     /// rendered where there is room for it.
-    static let summaryClauseLimit = 3
+    package static let summaryClauseLimit = 3
 
     /// One honest line: what the project's queue is, or the reason it isn't
     /// anything. This is the thing that was missing — not a dashboard.
@@ -202,7 +211,7 @@ struct QueueHealth: Sendable, Equatable {
     /// `12 ready, all runnable`, `Nothing ready · 3 awaiting your approval`,
     /// `Nothing ready · 60 ungroomed drafts`,
     /// `Nothing ready · 1 in review · 14 blocked`.
-    var summary: String {
+    package var summary: String {
         var line = queueSummary
         if awaitingApproval > 0 {
             line += " · \(awaitingApproval) awaiting your approval"
@@ -222,7 +231,7 @@ struct QueueHealth: Sendable, Equatable {
     /// Same words either way, and the same derivation behind them. Two surfaces
     /// answering "how much of this could start?" in different words is how they
     /// come to be read as answering different questions.
-    var queueSummary: String {
+    package var queueSummary: String {
         guard ready > 0 else {
             // An empty ready column and a stalled one are opposite problems, and
             // both used to render as silence. A column emptied by grooming never
@@ -249,7 +258,7 @@ struct QueueHealth: Sendable, Equatable {
 
     /// The withheld clauses, most common first, capped — with the overflow named
     /// rather than dropped, so a capped list is never read as the whole of it.
-    var reasonsPhrase: String {
+    package var reasonsPhrase: String {
         let shown = withheld.prefix(Self.summaryClauseLimit)
         var phrase = shown.map(\.text).joined(separator: ", ")
         let omitted = withheld.count - shown.count
@@ -260,10 +269,17 @@ struct QueueHealth: Sendable, Equatable {
     // MARK: - Build
 
     /// One recorded pre-run refusal, as the ledger wrote it.
-    struct Refusal: Sendable, Equatable {
-        let clause: Clause
+    package struct Refusal: Sendable, Equatable {
+        package let clause: Clause
         /// The verdict verbatim.
-        let reason: String?
+        package let reason: String?
+
+        /// The memberwise init, spelled out: a `package` type's synthesised one is
+        /// internal to the package, and the app constructs this.
+        package init(clause: Clause, reason: String?) {
+            self.clause = clause
+            self.reason = reason
+        }
     }
 
     /// Judge a project's backlog.
@@ -281,7 +297,7 @@ struct QueueHealth: Sendable, Equatable {
     ///   - refusals: what the pre-run gates recorded, by item id. Empty is a
     ///     legitimate input and means "nothing on record", never "nothing
     ///     refused" — see `recordedRefusals(_:projectPath:)`.
-    static func make(items: [BacklogItem],
+    package static func make(items: [BacklogItem],
                      detail: (BacklogItem) -> BacklogItemDetail?,
                      companions: [CompanionRepo] = [],
                      refusals: [String: Refusal] = [:]) -> QueueHealth {
@@ -354,7 +370,7 @@ struct QueueHealth: Sendable, Equatable {
     ///   refusal older than the item's last edit is dropped; nil for an item
     ///   means no date is known, and the refusal is kept exactly as before —
     ///   absence of evidence is not evidence the item changed.
-    static func recordedRefusals(_ records: [GroomingRecord], projectPath: String,
+    package static func recordedRefusals(_ records: [GroomingRecord], projectPath: String,
                                  detailModified: (String) -> Date? = { _ in nil }) -> [String: Refusal] {
         let canonical = KiteloopProject.canonicalPath(projectPath)
         var latest: [String: GroomingRecord] = [:]
@@ -378,6 +394,20 @@ struct QueueHealth: Sendable, Equatable {
     private static func order(_ clause: Clause) -> Int {
         Clause.allCases.firstIndex(of: clause) ?? Clause.allCases.count
     }
+
+    /// The memberwise init, spelled out: a `package` type's synthesised one is
+    /// internal to the package, and the app constructs this.
+    package init(ready: Int, runnable: Int, heldAtPickup: Int, awaitingApproval: Int, active: Int, inReview: Int, blocked: Int, drafts: Int, withheld: [Withholding]) {
+        self.ready = ready
+        self.runnable = runnable
+        self.heldAtPickup = heldAtPickup
+        self.awaitingApproval = awaitingApproval
+        self.active = active
+        self.inReview = inReview
+        self.blocked = blocked
+        self.drafts = drafts
+        self.withheld = withheld
+    }
 }
 
 // MARK: - Fleet
@@ -394,7 +424,7 @@ extension QueueHealth {
     ///
     /// Nil when nothing is stalled — there is no line to draw for a fleet that is
     /// simply working.
-    static func fleetStallLine(_ stalled: [(name: String, queue: QueueHealth)],
+    package static func fleetStallLine(_ stalled: [(name: String, queue: QueueHealth)],
                                nameLimit: Int = 3) -> String? {
         guard !stalled.isEmpty else { return nil }
         let shown = stalled.prefix(max(1, nameLimit))

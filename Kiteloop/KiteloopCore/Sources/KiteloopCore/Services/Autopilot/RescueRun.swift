@@ -1,5 +1,6 @@
 import Foundation
-import KiteloopCore
+import KiteloopFoundation
+import KiteloopSettings
 
 /// Whether a merge-gate exclusion — `GateRetry.classify` giving up on a content
 /// conflict or a red merged-tree verify — is worth spending one capped,
@@ -23,20 +24,20 @@ import KiteloopCore
 /// * **One rescue per item, ever**, tracked in `Ledger` rather than reset each
 ///   pass: a rescue that failed already said what a human needs to know, and a
 ///   second one on the same exclusion would spend without new ground to try.
-enum RescueRun {
+package enum RescueRun {
 
     // MARK: - Signals
 
     /// What is known about one item a gate exclusion could be rescued from.
-    struct Signals: Sendable, Equatable {
-        let itemID: String
+    package struct Signals: Sendable, Equatable {
+        package let itemID: String
         /// The project's consent to unattended work — see the type comment.
-        let autonomousWorkEnabled: Bool
+        package let autonomousWorkEnabled: Bool
         /// Whether this loop has ever rescued this item before, read from
         /// `Ledger`. Lifetime, not per pass or per exclusion.
-        let alreadyRescued: Bool
+        package let alreadyRescued: Bool
 
-        init(itemID: String, autonomousWorkEnabled: Bool, alreadyRescued: Bool) {
+        package init(itemID: String, autonomousWorkEnabled: Bool, alreadyRescued: Bool) {
             self.itemID = itemID
             self.autonomousWorkEnabled = autonomousWorkEnabled
             self.alreadyRescued = alreadyRescued
@@ -45,7 +46,7 @@ enum RescueRun {
 
     // MARK: - Disposition
 
-    enum Disposition: Sendable, Equatable {
+    package enum Disposition: Sendable, Equatable {
         /// Worth one capped agent run.
         case spawn
         /// Not worth it, and why — written to the item's `## Notes` alongside
@@ -60,7 +61,7 @@ enum RescueRun {
     /// Consent is asked first: an item with no rescue on record yet is still
     /// refused outright when the project has not agreed to unattended work,
     /// rather than being told it only has one rescue left it will never spend.
-    static func classify(_ signals: Signals) -> Disposition {
+    package static func classify(_ signals: Signals) -> Disposition {
         guard signals.autonomousWorkEnabled else {
             return .skip(reason: "autonomous work is off for this project — a rescue is unattended "
                         + "work, and nothing here may start it without that consent")
@@ -78,15 +79,15 @@ enum RescueRun {
     /// exclusion and landed on the base — distinguishable from an ordinary
     /// `done`/`awaiting-approval` run so a human rescue and a machine one
     /// never share a bucket in the success metrics.
-    static let rescuedOutcome = "rescued"
+    package static let rescuedOutcome = "rescued"
 
     /// The reason half of `blocked:<reason>` for a rescue that did not land —
     /// the review never passed, or it did and the merge still failed. Follows
     /// the same `blocked:<reason>` shape every other refusal uses, so nothing
     /// downstream that reads the `blocked` prefix has to special-case it,
     /// while the reason itself says this was a rescue, not an ordinary run.
-    static let rescueFailedReason = "rescue-failed"
-    static var rescueFailedOutcome: String { "blocked:\(rescueFailedReason)" }
+    package static let rescueFailedReason = "rescue-failed"
+    package static var rescueFailedOutcome: String { "blocked:\(rescueFailedReason)" }
 
     // MARK: - Ledger
 
@@ -96,19 +97,29 @@ enum RescueRun {
     /// Append-only JSONL beside `GateRetry.Ledger` and `BlockedTriage.Ledger`,
     /// for the same reason: the count has to survive a relaunch, or "one
     /// rescue per item" would reset every time the app restarted.
-    struct Ledger: Sendable, Equatable {
-        private(set) var entries: [Entry]
+    package struct Ledger: Sendable, Equatable {
+        package private(set) var entries: [Entry]
 
-        struct Entry: Codable, Sendable, Equatable {
-            let at: Date
-            let project: String
-            let itemID: String
+        package struct Entry: Codable, Sendable, Equatable {
+            package let at: Date
+            package let project: String
+            package let itemID: String
             /// `"rescued"` or `"failed"` — what the rescue run itself ended as.
-            let outcome: String
-            let reason: String
+            package let outcome: String
+            package let reason: String
+
+            /// The memberwise init, spelled out: a `package` type's synthesised one is
+            /// internal to the package, and the app constructs this.
+            package init(at: Date, project: String, itemID: String, outcome: String, reason: String) {
+                self.at = at
+                self.project = project
+                self.itemID = itemID
+                self.outcome = outcome
+                self.reason = reason
+            }
         }
 
-        init(entries: [Entry] = []) {
+        package init(entries: [Entry] = []) {
             self.entries = entries
         }
 
@@ -117,28 +128,28 @@ enum RescueRun {
         /// Canonicalised on both sides, so an entry recorded under the
         /// folder's other spelling still counts against the one-rescue cap —
         /// see `GateRetry.Ledger.attempts`.
-        func hasRescued(project key: String, itemID: String) -> Bool {
+        package func hasRescued(project key: String, itemID: String) -> Bool {
             let canonical = KiteloopProject.canonicalPath(key)
             return entries.contains {
                 KiteloopProject.canonicalPath($0.project) == canonical && $0.itemID == itemID
             }
         }
 
-        mutating func record(project: String, itemID: String, outcome: String, reason: String, at: Date = Date()) {
+        package mutating func record(project: String, itemID: String, outcome: String, reason: String, at: Date = Date()) {
             entries.append(Entry(at: at, project: project, itemID: itemID, outcome: outcome, reason: reason))
         }
 
         // MARK: Persistence
 
-        static func defaultURL(home: URL = KiteloopHome.url) -> URL {
+        package static func defaultURL(home: URL = KiteloopHome.url) -> URL {
             home.appending(path: ".kiteloop").appending(path: "rescue-run.jsonl")
         }
 
-        static func load(from url: URL) -> Ledger {
+        package static func load(from url: URL) -> Ledger {
             Ledger(entries: AtomicFileWriter.loadLines(from: url, as: Entry.self))
         }
 
-        static func append(_ entry: Entry, to url: URL) {
+        package static func append(_ entry: Entry, to url: URL) {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             guard let data = try? encoder.encode(entry),

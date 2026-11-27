@@ -1,6 +1,7 @@
 import KiteloopCore
 import XCTest
-@testable import Kiteloop
+@testable import KiteloopCore
+@testable import KiteloopAgents
 
 /// Coverage for the "waiting on you" badge's derivation — the rule that
 /// decides whether an agent's sidebar avatar gets the loud orange badge for an
@@ -14,13 +15,13 @@ final class AgentStateBadgeTests: XCTestCase {
     func testOnlyWaitingForHumanShowsBadge() {
         for state: Agent.AgentState in [.idle, .working, .crashed] {
             XCTAssertNil(
-                AgentAvatarView.waitingBadge(agentName: "Builder", isUnattended: false, state: state),
+                AgentStateBadge.waiting(agentName: "Builder", isUnattended: false, state: state),
                 "State \(state) should have no waiting badge"
             )
         }
 
         XCTAssertNotNil(
-            AgentAvatarView.waitingBadge(agentName: "Builder", isUnattended: false, state: .waitingForHuman)
+            AgentStateBadge.waiting(agentName: "Builder", isUnattended: false, state: .waitingForHuman)
         )
     }
 
@@ -32,7 +33,7 @@ final class AgentStateBadgeTests: XCTestCase {
     func testUnattendedAgentNeverShowsBadge() {
         for state: Agent.AgentState in [.idle, .working, .waitingForHuman, .crashed] {
             XCTAssertNil(
-                AgentAvatarView.waitingBadge(agentName: "Builder", isUnattended: true, state: state),
+                AgentStateBadge.waiting(agentName: "Builder", isUnattended: true, state: state),
                 "Unattended agent in state \(state) should have no waiting badge"
             )
         }
@@ -45,7 +46,7 @@ final class AgentStateBadgeTests: XCTestCase {
     /// uses a hand-raised symbol, distinct from the unattended indicator's bolt.
     func testWaitingBadgeContent() throws {
         let badge = try XCTUnwrap(
-            AgentAvatarView.waitingBadge(agentName: "Reviewer", isUnattended: false, state: .waitingForHuman)
+            AgentStateBadge.waiting(agentName: "Reviewer", isUnattended: false, state: .waitingForHuman)
         )
 
         XCTAssertEqual(badge.symbol, "hand.raised.fill")

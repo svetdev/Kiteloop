@@ -1,5 +1,6 @@
 import Foundation
-import KiteloopCore
+import KiteloopFoundation
+import KiteloopSettings
 
 /// The gate's retry half: whenever the project's base advances, a parked
 /// merge failure is not necessarily final — a conflict a sibling's landing
@@ -20,25 +21,25 @@ import KiteloopCore
 /// failing `verify:` on the merged tree says the work itself is wrong, and
 /// running the same command again changes nothing about it; retrying it would
 /// only spend the ceiling's attempts on an item that needs a person or a fix.
-enum GateRetry {
+package enum GateRetry {
 
     // MARK: - Signals
 
     /// What is known about one item sitting at the gate.
-    struct Signals: Sendable, Equatable {
-        let itemID: String
+    package struct Signals: Sendable, Equatable {
+        package let itemID: String
         /// The most recent merge attempt on record for this item — nil when
         /// none is, which reads as "never attempted" rather than as a
         /// failure. Read from `TaskMetricStore.mergeEvents`, which every
         /// merge attempt appends to whichever path made it: the run's own
         /// auto-merge, a human's `resolveGate`, or this loop's own retry.
-        let lastAttempt: Attempt?
+        package let lastAttempt: Attempt?
         /// How many times *this loop* has retried the item, read from
         /// `Ledger`. Lifetime, not per pass — a relaunch must not hand a
         /// fresh allowance to an item that already spent its ceiling.
-        let attemptsByThisLoop: Int
+        package let attemptsByThisLoop: Int
 
-        init(itemID: String, lastAttempt: Attempt? = nil, attemptsByThisLoop: Int = 0) {
+        package init(itemID: String, lastAttempt: Attempt? = nil, attemptsByThisLoop: Int = 0) {
             self.itemID = itemID
             self.lastAttempt = lastAttempt
             self.attemptsByThisLoop = attemptsByThisLoop
@@ -46,9 +47,16 @@ enum GateRetry {
     }
 
     /// One merge attempt, as `ItemMergeEvent` already holds it.
-    struct Attempt: Sendable, Equatable {
-        let merged: Bool
-        let reason: String?
+    package struct Attempt: Sendable, Equatable {
+        package let merged: Bool
+        package let reason: String?
+
+        /// The memberwise init, spelled out: a `package` type's synthesised one is
+        /// internal to the package, and the app constructs this.
+        package init(merged: Bool, reason: String?) {
+            self.merged = merged
+            self.reason = reason
+        }
     }
 
     // MARK: - What went wrong
@@ -56,7 +64,7 @@ enum GateRetry {
     /// The class of a failed attempt's reason — the whole retry/exclude
     /// boundary. See the type comment for why only one of these is
     /// re-runnable.
-    enum Failure: Equatable, Sendable {
+    package enum Failure: Equatable, Sendable {
         /// A content conflict, or a race the base moving caused (a
         /// fast-forward or a compare-and-swap that lost) — see
         /// `WorktreeManager.conflictRefusal`, `.fastForwardCheckout` and
@@ -70,7 +78,7 @@ enum GateRetry {
         /// unreadable repo) — not what this loop exists to recover from.
         case other
 
-        var phrase: String {
+        package var phrase: String {
             switch self {
             case .conflictOrRace: return "a merge conflict or a base race"
             case .verifyRed: return "the merged tree's own verify failing"
@@ -91,7 +99,7 @@ enum GateRetry {
     /// `scripts/kiteloop-verify.py`), which the bare word would have misread
     /// as the one class this loop must never retry. An empty or missing
     /// reason answers `.other` — there is nothing here to read as a conflict.
-    static func failure(of reason: String?) -> Failure {
+    package static func failure(of reason: String?) -> Failure {
         let text = (reason ?? "").lowercased()
         guard !text.isEmpty else { return .other }
         if text.contains("merge conflict") || text.contains("fast-forward")
@@ -102,22 +110,22 @@ enum GateRetry {
 
     // MARK: - Policy
 
-    struct Policy: Sendable, Equatable {
+    package struct Policy: Sendable, Equatable {
         /// How many times this loop may retry one item before it escalates to
         /// a human instead. Lifetime, per `Ledger` — see `Signals`.
-        var maxAttempts: Int
+        package var maxAttempts: Int
 
-        init(maxAttempts: Int = 3) { self.maxAttempts = maxAttempts }
+        package init(maxAttempts: Int = 3) { self.maxAttempts = maxAttempts }
 
-        static let `default` = Policy()
+        package static let `default` = Policy()
 
         /// A negative ceiling reads as "never retry" rather than as an error.
-        var sanitized: Policy { Policy(maxAttempts: max(0, maxAttempts)) }
+        package var sanitized: Policy { Policy(maxAttempts: max(0, maxAttempts)) }
     }
 
     // MARK: - Disposition
 
-    enum Disposition: Sendable, Equatable {
+    package enum Disposition: Sendable, Equatable {
         /// Worth another `resolveGate(approve: true, …)`.
         case retry
         /// Nothing to act on **yet**, and nothing to say about it: either no
@@ -134,10 +142,17 @@ enum GateRetry {
         case exclude(reason: String)
     }
 
-    struct Verdict: Sendable, Equatable, Identifiable {
-        let itemID: String
-        let disposition: Disposition
-        var id: String { itemID }
+    package struct Verdict: Sendable, Equatable, Identifiable {
+        package let itemID: String
+        package let disposition: Disposition
+        package var id: String { itemID }
+
+        /// The memberwise init, spelled out: a `package` type's synthesised one is
+        /// internal to the package, and the app constructs this.
+        package init(itemID: String, disposition: Disposition) {
+            self.itemID = itemID
+            self.disposition = disposition
+        }
     }
 
     /// Read one item's record into a disposition.
@@ -160,7 +175,7 @@ enum GateRetry {
     ///      trigger, and nothing here knows that it won't.
     ///   3. **The lifetime ceiling** — checked last because it only ever
     ///      bounds a retry, and only a retry-eligible failure gets this far.
-    static func classify(_ signals: Signals, policy: Policy = .default) -> Verdict {
+    package static func classify(_ signals: Signals, policy: Policy = .default) -> Verdict {
         let sane = policy.sanitized
 
         guard let last = signals.lastAttempt, !last.merged else {
@@ -195,23 +210,33 @@ enum GateRetry {
     /// Append-only JSONL, following `BlockedTriage.Ledger`: the count has to
     /// survive a relaunch, or the ceiling would reset every time the app
     /// started and the loop would retry the same doomed merge forever.
-    struct Ledger: Sendable, Equatable {
-        private(set) var entries: [Entry]
+    package struct Ledger: Sendable, Equatable {
+        package private(set) var entries: [Entry]
 
-        struct Entry: Codable, Sendable, Equatable {
-            let at: Date
-            let project: String
-            let itemID: String
+        package struct Entry: Codable, Sendable, Equatable {
+            package let at: Date
+            package let project: String
+            package let itemID: String
             /// `retry` for an attempt this loop made (landed or not),
             /// `excluded` for a disposition that stopped without one.
-            let disposition: String
-            let reason: String
+            package let disposition: String
+            package let reason: String
 
-            static let retryDisposition = "retry"
-            static let excludedDisposition = "excluded"
+            package static let retryDisposition = "retry"
+            package static let excludedDisposition = "excluded"
+
+            /// The memberwise init, spelled out: a `package` type's synthesised one is
+            /// internal to the package, and the app constructs this.
+            package init(at: Date, project: String, itemID: String, disposition: String, reason: String) {
+                self.at = at
+                self.project = project
+                self.itemID = itemID
+                self.disposition = disposition
+                self.reason = reason
+            }
         }
 
-        init(entries: [Entry] = []) {
+        package init(entries: [Entry] = []) {
             self.entries = entries
         }
 
@@ -221,7 +246,7 @@ enum GateRetry {
         /// reader of a project-keyed ledger is (`TaskMetricStore.latestApproval`,
         /// `EscapedDefectReader.read`): an entry recorded under the folder's
         /// other spelling still counts against the same ceiling.
-        func attempts(project key: String, itemID: String) -> Int {
+        package func attempts(project key: String, itemID: String) -> Int {
             let canonical = KiteloopProject.canonicalPath(key)
             return entries.filter {
                 KiteloopProject.canonicalPath($0.project) == canonical
@@ -232,7 +257,7 @@ enum GateRetry {
         /// Whether this loop has already excluded the item and said so — the
         /// dedup that keeps a permanently-excluded item from getting a fresh
         /// `## Notes` line on every trigger.
-        func isExcluded(project key: String, itemID: String) -> Bool {
+        package func isExcluded(project key: String, itemID: String) -> Bool {
             let canonical = KiteloopProject.canonicalPath(key)
             return entries.contains {
                 KiteloopProject.canonicalPath($0.project) == canonical
@@ -245,7 +270,7 @@ enum GateRetry {
         /// `BlockedTriage.Ledger.record` also takes one, so one call covers
         /// both cases the caller already builds the matching `Entry` for
         /// when it also appends to disk.
-        mutating func record(project: String, itemID: String, disposition: String,
+        package mutating func record(project: String, itemID: String, disposition: String,
                              reason: String, at: Date = Date()) {
             entries.append(Entry(at: at, project: project, itemID: itemID,
                                  disposition: disposition, reason: reason))
@@ -253,7 +278,7 @@ enum GateRetry {
 
         // MARK: Persistence
 
-        static func defaultURL(home: URL = KiteloopHome.url) -> URL {
+        package static func defaultURL(home: URL = KiteloopHome.url) -> URL {
             home.appending(path: ".kiteloop").appending(path: "gate-retry.jsonl")
         }
 
@@ -262,11 +287,11 @@ enum GateRetry {
         /// `QueueRefill.Ledger` also keep. A corrupt line is skipped rather
         /// than failing the load: a half-written record must not reset every
         /// item's attempt count.
-        static func load(from url: URL) -> Ledger {
+        package static func load(from url: URL) -> Ledger {
             Ledger(entries: AtomicFileWriter.loadLines(from: url, as: Entry.self))
         }
 
-        static func append(_ entry: Entry, to url: URL) {
+        package static func append(_ entry: Entry, to url: URL) {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             guard let data = try? encoder.encode(entry),

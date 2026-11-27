@@ -1,6 +1,7 @@
 import KiteloopCore
 import XCTest
-@testable import Kiteloop
+@testable import KiteloopCore
+@testable import KiteloopAgents
 
 final class PendingAgentLaunchTests: XCTestCase {
 

@@ -1,6 +1,7 @@
 import XCTest
 import KiteloopCore
-@testable import Kiteloop
+@testable import KiteloopCore
+@testable import KiteloopAgents
 
 final class SubscriptionEngineTests: XCTestCase {
     private var tempDir: URL!

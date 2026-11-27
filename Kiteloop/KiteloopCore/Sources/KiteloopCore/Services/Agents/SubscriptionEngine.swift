@@ -1,28 +1,27 @@
 import Foundation
-import KiteloopCore
 
-protocol SubscriptionEngineProtocol: Sendable {
+package protocol SubscriptionEngineProtocol: Sendable {
     func start(agents: [Agent]) async
     func startWatching(_ agent: Agent) async
     func stopWatching(agentID: String) async
     func stop() async
 }
 
-actor SubscriptionEngine: SubscriptionEngineProtocol {
+package actor SubscriptionEngine: SubscriptionEngineProtocol {
     private let eventBus: EventBusProtocol
     private var watchTasks: [String: Task<Void, Never>] = [:]
     private var triggerHandler: (@Sendable (String, KiteloopEvent) async -> Void)?
 
-    init(eventBus: EventBusProtocol, triggerHandler: (@Sendable (String, KiteloopEvent) async -> Void)? = nil) {
+    package init(eventBus: EventBusProtocol, triggerHandler: (@Sendable (String, KiteloopEvent) async -> Void)? = nil) {
         self.eventBus = eventBus
         self.triggerHandler = triggerHandler
     }
 
-    func setTriggerHandler(_ handler: @escaping @Sendable (String, KiteloopEvent) async -> Void) {
+    package func setTriggerHandler(_ handler: @escaping @Sendable (String, KiteloopEvent) async -> Void) {
         self.triggerHandler = handler
     }
 
-    func start(agents: [Agent]) {
+    package func start(agents: [Agent]) {
         for agent in agents where !agent.subscriptions.isEmpty {
             startWatching(agent)
         }
@@ -32,7 +31,7 @@ actor SubscriptionEngine: SubscriptionEngineProtocol {
     /// its id. This is what makes an agent hired into a live project subscribed
     /// from the moment it joins: `start(agents:)` runs once, as the project
     /// opens, so every later arrival comes through here instead.
-    func startWatching(_ agent: Agent) {
+    package func startWatching(_ agent: Agent) {
         let types = Set(agent.subscriptions.compactMap { KiteloopEvent.EventType(rawValue: $0) })
         guard !types.isEmpty else { return }
 
@@ -60,7 +59,7 @@ actor SubscriptionEngine: SubscriptionEngineProtocol {
 
     /// Stops watching an agent that has left: cancels its task and drops its
     /// subscription from the bus, so neither outlives the agent.
-    func stopWatching(agentID: String) async {
+    package func stopWatching(agentID: String) async {
         watchTasks.removeValue(forKey: agentID)?.cancel()
         await eventBus.unsubscribe(agentID: agentID)
     }
@@ -72,7 +71,7 @@ actor SubscriptionEngine: SubscriptionEngineProtocol {
     /// strongly references and the `EventBus` behind it all outlive the closed
     /// project. It all goes with them, so a later `start(agents:)` on the same
     /// engine subscribes afresh rather than carrying anything over.
-    func stop() async {
+    package func stop() async {
         let watched = Array(watchTasks.keys)
         for (_, task) in watchTasks {
             task.cancel()

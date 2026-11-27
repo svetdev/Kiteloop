@@ -1,4 +1,3 @@
-import KiteloopCore
 import Foundation
 
 /// A worker's turn can end with the Agent tool's async-launch acknowledgement
@@ -13,19 +12,19 @@ import Foundation
 /// only thing worth checking at a turn's end is whether *that* turn itself
 /// made a launch nobody has answered for yet; a turn that doesn't is treated
 /// as the report, whatever it says.
-enum PendingAgentLaunch {
+package enum PendingAgentLaunch {
     /// The exact text the CLI's Agent/Task tool answers with the instant an
     /// async launch is accepted, before the subagent has done anything.
-    static let launchPrefix = "Async agent launched successfully."
+    package static let launchPrefix = "Async agent launched successfully."
 
     /// Tool names the CLI uses for the same async-launch tool — `Task` is the
     /// alias `ToolCallLabel` already documents alongside `Agent`.
-    static let toolNames: Set<String> = ["Agent", "Task"]
+    package static let toolNames: Set<String> = ["Agent", "Task"]
 
     /// True when a tool result is the launch acknowledgement itself, not the
     /// subagent's eventual answer — `toolName` is the matching `.toolUse`'s
     /// name, already resolved by the caller before the pairing is lost.
-    static func isLaunchAcknowledgement(toolName: String?, output: String) -> Bool {
+    package static func isLaunchAcknowledgement(toolName: String?, output: String) -> Bool {
         guard let toolName, toolNames.contains(toolName) else { return false }
         return output.hasPrefix(launchPrefix)
     }
