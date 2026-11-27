@@ -765,21 +765,8 @@ final class CoordinatorQueueRefill {
         guard !decision.targets.isEmpty else {
             return finish(.held(decision.hold ?? .noEligibleProject), at: now)
         }
-        // The futility hold, honored only for the timer's own passes — a human
-        // who *named* the project is overriding it, and that override plus a
-        // resulting success is one of the release paths. Each held target is
-        // recorded as its own held pass, so "why was nothing groomed for X"
-        // stays answerable from the history.
-        var targets = decision.targets
-        if honorHolds {
-            let held = targets.filter { (futileStreaks[$0.project] ?? 0) >= Self.futileHoldThreshold }
-            for target in held {
-                finish(.held(.groomingHeld(project: target.project,
-                                           streak: futileStreaks[target.project] ?? 0)), at: now)
-            }
-            targets.removeAll { target in held.contains { $0.project == target.project } }
-            guard !targets.isEmpty else { return lastOutcome ?? .disabled }
-        }
+        let targets = honorHolds ? holdingFutile(decision.targets, at: now) : decision.targets
+        guard !targets.isEmpty else { return lastOutcome ?? .disabled }
         // Resolved before the pass starts, so a project closed since the snapshot
         // is dropped rather than taking the pass down with it.
         let servable = targets.compactMap { target -> Served? in
@@ -798,37 +785,67 @@ final class CoordinatorQueueRefill {
         // its twelve passes back.
         record(PassLedger.Entry(at: now, event: .passStarted, project: first.target.project))
 
-        let deadline = passDeadline
         let (endings, report) = AsyncStream<PassOutcome?>.makeStream()
-        let work = Task { [weak self] in
-            guard let self else { return }
-            for (index, next) in servable.enumerated() {
-                // The flag first: a pass ended under it must write nothing more.
-                guard self.isRunning(pass) else { break }
-                // Then the money. The first project is already paid for by the
-                // gate `decidePass` ran, but each one after it drafts on spend
-                // the earlier ones have since booked, and a ceiling checked only
-                // at the top of a pass would let one pass overrun it by the whole
-                // width of the fleet.
-                if index > 0, self.budget.rolled(to: now).spendExhaustionReason != nil { break }
-                self.retarget(pass, to: next.target.project)
-                report.yield(await self.groom(pass: pass, target: next.target, entry: next.entry,
-                                              backlog: next.backlog,
-                                              globalConfigStore: globalConfigStore,
-                                              runtimeFactory: runtimeFactory, now: now))
-            }
+        passWork = Task { [weak self] in
+            await self?.serve(servable, in: pass, globalConfigStore: globalConfigStore,
+                              runtimeFactory: runtimeFactory, now: now) { report.yield($0) }
             report.finish()
         }
-        passWork = work
+        return await recordEndings(of: pass, endings: endings, now: now) { report.yield(nil) }
+    }
+
+    /// The targets a pass may serve once the futility hold has had its say.
+    /// The hold is honored only for the timer's own passes — a human who
+    /// *named* the project is overriding it, and that override plus a
+    /// resulting success is one of the release paths. Each held target is
+    /// recorded as its own held pass, so "why was nothing groomed for X"
+    /// stays answerable from the history.
+    private func holdingFutile(_ targets: [QueueRefill.Target], at now: Date) -> [QueueRefill.Target] {
+        let held = targets.filter { (futileStreaks[$0.project] ?? 0) >= Self.futileHoldThreshold }
+        for target in held {
+            finish(.held(.groomingHeld(project: target.project,
+                                       streak: futileStreaks[target.project] ?? 0)), at: now)
+        }
+        return targets.filter { target in !held.contains { $0.project == target.project } }
+    }
+
+    /// Grooms each project of a pass in turn, reporting each one's outcome as
+    /// it lands, until the pass is ended or the money runs out.
+    private func serve(_ servable: [Served], in pass: InFlightPass,
+                       globalConfigStore: GlobalConfigStore,
+                       runtimeFactory: @escaping () -> any AgentRuntime,
+                       now: Date, report: (PassOutcome) -> Void) async {
+        for (index, next) in servable.enumerated() {
+            // The flag first: a pass ended under it must write nothing more.
+            guard isRunning(pass) else { break }
+            // Then the money. The first project is already paid for by the
+            // gate `decidePass` ran, but each one after it drafts on spend
+            // the earlier ones have since booked, and a ceiling checked only
+            // at the top of a pass would let one pass overrun it by the whole
+            // width of the fleet.
+            if index > 0, budget.rolled(to: now).spendExhaustionReason != nil { break }
+            retarget(pass, to: next.target.project)
+            report(await groom(pass: pass, target: next.target, entry: next.entry,
+                               backlog: next.backlog,
+                               globalConfigStore: globalConfigStore,
+                               runtimeFactory: runtimeFactory, now: now))
+        }
+    }
+
+    /// Records a pass's endings as they land and ends it: one value per
+    /// project served, `nil` inside the optional being the watchdog, which
+    /// `expire` sends at the pass's deadline. Each is recorded as it lands
+    /// rather than at the end, so a pass ended halfway still says what the
+    /// projects before it got.
+    private func recordEndings(of pass: InFlightPass, endings: AsyncStream<PassOutcome?>, now: Date,
+                        expire: @escaping @Sendable () -> Void) async -> PassOutcome {
+        let deadline = passDeadline
         let watchdog = Task {
             try? await Task.sleep(for: .seconds(deadline))
-            report.yield(nil)
+            expire()
         }
         defer { watchdog.cancel() }
 
-        // One value per project served; `nil` inside the optional is the
-        // watchdog. Each is recorded as it lands rather than at the end, so a
-        // pass ended halfway still says what the projects before it got.
         var recorded = 0
         for await ending in endings {
             guard let outcome = ending else {
