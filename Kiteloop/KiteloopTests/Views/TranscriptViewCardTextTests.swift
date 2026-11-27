@@ -45,4 +45,49 @@ final class TranscriptViewCardTextTests: XCTestCase {
 
         XCTAssertNil(TranscriptView.cardText(for: request))
     }
+
+    func testAToolResultShowsItsFirstLineWithAnythingOnItCutToOneLine() {
+        XCTAssertEqual(TranscriptView.resultPreview("\n   \nfirst real line\nsecond"), "first real line")
+        XCTAssertEqual(TranscriptView.resultPreview(""), "")
+        XCTAssertEqual(TranscriptView.resultPreview(String(repeating: "x", count: 200)).count, 80)
+    }
+
+    @MainActor
+    func testEachKindOfMessageRendersAsItsOwnLine() {
+        func message(_ sender: Message.Sender, _ content: Message.Content) -> Message {
+            Message(id: UUID(), timestamp: Date(), sender: sender, content: content)
+        }
+        let messages: [Message] = [
+            message(.human, .text("Ship it?")),
+            message(.agent("Builder"), .text("Yes.")),
+            message(.agent("Builder"), .thinking("weighing the options")),
+            .toolCall(.init(id: "c1", name: "Bash", input: #"{"command": "ls"}"#), agent: "Builder"),
+            .toolCall(.init(id: "c2", name: "Mystery", input: "not json"), agent: "Builder"),
+            .toolResult(.init(id: "r1", toolCallID: "c1", output: "\nREADME.md\nmore"), agent: "Builder"),
+            message(.system, .text("Session restarted")),
+            message(.system, .systemEvent(.init(kind: .compaction, detail: "Context compacted"))),
+            message(.system, .error("The CLI exited")),
+            message(.agent("Builder"), .image(Data())),
+        ]
+
+        let text = TranscriptView(messages: messages).renderTranscript(isDark: false).string
+
+        XCTAssertEqual(text, """
+        You:
+        Ship it?
+
+        Builder:
+        Yes.
+
+        💭 weighing the options
+        ⚙ Bash  ls
+        ⚙ Mystery
+        ✓ README.md
+        Session restarted
+        ── ⚗️ Context compacted ──
+        The CLI exited
+        [Image]
+
+        """)
+    }
 }

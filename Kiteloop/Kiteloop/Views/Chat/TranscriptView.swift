@@ -48,126 +48,104 @@ struct TranscriptView: NSViewRepresentable {
         coordinator.markdownCache.prune(keeping: messages.map(\.id))
         var view = self
         view.markdownCache = coordinator.markdownCache
-        return view.renderTranscript()
+        return view.renderTranscript(isDark: colorScheme == .dark)
     }
 
-    private func renderTranscript() -> NSAttributedString {
-        let isDark = colorScheme == .dark
+    /// Every message as one attributed string, in `transcriptOrder`. Takes
+    /// the appearance as a value, so it renders without a view hierarchy.
+    func renderTranscript(isDark: Bool) -> NSAttributedString {
         let result = NSMutableAttributedString()
-
-        // Fonts
-        let bodyFont = NSFont.systemFont(ofSize: 14)
-        let monoFont = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
-        let boldFont = NSFont.systemFont(ofSize: 14, weight: .bold)
-
-        // Colors
-        let dimColor = NSColor.secondaryLabelColor
-        let toolColor = NSColor.tertiaryLabelColor
-        let senderColor = NSColor.systemBlue
-        let errorColor = NSColor.systemRed
-        let systemColor = NSColor.systemOrange
-
         for entry in Self.transcriptOrder(messages) {
             let message = entry.message, start = result.length
-            switch (message.sender, message.content) {
-
-            // ── Human text ──────────────────────────────────────────────────
-            case (.human, .text(let t)):
-                // Bold "You:" in blue
-                result.append(NSAttributedString(string: "You:", attributes: [
-                    .font: boldFont,
-                    .foregroundColor: senderColor
-                ]))
-                result.append(NSAttributedString(string: "\n", attributes: [.font: bodyFont]))
-                // Plain body text
-                result.append(NSAttributedString(string: t, attributes: [
-                    .font: bodyFont,
-                    .foregroundColor: NSColor.labelColor
-                ]))
-                result.append(NSAttributedString(string: "\n\n", attributes: [.font: bodyFont]))
-
-            // ── Agent text ──────────────────────────────────────────────────
-            case (.agent(let name), .text(let t)):
-                // Bold "{Name}:" in blue
-                result.append(NSAttributedString(string: "\(name):", attributes: [
-                    .font: boldFont,
-                    .foregroundColor: senderColor
-                ]))
-                result.append(NSAttributedString(string: "\n", attributes: [.font: bodyFont]))
-                // Markdown-rendered body
-                result.append(markdown(t, forMessage: message.id, isDark: isDark))
-                result.append(NSAttributedString(string: "\n\n", attributes: [.font: bodyFont]))
-
-            // ── Agent thinking ──────────────────────────────────────────────
-            case (.agent, .thinking(let t)):
-                let preview = Self.thinkingPreview(t, estimatedTokens: message.thinkingTokenEstimate)
-                result.append(NSAttributedString(string: "💭 \(preview)\n", attributes: [
-                    .font: monoFont,
-                    .foregroundColor: dimColor
-                ]))
-
-            // ── Tool call ────────────────────────────────────────────────────
-            case (_, .toolCall(let call)):
-                let summary = toolSummary(call.input, tool: call.name)
-                let line = summary.isEmpty
-                    ? "⚙ \(call.name)\n"
-                    : "⚙ \(call.name)  \(summary)\n"
-                result.append(NSAttributedString(string: line, attributes: [
-                    .font: monoFont,
-                    .foregroundColor: toolColor
-                ]))
-
-            // ── Tool result ──────────────────────────────────────────────────
-            case (_, .toolResult(let res)):
-                let firstLine = res.output
-                    .components(separatedBy: "\n")
-                    .first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) ?? ""
-                let preview = String(firstLine.prefix(80))
-                result.append(NSAttributedString(string: "✓ \(preview)\n", attributes: [
-                    .font: monoFont,
-                    .foregroundColor: toolColor
-                ]))
-
-            // ── System text ──────────────────────────────────────────────────
-            case (.system, .text(let t)):
-                let italicFont = NSFontManager.shared.convert(
-                    NSFont.systemFont(ofSize: 13),
-                    toHaveTrait: .italicFontMask
-                )
-                result.append(NSAttributedString(string: "\(t)\n", attributes: [
-                    .font: italicFont,
-                    .foregroundColor: systemColor
-                ]))
-
-            // ── System event divider ────────────────────────────────────────
-            case (_, .systemEvent(let event)):
-                result.append(NSAttributedString(string: Self.dividerLine(for: event), attributes: [
-                    .font: monoFont,
-                    .foregroundColor: dimColor
-                ]))
-
-            // ── Error ────────────────────────────────────────────────────────
-            case (_, .error(let msg)):
-                result.append(NSAttributedString(string: "\(msg)\n", attributes: [
-                    .font: bodyFont,
-                    .foregroundColor: errorColor
-                ]))
-
-            // ── Image ─────────────────────────────────────────────────────────
-            case (_, .image):
-                result.append(NSAttributedString(string: "[Image]\n", attributes: [
-                    .font: monoFont,
-                    .foregroundColor: dimColor
-                ]))
-
-            // ── Cards: a plan or a question; the rest is skipped ─────────────
-            default:
+            if let piece = speech(message, isDark: isDark) ?? trace(message) {
+                result.append(piece)
+            } else {
+                // Cards: a plan or a question; the rest is skipped.
                 appendCardText(of: message, to: result, isDark: isDark)
             }
             Self.indent(result, from: start, depth: entry.depth)
         }
-
         return result
+    }
+
+    /// The transcript's fonts and colors, and one run of text in them.
+    @MainActor private enum Style {
+        static let body = NSFont.systemFont(ofSize: 14)
+        static let mono = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        static let bold = NSFont.systemFont(ofSize: 14, weight: .bold)
+        static var italic: NSFont {
+            NSFontManager.shared.convert(NSFont.systemFont(ofSize: 13), toHaveTrait: .italicFontMask)
+        }
+
+        static let dim = NSColor.secondaryLabelColor
+        static let tool = NSColor.tertiaryLabelColor
+        static let sender = NSColor.systemBlue
+        static let error = NSColor.systemRed
+        static let system = NSColor.systemOrange
+
+        static func run(_ text: String, _ font: NSFont, _ color: NSColor? = nil) -> NSAttributedString {
+            var attributes: [NSAttributedString.Key: Any] = [.font: font]
+            if let color { attributes[.foregroundColor] = color }
+            return NSAttributedString(string: text, attributes: attributes)
+        }
+    }
+
+    /// What somebody said — the person, an agent, an agent thinking, or the
+    /// app — or nil for a message that is not speech.
+    private func speech(_ message: Message, isDark: Bool) -> NSAttributedString? {
+        switch (message.sender, message.content) {
+        case (.human, .text(let text)):
+            return Self.turn(of: "You", saying: Style.run(text, Style.body, .labelColor))
+        case (.agent(let name), .text(let text)):
+            return Self.turn(of: name, saying: markdown(text, forMessage: message.id, isDark: isDark))
+        case (.agent, .thinking(let text)):
+            let preview = Self.thinkingPreview(text, estimatedTokens: message.thinkingTokenEstimate)
+            return Style.run("💭 \(preview)\n", Style.mono, Style.dim)
+        case (.system, .text(let text)):
+            return Style.run("\(text)\n", Style.italic, Style.system)
+        default:
+            return nil
+        }
+    }
+
+    /// A speaker's name in bold blue on its own line, what they said, and a
+    /// blank line after.
+    private static func turn(of name: String, saying body: NSAttributedString) -> NSAttributedString {
+        let turn = NSMutableAttributedString(attributedString: Style.run("\(name):", Style.bold, Style.sender))
+        turn.append(Style.run("\n", Style.body))
+        turn.append(body)
+        turn.append(Style.run("\n\n", Style.body))
+        return turn
+    }
+
+    /// The one line a tool call, its result, a system event, an error or an
+    /// image gets, or nil for a message that is none of those.
+    private func trace(_ message: Message) -> NSAttributedString? {
+        switch message.content {
+        case .toolCall(let call):
+            let summary = toolSummary(call.input, tool: call.name)
+            return Style.run(summary.isEmpty ? "⚙ \(call.name)\n" : "⚙ \(call.name)  \(summary)\n", Style.mono, Style.tool)
+        case .toolResult(let result):
+            return Style.run("✓ \(Self.resultPreview(result.output))\n", Style.mono, Style.tool)
+        case .systemEvent(let event):
+            return Style.run(Self.dividerLine(for: event), Style.mono, Style.dim)
+        case .error(let text):
+            return Style.run("\(text)\n", Style.body, Style.error)
+        case .image:
+            return Style.run("[Image]\n", Style.mono, Style.dim)
+        default:
+            return nil
+        }
+    }
+
+    /// How much of a tool's output one line shows.
+    private static let resultPreviewLength = 80
+
+    /// A tool result's first line with anything on it, cut to fit one line.
+    static func resultPreview(_ output: String) -> String {
+        let firstLine = output.components(separatedBy: "\n")
+            .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+        return String(firstLine.prefix(resultPreviewLength))
     }
 
     /// `── ⚗️ Context compacted ──`: a system event's divider line.
