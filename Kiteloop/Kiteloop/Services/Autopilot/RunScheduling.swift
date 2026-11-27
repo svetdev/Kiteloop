@@ -612,74 +612,97 @@ enum RunScheduling {
             return .hold(.budgetExhausted(refusal.eventReason))
         }
 
+        let willing: [PortfolioSnapshot.Project]
+        switch willingProjects(in: portfolio, startingPaths: startingPaths) {
+        case .failure(let hold): return .hold(hold.reason)
+        case .success(let projects): willing = projects
+        }
+        let free: [PortfolioSnapshot.Project]
+        switch unblocked(willing, holds: holds, projectBudgets: projectBudgets,
+                         spendBudgetRefusals: spendBudgetRefusals, queueRefillPolicy: queueRefillPolicy) {
+        case .failure(let hold): return .hold(hold.reason)
+        case .success(let projects): free = projects
+        }
+        return pick(from: free, refusedItems: refusedItems, idleSince: idleSince, now: now)
+    }
+
+    /// A step's refusal: the whole tick holds, for this reason.
+    private struct Held: Error { let reason: Hold }
+
+    /// The projects that could and would take a run right now: able to run,
+    /// opted in, and not already busy.
+    private static func willingProjects(in portfolio: PortfolioSnapshot,
+                                        startingPaths: Set<String>) -> Result<[PortfolioSnapshot.Project], Held> {
         let capable = portfolio.selectableProjects.filter(\.autopilotReady)
-        guard !capable.isEmpty else { return .hold(.noEligibleProject) }
+        guard !capable.isEmpty else { return .failure(Held(reason: .noEligibleProject)) }
 
         // Consent, after capability: a worker and reviewer make a project able
         // to run, and only its own opt-in makes it run unattended.
         let eligible = capable.filter(\.autonomousWorkEnabled)
-        guard !eligible.isEmpty else { return .hold(.noProjectOptedIn) }
+        guard !eligible.isEmpty else { return .failure(Held(reason: .noProjectOptedIn)) }
 
         let idle = idleProjects(eligible, startingPaths: startingPaths)
-        guard !idle.isEmpty else { return .hold(.allBusy) }
+        guard !idle.isEmpty else { return .failure(Held(reason: .allBusy)) }
+        return .success(idle)
+    }
 
-        // Each project's own hold, asked one project at a time for exactly the
-        // reason the ceilings below are: a project holding on its own failures
-        // must not cost a quiet one its night.
-        var heldReasons: [String] = []
-        let unheld = idle.filter { project in
-            guard let hold = holds.hold(atPath: project.path) else { return true }
-            heldReasons.append(hold.reason)
-            return false
-        }
-        guard !unheld.isEmpty else { return .hold(.projectHeld(heldReasons.joined(separator: "; "))) }
+    /// The projects nothing of their own stands in the way of: no hold, no
+    /// spent ceiling, no full approval gate. Each rule is asked one project at
+    /// a time, and skips the projects it refuses rather than refusing the
+    /// tick — a project holding on its own failures, over its own allowance,
+    /// or stuck behind a person who cannot keep up must not cost a quiet one
+    /// its night. Only when a rule refuses every project left does the tick
+    /// hold, naming each project's reason.
+    private static func unblocked(_ idle: [PortfolioSnapshot.Project], holds: Holds,
+                                  projectBudgets: [String: DailyBudget], spendBudgetRefusals: [String: String],
+                                  queueRefillPolicy: QueueRefill.Policy) -> Result<[PortfolioSnapshot.Project], Held> {
+        let unheld = sift(idle) { holds.hold(atPath: $0.path)?.reason }
+        guard !unheld.passed.isEmpty else { return .failure(Held(reason: .projectHeld(unheld.reasons))) }
 
-        // Each project's own ceiling, asked one project at a time. Skipping the
-        // exhausted ones rather than refusing the whole tick is the point: with
-        // one busy project over its allowance and a quiet one under it, the
-        // quiet one still gets its night.
-        var projectRefusals: [String] = []
-        let affordable = unheld.filter { project in
-            guard let reason = budgetRefusal(of: project.path, projectBudgets: projectBudgets,
-                                             spendBudgetRefusals: spendBudgetRefusals) else { return true }
-            projectRefusals.append(reason)
-            return false
+        let affordable = sift(unheld.passed) {
+            budgetRefusal(of: $0.path, projectBudgets: projectBudgets, spendBudgetRefusals: spendBudgetRefusals)
         }
-        guard !affordable.isEmpty else {
-            return .hold(.budgetExhausted(projectRefusals.joined(separator: "; ")))
-        }
+        guard !affordable.passed.isEmpty else { return .failure(Held(reason: .budgetExhausted(affordable.reasons))) }
 
-        // Each project's own approval gate, asked one project at a time for the
-        // same reason the budget above is: a project stuck behind a person who
-        // cannot keep up must not cost a quiet one its start. The ready floor
-        // already bounds how much the Planner keeps ready, so it bounds how
-        // much may pile up unlooked-at too — a project whose own autopilot
-        // clears its gate (`approveReviewPassedRuns` on) is never held here.
-        var gateReasons: [String] = []
-        let gateOpen = affordable.filter { project in
-            guard let detail = Self.gateFullDetail(
-                project: project.name, awaitingApproval: project.count(.awaitingApproval),
-                approveReviewPassedRuns: project.approveReviewPassedRuns,
-                policy: queueRefillPolicy) else { return true }
-            gateReasons.append(detail)
-            return false
+        // The ready floor already bounds how much the Planner keeps ready, so
+        // it bounds how much may pile up unlooked-at too — a project whose own
+        // autopilot clears its gate (`approveReviewPassedRuns` on) is never
+        // held here.
+        let gateOpen = sift(affordable.passed) {
+            gateFullDetail(project: $0.name, awaitingApproval: $0.count(.awaitingApproval),
+                           approveReviewPassedRuns: $0.approveReviewPassedRuns, policy: queueRefillPolicy)
         }
-        guard !gateOpen.isEmpty else {
-            return .hold(.gateFull(gateReasons.joined(separator: "; ")))
+        guard !gateOpen.passed.isEmpty else { return .failure(Held(reason: .gateFull(gateOpen.reasons))) }
+        return .success(gateOpen.passed)
+    }
+
+    /// The projects `refusal` lets through, in their order, and the reasons it
+    /// gave for the rest, joined as a hold reports them.
+    private static func sift(_ projects: [PortfolioSnapshot.Project],
+                             by refusal: (PortfolioSnapshot.Project) -> String?) -> (passed: [PortfolioSnapshot.Project], reasons: String) {
+        var passed: [PortfolioSnapshot.Project] = []
+        var reasons: [String] = []
+        for project in projects {
+            if let reason = refusal(project) { reasons.append(reason) } else { passed.append(project) }
         }
+        return (passed, reasons.joined(separator: "; "))
+    }
 
-        // A start needs an item to name, not just a count: the snapshot's ready
-        // sample is what the autopilot would be handed, so a project whose
-        // sample is empty has nothing this can start even if it counts some.
-        var pool = gateOpen.filter { !$0.readyItems.items.isEmpty }
-        guard !pool.isEmpty else { return .hold(.nothingRunnable) }
-
-        // Walk projects in preference order, and within each take the first
-        // ready item that isn't a standing refusal — so a refused item A never
-        // shadows a runnable item B, whether B is later in the same project's
-        // queue or the next project over. A project whose whole sample is
-        // refused is dropped from the pool and the next preferred one is asked
-        // instead, exactly as if that project had had no ready items at all.
+    /// The item to start, from the projects free to take one.
+    ///
+    /// A start needs an item to name, not just a count: the snapshot's ready
+    /// sample is what the autopilot would be handed, so a project whose
+    /// sample is empty has nothing this can start even if it counts some.
+    ///
+    /// Projects are walked in preference order, and within each the first
+    /// ready item that isn't a standing refusal is taken — so a refused item A
+    /// never shadows a runnable item B, whether B is later in the same
+    /// project's queue or the next project over. A project whose whole sample
+    /// is refused is dropped from the pool and the next preferred one is asked
+    /// instead, exactly as if that project had had no ready items at all.
+    private static func pick(from free: [PortfolioSnapshot.Project], refusedItems: Set<String>,
+                             idleSince: [String: Date], now: Date) -> Decision {
+        var pool = free.filter { !$0.readyItems.items.isEmpty }
         var refusedCount = 0
         while let chosen = pool.min(by: { prefers($0, over: $1, idleSince: idleSince, now: now) }) {
             let runnable = chosen.readyItems.items.filter {
@@ -687,11 +710,10 @@ enum RunScheduling {
             }
             refusedCount += chosen.readyItems.items.count - runnable.count
             if let item = runnable.first {
-                let target = Target(project: chosen.name, path: chosen.path,
-                                    itemID: item.id, itemTitle: item.title,
-                                    readyCount: chosen.count(.ready),
-                                    reason: choiceReason(chosen, idleSince: idleSince, now: now))
-                return .start(target)
+                return .start(Target(project: chosen.name, path: chosen.path,
+                                     itemID: item.id, itemTitle: item.title,
+                                     readyCount: chosen.count(.ready),
+                                     reason: choiceReason(chosen, idleSince: idleSince, now: now)))
             }
             pool.removeAll { $0.path == chosen.path }
         }
