@@ -61,13 +61,14 @@ final class SessionTempFilesTests: XCTestCase {
     }
 
     /// The permission bridge is gone, so a session's scratch files are the tool
-    /// bridge's and the global MCP config and nothing else: no FIFO, no MCP
+    /// bridge's and the two MCP configs — the app-wide servers' and the agent's
+    /// own with its secrets filled in — and nothing else: no FIFO, no MCP
     /// config and no bridge script is named for a permission server, and nothing
     /// can create one.
     func testNoPermissionArtifactIsNamed() {
         XCTAssertEqual(
             Set(SessionTempFiles.Kind.allCases.map(\.rawValue)),
-            ["tools-res.pipe", "tools-req.pipe", "tools-mcp.json", "global-mcp.json"]
+            ["tools-res.pipe", "tools-req.pipe", "tools-mcp.json", "global-mcp.json", "agent-mcp.json"]
         )
         XCTAssertEqual(SessionTempFiles.sharedScriptNames, ["kiteloop-tool-bridge.js"])
     }

@@ -4209,6 +4209,8 @@ class ChatViewModel {
         let displayName: String
         let configName: String
         let entry: ClaudeMCPServerEntry
+        /// The env names a person typed a value for: the secrets.
+        let secretNames: Set<String>
     }
 
     /// The pending request a card may answer, or nil: only the card drawn for
@@ -4317,7 +4319,8 @@ class ChatViewModel {
             agent: agent,
             displayName: authReq.serverName,
             configName: authReq.serverName.lowercased(),
-            entry: catalog.toServerEntry(catalogEntry, envOverrides: envValues)
+            entry: catalog.toServerEntry(catalogEntry, envOverrides: envValues),
+            secretNames: Set(envValues.keys)
         )
     }
 
@@ -4330,8 +4333,6 @@ class ChatViewModel {
         } else {
             mcpConfig = ClaudeMCPConfig(mcpServers: [:])
         }
-        mcpConfig.addServer(name: resolved.configName, entry: resolved.entry)
-
         let mcpPath: String
         if let existingPath = resolved.agent.mcpConfigPath {
             mcpPath = existingPath
@@ -4340,6 +4341,14 @@ class ChatViewModel {
             try? FileManager.default.createDirectory(at: agentPackageURL, withIntermediateDirectories: true)
             mcpPath = agentPackageURL.appendingPathComponent("mcp.json").path
         }
+        // What the person typed goes to the store, not into a file in the
+        // project that every agent can read and a commit can pick up.
+        var entry = resolved.entry
+        if let store = ConnectorSecretHome.store {
+            entry = AgentMCPSecrets.keeping(entry, names: resolved.secretNames, server: resolved.configName,
+                                            configPath: mcpPath, in: store)
+        }
+        mcpConfig.addServer(name: resolved.configName, entry: entry)
 
         do {
             try mcpConfig.save(to: mcpPath)

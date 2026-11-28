@@ -147,11 +147,18 @@ struct KiteloopApp: App {
 
     @State private var didBootstrap = false
 
+    /// The app keeps its credentials, and the MCP secrets its agents use, in
+    /// the Keychain, where an agent's file read cannot reach them. A test run
+    /// keeps the files, so it never touches the user's Keychain.
+    private static func installSecretStores() {
+        guard !UITestingSupport.isTesting else { return }
+        SecretHome.keeper = KeychainSecrets()
+        ConnectorSecretHome.store = KeychainConnectorSecretStore()
+    }
+
     init() {
-        // Before anything reads a token: the app keeps its credentials in the
-        // Keychain, where an agent's file read cannot reach them. A test run
-        // keeps the files, so it never touches the user's Keychain.
-        if !UITestingSupport.isTesting { SecretHome.keeper = KeychainSecrets() }
+        // Before anything reads a token.
+        Self.installSecretStores()
         // The login shell's PATH is captured once per launch; asking for it
         // here, off the main actor, means the first spawn — or the first
         // `/health` — does not wait on `~/.zprofile`.

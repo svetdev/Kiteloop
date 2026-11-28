@@ -556,3 +556,10 @@ Entry format:
 **Why:** The file was the most-edited in the repo, so every endpoint change read and collided on all of it. The routing type is not decoration: the reachability gate counts a `Services` file as used only when another file names a top-level type it declares, so a file of extensions alone reads as dead code.
 **Evidence:** 6,763 lines before, 1,205 after, across 13 area files; `python3 quality/bin/gate.py` failed reachability on all 13 until each declared a type the dispatcher uses. Eight handlers over the complexity ceilings were split in the same change.
 **Status:** holds
+
+## [2026-11-27] An agent's MCP secrets are kept in the Keychain, and only the catalog's keys count as secrets
+**Kind:** decision
+**What:** A value typed into the MCP authorization card goes to the Keychain under the config file, server and name it belongs to; the agent's `mcp.json` holds a placeholder, and the session's own copy of the config carries the real value. On project open, plain-text values are moved the same way, but only under the names the project's MCP catalog asks a person to type.
+**Why:** The file sits in the project, where every agent can read it and a commit can pick it up. Treating every env value as a secret, as the app-wide servers do, would blank settings a person wrote into a shared file on purpose. Stripping secret-looking variables from an agent's environment was considered and declined: a name pattern removes what agents need and misses what is named plainly.
+**Evidence:** `AgentMCPSecrets` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Settings/AgentMCPSecrets.swift`), `ClaudeCodeCLIRuntime.writeAgentMCPConfig`, `ProjectSession.keepMCPSecrets`. The session's agent can still read its own server's key, because the server process is handed it; a key already committed stays in the repository's history.
+**Status:** holds

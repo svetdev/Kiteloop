@@ -147,6 +147,7 @@
 		E7A1C2D3F40516273849AB10 /* ChatViewModelRenameSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A1C2D3F40516273849AB11 /* ChatViewModelRenameSessionTests.swift */; };
 		C4B7E19A5D3F8260A1B2C3D4 /* ChatViewModelSessionBranchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B7E19A5D3F8260A1B2C3D5 /* ChatViewModelSessionBranchTests.swift */; };
 		A1B2C3D4000200020003ABCD /* ChatViewModelMCPAuthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000100010003ABCD /* ChatViewModelMCPAuthTests.swift */; };
+		A5D695CDB655822FECA9BFE7 /* ProjectSessionMCPSecretsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F2F5A8BA673E6898F5F9DA /* ProjectSessionMCPSecretsTests.swift */; };
 		59527F076F9F4D2FACF106BC /* ChatViewModelConfigChangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93B5FB54EAEB4459BE5F6E6D /* ChatViewModelConfigChangeTests.swift */; };
 		458AD6DAEDDF114F98D46809 /* ChatViewModelSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 601972447F61F06588C27190 /* ChatViewModelSearchTests.swift */; };
 		458D48D30749FC33925B138A /* CoordinatorPanelModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6267D26B6B1F0ECE4EAA04C8 /* CoordinatorPanelModelTests.swift */; };
@@ -938,6 +939,7 @@
 		E7A1C2D3F40516273849AB11 /* ChatViewModelRenameSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModelRenameSessionTests.swift; sourceTree = "<group>"; };
 		C4B7E19A5D3F8260A1B2C3D5 /* ChatViewModelSessionBranchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModelSessionBranchTests.swift; sourceTree = "<group>"; };
 		A1B2C3D4000100010003ABCD /* ChatViewModelMCPAuthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModelMCPAuthTests.swift; sourceTree = "<group>"; };
+		A5F2F5A8BA673E6898F5F9DA /* ProjectSessionMCPSecretsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectSessionMCPSecretsTests.swift; sourceTree = "<group>"; };
 		93B5FB54EAEB4459BE5F6E6D /* ChatViewModelConfigChangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModelConfigChangeTests.swift; sourceTree = "<group>"; };
 		601972447F61F06588C27190 /* ChatViewModelSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModelSearchTests.swift; sourceTree = "<group>"; };
 		6025C506C4F2D37B706FC9C9 /* ClaudeCodeCLIRuntimeScopeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeCLIRuntimeScopeTests.swift; sourceTree = "<group>"; };
@@ -2012,6 +2014,7 @@
 				E7A1C2D3F40516273849AB11 /* ChatViewModelRenameSessionTests.swift */,
 				C4B7E19A5D3F8260A1B2C3D5 /* ChatViewModelSessionBranchTests.swift */,
 				A1B2C3D4000100010003ABCD /* ChatViewModelMCPAuthTests.swift */,
+				A5F2F5A8BA673E6898F5F9DA /* ProjectSessionMCPSecretsTests.swift */,
 				93B5FB54EAEB4459BE5F6E6D /* ChatViewModelConfigChangeTests.swift */,
 				0404F707804A2662F34946A3 /* ChatViewModelActivityLabelTests.swift */,
 				4C1E7A20D5B3F09A6E2D8C12 /* ChatViewModelQueuedDuringCommandTests.swift */,
@@ -3281,6 +3284,7 @@
 				E7A1C2D3F40516273849AB10 /* ChatViewModelRenameSessionTests.swift in Sources */,
 				C4B7E19A5D3F8260A1B2C3D4 /* ChatViewModelSessionBranchTests.swift in Sources */,
 				A1B2C3D4000200020003ABCD /* ChatViewModelMCPAuthTests.swift in Sources */,
+				A5D695CDB655822FECA9BFE7 /* ProjectSessionMCPSecretsTests.swift in Sources */,
 				59527F076F9F4D2FACF106BC /* ChatViewModelConfigChangeTests.swift in Sources */,
 				458AD6DAEDDF114F98D46809 /* ChatViewModelSearchTests.swift in Sources */,
 				8D11461819E9FF1DEF26599A /* ChatViewModelSlashCommandTests.swift in Sources */,

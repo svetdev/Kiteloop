@@ -20,6 +20,8 @@ package enum SessionTempFiles {
         case toolRequestPipe = "tools-req.pipe"
         case toolMCPConfig = "tools-mcp.json"
         case globalMCPConfig = "global-mcp.json"
+        /// The agent's own MCP config with its secrets filled in.
+        case agentMCPConfig = "agent-mcp.json"
     }
 
     /// Which end of a FIFO Kiteloop itself holds. Teardown opens the *opposite*

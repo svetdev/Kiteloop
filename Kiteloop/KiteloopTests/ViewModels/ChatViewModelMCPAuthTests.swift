@@ -103,6 +103,22 @@ final class ChatViewModelMCPAuthTests: XCTestCase {
         XCTAssertEqual(config.mcpServers[serverName]?.env?[authKey], secret)
     }
 
+    func testWithAStoreInstalledTheSecretIsKeptThereAndNotInTheProject() async throws {
+        let store = InMemoryConnectorSecretStore()
+        ConnectorSecretHome.store = store
+        defer { ConnectorSecretHome.store = nil }
+
+        try await authorize()
+
+        let mcpPath = projectURL.appendingPathComponent("knowledge/agents/test/mcp.json").path
+        let config = try XCTUnwrap(ClaudeMCPConfig.load(from: mcpPath))
+        XCTAssertEqual(config.mcpServers[serverName]?.env?[authKey], AgentMCPSecrets.placeholder)
+        XCTAssertFalse(try String(contentsOfFile: mcpPath, encoding: .utf8).contains(secret))
+        XCTAssertEqual(store.value(for: AgentMCPSecrets.key(configPath: mcpPath, server: serverName, name: authKey)),
+                       secret)
+        XCTAssertFalse(config.hasEmptyEnvVars, "a kept secret is not a server still waiting to be configured")
+    }
+
     // MARK: - The card is on disk before it is answered
 
     /// A store to save into, on a session that already carries a title: an

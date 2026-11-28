@@ -441,6 +441,52 @@ final class ClaudeCodeCLIRuntimeScopeTests: XCTestCase {
               mcpServers: mcpServers, mcpConfigPath: mcpConfigPath, state: .idle)
     }
 
+    /// An agent's `mcp.json` that keeps its secret in the store is handed to
+    /// the CLI as a copy of the session's own with the value filled in; the
+    /// file in the project is not touched.
+    func testAnAgentConfigWithAKeptSecretIsHandedOverFilledIn() throws {
+        let directory = try makeTemporaryDirectory(prefix: "agent-mcp-secret")
+        let source = directory.appending(path: "mcp.json").path(percentEncoded: false)
+        try ClaudeMCPConfig(mcpServers: ["sentry": ClaudeMCPServerEntry(
+            command: "npx", args: [], env: ["SENTRY_API_KEY": AgentMCPSecrets.placeholder])]).save(to: source)
+        let secrets = InMemoryConnectorSecretStore(
+            [AgentMCPSecrets.key(configPath: source, server: "sentry", name: "SENTRY_API_KEY"): "sk-1"])
+        let runtime = ClaudeCodeCLIRuntime(connectorSecrets: secrets)
+        let agent = agentForGlobalMCP(mcpConfigPath: source)
+        let sessionID = UUID().uuidString
+
+        let copy = try XCTUnwrap(runtime.writeAgentMCPConfig(sessionID: sessionID, agent: agent))
+        defer { try? FileManager.default.removeItem(atPath: copy) }
+        var args: [String] = ["--print"]
+        XCTAssertNil(runtime.appendMCPConfigArguments(
+            sessionID: sessionID, agent: agent, toolBridgeConfigPath: nil, agentConfigPath: copy, to: &args))
+
+        XCTAssertEqual(args, ["--print", "--mcp-config", copy])
+        XCTAssertEqual(copy, SessionTempFiles.path(for: .agentMCPConfig, sessionID: sessionID))
+        XCTAssertEqual(ClaudeMCPConfig.load(from: copy)?.mcpServers["sentry"]?.env, ["SENTRY_API_KEY": "sk-1"])
+        XCTAssertEqual(ClaudeMCPConfig.load(from: source)?.mcpServers["sentry"]?.env,
+                       ["SENTRY_API_KEY": AgentMCPSecrets.placeholder])
+        let mode = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: copy)[.posixPermissions] as? Int)
+        XCTAssertEqual(mode, 0o600, "the one file the secret is in is readable by this user only")
+    }
+
+    /// A config that names no kept secret needs no copy: the file itself goes
+    /// to the CLI, as it always did.
+    func testAnAgentConfigWithNoKeptSecretIsHandedOverAsItIs() throws {
+        let directory = try makeTemporaryDirectory(prefix: "agent-mcp-plain")
+        let source = directory.appending(path: "mcp.json").path(percentEncoded: false)
+        try ClaudeMCPConfig(mcpServers: ["docs": ClaudeMCPServerEntry(command: "npx", args: ["docs"])]).save(to: source)
+        let runtime = ClaudeCodeCLIRuntime(connectorSecrets: InMemoryConnectorSecretStore())
+        let agent = agentForGlobalMCP(mcpConfigPath: source)
+
+        XCTAssertNil(runtime.writeAgentMCPConfig(sessionID: UUID().uuidString, agent: agent))
+        XCTAssertNil(runtime.writeAgentMCPConfig(sessionID: UUID().uuidString, agent: agentForGlobalMCP()))
+        var args: [String] = ["--print"]
+        XCTAssertNil(runtime.appendMCPConfigArguments(
+            sessionID: UUID().uuidString, agent: agent, toolBridgeConfigPath: nil, to: &args))
+        XCTAssertEqual(args, ["--print", "--mcp-config", source])
+    }
+
     /// A server configured once in Settings reaches the session: its own
     /// `--mcp-config` sits between the tool bridge's and the agent's, so a
     /// project entry of the same name is still the last word.

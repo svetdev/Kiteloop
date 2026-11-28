@@ -49,6 +49,9 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         /// The session-scoped config holding the globally configured MCP
         /// servers, when there were any to hand over. Removed with the rest.
         let globalMCPConfigPath: String?
+        /// The session-scoped copy of the agent's own MCP config, when its
+        /// secrets had to be filled in. Removed with the rest.
+        var agentMCPConfigPath: String?
     }
 
     private class ToolBridge {
@@ -95,9 +98,10 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
     /// Closes and unlinks everything a session put on disk. Every teardown path —
     /// `stop`, `terminateAll`, the process termination handler and a failed spawn
     /// — funnels through here so no path can forget one of the files.
-    private static func releaseBridge(tool: ToolBridge?, globalMCPConfigPath: String? = nil) {
-        if let globalMCPConfigPath {
-            SessionTempFiles.remove(at: globalMCPConfigPath)
+    private static func releaseBridge(tool: ToolBridge?, globalMCPConfigPath: String? = nil,
+                                      agentMCPConfigPath: String? = nil) {
+        for path in [globalMCPConfigPath, agentMCPConfigPath].compactMap({ $0 }) {
+            SessionTempFiles.remove(at: path)
         }
         guard let tool else { return }
         tool.close()
@@ -532,10 +536,12 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
             Self.allowTools(Self.mcpServerAllowances(forConfigAt: mcpPath, allowing: agent.mcpServers), in: &args)
         }
 
+        let agentMCPConfigPath = writeAgentMCPConfig(sessionID: sessionID, agent: agent)
         let globalMCPConfigPath = appendMCPConfigArguments(
             sessionID: sessionID,
             agent: agent,
             toolBridgeConfigPath: toolBridge?.mcpConfigPath,
+            agentConfigPath: agentMCPConfigPath,
             to: &args)
 
         args += Self.resumeArguments(for: strategy)
@@ -556,7 +562,8 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         do {
             try process.run()
         } catch {
-            Self.releaseBridge(tool: toolBridge, globalMCPConfigPath: globalMCPConfigPath)
+            Self.releaseBridge(tool: toolBridge, globalMCPConfigPath: globalMCPConfigPath,
+                               agentMCPConfigPath: agentMCPConfigPath)
             throw RuntimeError.processSpawnFailed(error.localizedDescription)
         }
 
@@ -567,7 +574,8 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
             agent: agent,
             cwd: cwd,
             toolBridge: toolBridge,
-            globalMCPConfigPath: globalMCPConfigPath
+            globalMCPConfigPath: globalMCPConfigPath,
+            agentMCPConfigPath: agentMCPConfigPath
         ), sessionID: sessionID, stderrPipe: stderrPipe)
     }
 
@@ -582,7 +590,8 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
             let removed = self.managedProcesses.removeValue(forKey: sessionID)
             self.lock.unlock()
             guard let removed else { return }
-            Self.releaseBridge(tool: removed.toolBridge, globalMCPConfigPath: removed.globalMCPConfigPath)
+            Self.releaseBridge(tool: removed.toolBridge, globalMCPConfigPath: removed.globalMCPConfigPath,
+                               agentMCPConfigPath: removed.agentMCPConfigPath)
         }
 
         lock.lock()
@@ -1293,7 +1302,8 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
     private func cleanup(_ managed: ManagedProcess) {
         managed.stdinPipe.fileHandleForWriting.closeFile()
         ProcessTree.terminateAll([managed.process])
-        Self.releaseBridge(tool: managed.toolBridge, globalMCPConfigPath: managed.globalMCPConfigPath)
+        Self.releaseBridge(tool: managed.toolBridge, globalMCPConfigPath: managed.globalMCPConfigPath,
+                               agentMCPConfigPath: managed.agentMCPConfigPath)
     }
 
     /// Terminates every managed CLI process owned by this runtime instance —
@@ -1313,7 +1323,8 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         }
         ProcessTree.terminateAll(sessions.values.map { $0.process })
         for managed in sessions.values {
-            Self.releaseBridge(tool: managed.toolBridge, globalMCPConfigPath: managed.globalMCPConfigPath)
+            Self.releaseBridge(tool: managed.toolBridge, globalMCPConfigPath: managed.globalMCPConfigPath,
+                               agentMCPConfigPath: managed.agentMCPConfigPath)
         }
     }
 
@@ -1569,6 +1580,7 @@ extension ClaudeCodeCLIRuntime {
         sessionID: String,
         agent: Agent,
         toolBridgeConfigPath: String?,
+        agentConfigPath: String? = nil,
         to args: inout [String]
     ) -> String? {
         var mcpConfigs: [String] = []
@@ -1578,11 +1590,27 @@ extension ClaudeCodeCLIRuntime {
             Self.allowTools(Self.mcpServerAllowances(forConfigAt: globalPath, allowing: agent.mcpServers), in: &args)
             mcpConfigs.append(globalPath)
         }
-        if let mcpPath = agent.mcpConfigPath { mcpConfigs.append(mcpPath) }
+        if let mcpPath = agentConfigPath ?? agent.mcpConfigPath { mcpConfigs.append(mcpPath) }
         for configPath in mcpConfigs {
             args += ["--mcp-config", configPath]
         }
         return globalPath
+    }
+
+    /// Writes the agent's own MCP config to a file of this session's, with the
+    /// secrets its `mcp.json` leaves out filled in from the store. Nil when
+    /// the file holds no placeholder — it is then handed over as it is — and
+    /// when the copy could not be written.
+    func writeAgentMCPConfig(sessionID: String, agent: Agent) -> String? {
+        guard let source = agent.mcpConfigPath,
+              let config = ClaudeMCPConfig.load(from: source),
+              let resolved = AgentMCPSecrets.resolved(config, configPath: source, from: connectorSecrets),
+              let data = try? JSONEncoder().encode(resolved) else { return nil }
+        let path = SessionTempFiles.path(for: .agentMCPConfig, sessionID: sessionID)
+        // Only this user may read it: it is the one file the secrets are in.
+        guard FileManager.default.createFile(atPath: path, contents: data,
+                                             attributes: [.posixPermissions: 0o600]) else { return nil }
+        return path
     }
 
     /// Writes the app-wide MCP servers to this session's own config file, with

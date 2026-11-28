@@ -301,6 +301,28 @@ final class ProjectSession {
         }
     }
 
+    /// Moves the secrets an earlier version wrote into an agent's `mcp.json`
+    /// into the store, and rewrites the file without them. Does nothing with
+    /// no store installed, no catalog to say which values are secrets, or
+    /// nothing in plain text; a file that cannot be rewritten keeps its values.
+    static func keepMCPSecrets(at path: String, projectRoot: URL,
+                               store: (any ConnectorSecretStore)? = ConnectorSecretHome.store) {
+        guard let store,
+              let catalog = MCPCatalog.load(from: projectRoot.appending(path: ".kiteloop/mcp-catalog.json")),
+              let config = ClaudeMCPConfig.load(from: path),
+              let kept = AgentMCPSecrets.migrating(config, configPath: path, catalog: catalog, into: store)
+        else { return }
+        do {
+            try kept.save(to: path)
+            sessionLog.info("moved the MCP secrets in \(path, privacy: .public) into the store")
+        } catch {
+            sessionLog.error("""
+                \(path, privacy: .public) keeps its MCP secrets in plain text: \
+                \(error.localizedDescription, privacy: .public)
+                """)
+        }
+    }
+
     /// Resolves a package-ref team file against the packages on disk: generates
     /// each agent's workspace, finds its `mcp.json`, and registers its repos.
     static func packageBootTeam(
@@ -325,6 +347,7 @@ final class ProjectSession {
             let mcpFile = agent.packageURL.appending(path: "mcp.json")
             if FileManager.default.fileExists(atPath: mcpFile.path(percentEncoded: false)) {
                 team.mcpConfigPaths[template.id] = mcpFile.path(percentEncoded: false)
+                keepMCPSecrets(at: mcpFile.path(percentEncoded: false), projectRoot: project.rootURL)
             }
             team.templates.append(template)
         }
