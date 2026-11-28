@@ -1,12 +1,12 @@
 import Foundation
-import KiteloopCore
 import Observation
+import KiteloopAgents
 
 /// What the stream reads off a chat: its messages and whether a turn is
 /// running, both observable. `ChatViewModel` is the one in the app; the
 /// stream names this instead, so Services does not reach up into ViewModels.
 @MainActor
-protocol AgentChatSource: AnyObject {
+package protocol AgentChatSource: AnyObject {
     var messages: [Message] { get }
     var isStreaming: Bool { get }
     /// The question the agent stopped to ask, while it waits on one.
@@ -18,7 +18,7 @@ protocol AgentChatSource: AnyObject {
 extension AgentChatSource {
     /// What a stopped turn waits on, as a Live Activity says it; nil when the
     /// turn simply finished.
-    var waitingStatus: String? {
+    package var waitingStatus: String? {
         if pendingHumanToolCallID != nil { return "Waiting for your answer" }
         return hasOpenPlanCard ? "Plan ready for you" : nil
     }
@@ -29,9 +29,9 @@ extension AgentChatSource {
 /// transcript message it flattens to, and the agent starting or ending a turn
 /// as a state event. It wakes on the chat's own changes, never on a clock.
 @MainActor
-enum AgentChatStream {
+package enum AgentChatStream {
 
-    static func run(_ vm: some AgentChatSource, agentID: String, after: UUID?, limit: Int,
+    package static func run(_ vm: some AgentChatSource, agentID: String, after: UUID?, limit: Int,
                     writer: HTTPServer.SSEWriter) async {
         var tracker = AgentTranscript.Tracker(messages: Array(vm.messages.suffix(limit)), after: after)
         var lastWorking: Bool?
@@ -55,7 +55,7 @@ enum AgentChatStream {
         }
     }
 
-    static func send(_ event: [String: Any], to writer: HTTPServer.SSEWriter) {
+    package static func send(_ event: [String: Any], to writer: HTTPServer.SSEWriter) {
         guard let data = try? JSONSerialization.data(withJSONObject: event) else { return }
         writer.send(String(decoding: data, as: UTF8.self))
     }
@@ -64,23 +64,23 @@ enum AgentChatStream {
     /// that lands while nothing waits is kept, so the next wait returns at once
     /// rather than sleeping through it.
     @MainActor
-    final class ChangeSignal {
+    package final class ChangeSignal {
         private var waiting: CheckedContinuation<Void, Never>?
         private var pending = false
-        private(set) var isClosed = false
+        package private(set) var isClosed = false
 
-        func fire() {
+        package func fire() {
             guard let waiting else { pending = true; return }
             self.waiting = nil
             waiting.resume()
         }
 
-        func close() {
+        package func close() {
             isClosed = true
             fire()
         }
 
-        func wait() async {
+        package func wait() async {
             if pending || isClosed { pending = false; return }
             await withCheckedContinuation { waiting = $0 }
         }

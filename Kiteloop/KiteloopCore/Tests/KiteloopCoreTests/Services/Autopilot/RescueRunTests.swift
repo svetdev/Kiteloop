@@ -2,7 +2,6 @@ import XCTest
 import KiteloopCore
 @testable import KiteloopCore
 @testable import KiteloopAutopilot
-@testable import KiteloopBacklog
 
 /// The rescue extension's decision half: whether a merge-gate exclusion is
 /// worth spending one capped agent run on, and the prompt/state that run is

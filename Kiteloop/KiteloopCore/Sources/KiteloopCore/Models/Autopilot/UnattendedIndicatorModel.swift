@@ -1,5 +1,5 @@
-import KiteloopCore
 import Foundation
+import KiteloopAgents
 
 /// What the unattended chip and badge show for one agent that autopilot is
 /// driving **unattended** — its tool calls decided by Claude Code's auto mode
@@ -7,18 +7,18 @@ import Foundation
 /// `of(agentName:isUnattended:state:)` means the agent is human-attended and
 /// gets no indicator at all. The view that draws it is `UnattendedIndicator`;
 /// the decision is here so a view model can make it without a view.
-struct UnattendedIndicatorModel: Equatable {
-    let label: String
-    let help: String
+package struct UnattendedIndicatorModel: Equatable {
+    package let label: String
+    package let help: String
     /// The agent is mid-turn right now, as opposed to marked unattended for the
     /// run but standing by (autopilot marks worker *and* reviewer for the whole
     /// item, and only one of them acts at a time).
-    let isActive: Bool
+    package let isActive: Bool
 
-    var symbol: String { isActive ? "bolt.fill" : "bolt" }
+    package var symbol: String { isActive ? "bolt.fill" : "bolt" }
 
     /// Derives the indicator for an agent, or `nil` when it isn't running unattended.
-    nonisolated static func of(agentName: String, isUnattended: Bool, state: Agent.AgentState) -> UnattendedIndicatorModel? {
+    package nonisolated static func of(agentName: String, isUnattended: Bool, state: Agent.AgentState) -> UnattendedIndicatorModel? {
         guard isUnattended else { return nil }
         let isActive = state == .working
         return UnattendedIndicatorModel(
@@ -28,5 +28,13 @@ struct UnattendedIndicatorModel: Equatable {
                 : "\(agentName) is under autopilot control and waiting for its turn — its tool calls will be decided by Claude Code's auto mode.",
             isActive: isActive
         )
+    }
+
+    /// The memberwise init, spelled out: a `package` type's synthesised one is
+    /// internal to the package, and the app constructs this.
+    package init(label: String, help: String, isActive: Bool) {
+        self.label = label
+        self.help = help
+        self.isActive = isActive
     }
 }

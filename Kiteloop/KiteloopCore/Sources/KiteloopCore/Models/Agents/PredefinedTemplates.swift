@@ -1,16 +1,16 @@
 import Foundation
-import KiteloopCore
+import KiteloopSettings
 
-struct QuickAddPreset: Identifiable, Sendable {
-    let id: String
-    let label: String
-    let icon: String
-    let model: String
-    let runtimeKind: String
-    let systemPrompt: String
-    let avatar: String
+package struct QuickAddPreset: Identifiable, Sendable {
+    package let id: String
+    package let label: String
+    package let icon: String
+    package let model: String
+    package let runtimeKind: String
+    package let systemPrompt: String
+    package let avatar: String
 
-    static let all: [QuickAddPreset] = [
+    package static let all: [QuickAddPreset] = [
         QuickAddPreset(
             id: "quick-llama3.1",
             label: "Llama 3.1 (Local)",
@@ -39,10 +39,22 @@ struct QuickAddPreset: Identifiable, Sendable {
             avatar: "🐙"
         ),
     ]
+
+    /// The memberwise init, spelled out: a `package` type's synthesised one is
+    /// internal to the package, and the app constructs this.
+    package init(id: String, label: String, icon: String, model: String, runtimeKind: String, systemPrompt: String, avatar: String) {
+        self.id = id
+        self.label = label
+        self.icon = icon
+        self.model = model
+        self.runtimeKind = runtimeKind
+        self.systemPrompt = systemPrompt
+        self.avatar = avatar
+    }
 }
 
 extension AgentTemplate {
-    static let claude = AgentTemplate(
+    package static let claude = AgentTemplate(
         id: "template-claude",
         name: "Claude",
         model: ModelCatalog.defaultModelID,
@@ -65,7 +77,7 @@ extension AgentTemplate {
         avatar: "🏰"
     )
 
-    static let catalog: [String: AgentTemplate] = [
+    package static let catalog: [String: AgentTemplate] = [
         "coder": AgentTemplate(
             id: "catalog-coder",
             name: "Coder",
@@ -225,5 +237,5 @@ extension AgentTemplate {
         ),
     ]
 
-    static let predefined: [AgentTemplate] = [claude]
+    package static let predefined: [AgentTemplate] = [claude]
 }
