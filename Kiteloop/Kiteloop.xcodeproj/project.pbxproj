@@ -459,6 +459,8 @@
 		D9D740D6986AF59C1179E558 /* SystemEventDivider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16C154A5E72BF99BA0ADE51F /* SystemEventDivider.swift */; };
 		DBEB8956E85F609AD6E6F091 /* CaptureReplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2321884F02F22D24A9A39C22 /* CaptureReplayTests.swift */; };
 		DC8B5BC77F5AC90255E2E787 /* KiteloopControlServerBacklogApproveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A083B4A27598B53A015DB04 /* KiteloopControlServerBacklogApproveTests.swift */; };
+		7E15E7C20339269C561B7631 /* KiteloopControlServerRunEventStreamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0F33A9BD3C45CDD070CDDF9 /* KiteloopControlServerRunEventStreamTests.swift */; };
+		962E06B986B21AF2F2898AD3 /* KiteloopControlServerAnswerShapeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9B0A18FD82704C956BFD866 /* KiteloopControlServerAnswerShapeTests.swift */; };
 		DCBD9B7F42B7E9C0DA560A3C /* RepoReadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 673FEBB8F753EF6FA7009829 /* RepoReadTests.swift */; };
 		DD33BB597FE043AA3A43101D /* CopilotBridgeRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9362397152BF3DFACCA23DB /* CopilotBridgeRuntime.swift */; };
 		DD72CAD80D1DE9729B61899C /* AutopilotTranscriptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1338D682E6E537EB83381EC8 /* AutopilotTranscriptView.swift */; };
@@ -664,6 +666,19 @@
 		F3AD42CB9665B75BC54A8116 /* KiteloopControlServer+ConfigChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98235FBC92CA9F5BC12BEDFC /* KiteloopControlServer+ConfigChanges.swift */; };
 		C0A7A6E00000000000000002B /* KiteloopControlServer+Memory.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A7A6E00000000000000002A /* KiteloopControlServer+Memory.swift */; };
 		686BFD4958F1B06CC120884F /* KiteloopControlServer+Spend.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC4CE05D1AF100AB162C194E /* KiteloopControlServer+Spend.swift */; };
+		808BA6E516F9AFCB814A960A /* KiteloopControlServer+Agents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A9DC6021913F7DC0F69433F /* KiteloopControlServer+Agents.swift */; };
+		DFA69461E70404EAEB7C91FF /* KiteloopControlServer+Autopilot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88DDE37A5E8A8E7E0C4614DA /* KiteloopControlServer+Autopilot.swift */; };
+		62034C508D8323769F1103F9 /* KiteloopControlServer+Backlog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B0B2A4FA26BE351DF20F83 /* KiteloopControlServer+Backlog.swift */; };
+		F95D22E9E478FE7BBF8C9129 /* KiteloopControlServer+BacklogFiling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F2F213EFDD7E6D087A4E302 /* KiteloopControlServer+BacklogFiling.swift */; };
+		BC1B2CD001F7232BDE4A0BFB /* KiteloopControlServer+BacklogGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA239E83141B9A417686A397 /* KiteloopControlServer+BacklogGate.swift */; };
+		670B7548CFAC813668322ECC /* KiteloopControlServer+Coordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 394129029506A826F3D9B2FA /* KiteloopControlServer+Coordinator.swift */; };
+		739BC9A16A5C93FABE513712 /* KiteloopControlServer+Fleet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C77F35B5F7C5799AD059661 /* KiteloopControlServer+Fleet.swift */; };
+		98BE3F0F2A77BD2670A94590 /* KiteloopControlServer+MemoryProposals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42D449C1FA45BC1B1686C6C1 /* KiteloopControlServer+MemoryProposals.swift */; };
+		124DC642A46F308ACADE206E /* KiteloopControlServer+Metrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A363FA5846913C33744499 /* KiteloopControlServer+Metrics.swift */; };
+		D174F2A5BC581AB4D5AF5729 /* KiteloopControlServer+Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6285DECFDE6A5CA4D7489C0 /* KiteloopControlServer+Pairing.swift */; };
+		8F795B55D3F420FC4B750059 /* KiteloopControlServer+Projects.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0795DF95CEDDF7A65BDE8EBB /* KiteloopControlServer+Projects.swift */; };
+		D10056A9D43BEA7C09E510E0 /* KiteloopControlServer+RunRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA464C01DBA55B3E3F3D4A58 /* KiteloopControlServer+RunRecords.swift */; };
+		9DDD524A1E035462E7E31173 /* KiteloopControlServer+Runs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47F695D582F94CC31B9DC644 /* KiteloopControlServer+Runs.swift */; };
 		C0A7A6E00000000000000001B /* KiteloopControlServer+ProjectSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A7A6E00000000000000001A /* KiteloopControlServer+ProjectSetup.swift */; };
 		C0A7A6E00000000000000000B /* KiteloopControlServer+Management.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A7A6E00000000000000000A /* KiteloopControlServer+Management.swift */; };
 		48DE3F1B82420CAC54A2B60F /* PushKeySection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 164389180D28DD6DA990F84D /* PushKeySection.swift */; };
@@ -946,6 +961,8 @@
 		69A6F09E4E887D8D55340D77 /* MCPServerConfigView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPServerConfigView.swift; sourceTree = "<group>"; };
 		69EC8600918D68A61AA3646D /* KiteloopApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KiteloopApp.swift; sourceTree = "<group>"; };
 		6A083B4A27598B53A015DB04 /* KiteloopControlServerBacklogApproveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KiteloopControlServerBacklogApproveTests.swift; sourceTree = "<group>"; };
+		D0F33A9BD3C45CDD070CDDF9 /* KiteloopControlServerRunEventStreamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KiteloopControlServerRunEventStreamTests.swift; sourceTree = "<group>"; };
+		B9B0A18FD82704C956BFD866 /* KiteloopControlServerAnswerShapeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KiteloopControlServerAnswerShapeTests.swift; sourceTree = "<group>"; };
 		6B0FC3149A93DF8A7ABA2E36 /* ProjectDirectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectDirectionView.swift; sourceTree = "<group>"; };
 		6C8502565D9B3A7EA4C49B28 /* StrandedWorkSweepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrandedWorkSweepTests.swift; sourceTree = "<group>"; };
 		6CA80360355F979A15A3AD0C /* ChatFlowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatFlowUITests.swift; sourceTree = "<group>"; };
@@ -1376,6 +1393,19 @@
 		98235FBC92CA9F5BC12BEDFC /* KiteloopControlServer+ConfigChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+ConfigChanges.swift"; sourceTree = "<group>"; };
 		C0A7A6E00000000000000002A /* KiteloopControlServer+Memory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Memory.swift"; sourceTree = "<group>"; };
 		EC4CE05D1AF100AB162C194E /* KiteloopControlServer+Spend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Spend.swift"; sourceTree = "<group>"; };
+		1A9DC6021913F7DC0F69433F /* KiteloopControlServer+Agents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Agents.swift"; sourceTree = "<group>"; };
+		88DDE37A5E8A8E7E0C4614DA /* KiteloopControlServer+Autopilot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Autopilot.swift"; sourceTree = "<group>"; };
+		49B0B2A4FA26BE351DF20F83 /* KiteloopControlServer+Backlog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Backlog.swift"; sourceTree = "<group>"; };
+		1F2F213EFDD7E6D087A4E302 /* KiteloopControlServer+BacklogFiling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+BacklogFiling.swift"; sourceTree = "<group>"; };
+		BA239E83141B9A417686A397 /* KiteloopControlServer+BacklogGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+BacklogGate.swift"; sourceTree = "<group>"; };
+		394129029506A826F3D9B2FA /* KiteloopControlServer+Coordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Coordinator.swift"; sourceTree = "<group>"; };
+		3C77F35B5F7C5799AD059661 /* KiteloopControlServer+Fleet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Fleet.swift"; sourceTree = "<group>"; };
+		42D449C1FA45BC1B1686C6C1 /* KiteloopControlServer+MemoryProposals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+MemoryProposals.swift"; sourceTree = "<group>"; };
+		96A363FA5846913C33744499 /* KiteloopControlServer+Metrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Metrics.swift"; sourceTree = "<group>"; };
+		C6285DECFDE6A5CA4D7489C0 /* KiteloopControlServer+Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Pairing.swift"; sourceTree = "<group>"; };
+		0795DF95CEDDF7A65BDE8EBB /* KiteloopControlServer+Projects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Projects.swift"; sourceTree = "<group>"; };
+		AA464C01DBA55B3E3F3D4A58 /* KiteloopControlServer+RunRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+RunRecords.swift"; sourceTree = "<group>"; };
+		47F695D582F94CC31B9DC644 /* KiteloopControlServer+Runs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Runs.swift"; sourceTree = "<group>"; };
 		C0A7A6E00000000000000001A /* KiteloopControlServer+ProjectSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+ProjectSetup.swift"; sourceTree = "<group>"; };
 		C0A7A6E00000000000000000A /* KiteloopControlServer+Management.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KiteloopControlServer+Management.swift"; sourceTree = "<group>"; };
 		164389180D28DD6DA990F84D /* PushKeySection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushKeySection.swift; sourceTree = "<group>"; };
@@ -1852,6 +1882,19 @@
 				98235FBC92CA9F5BC12BEDFC /* KiteloopControlServer+ConfigChanges.swift */,
 				C0A7A6E00000000000000002A /* KiteloopControlServer+Memory.swift */,
 				EC4CE05D1AF100AB162C194E /* KiteloopControlServer+Spend.swift */,
+				1A9DC6021913F7DC0F69433F /* KiteloopControlServer+Agents.swift */,
+				88DDE37A5E8A8E7E0C4614DA /* KiteloopControlServer+Autopilot.swift */,
+				49B0B2A4FA26BE351DF20F83 /* KiteloopControlServer+Backlog.swift */,
+				1F2F213EFDD7E6D087A4E302 /* KiteloopControlServer+BacklogFiling.swift */,
+				BA239E83141B9A417686A397 /* KiteloopControlServer+BacklogGate.swift */,
+				394129029506A826F3D9B2FA /* KiteloopControlServer+Coordinator.swift */,
+				3C77F35B5F7C5799AD059661 /* KiteloopControlServer+Fleet.swift */,
+				42D449C1FA45BC1B1686C6C1 /* KiteloopControlServer+MemoryProposals.swift */,
+				96A363FA5846913C33744499 /* KiteloopControlServer+Metrics.swift */,
+				C6285DECFDE6A5CA4D7489C0 /* KiteloopControlServer+Pairing.swift */,
+				0795DF95CEDDF7A65BDE8EBB /* KiteloopControlServer+Projects.swift */,
+				AA464C01DBA55B3E3F3D4A58 /* KiteloopControlServer+RunRecords.swift */,
+				47F695D582F94CC31B9DC644 /* KiteloopControlServer+Runs.swift */,
 				C0A7A6E00000000000000001A /* KiteloopControlServer+ProjectSetup.swift */,
 				C0A7A6E00000000000000000A /* KiteloopControlServer+Management.swift */,
 				EBB9CD9D1C672E7354207898 /* ControlSessionRegistry.swift */,
@@ -2279,6 +2322,8 @@
 				8AC3C0550F8555C0625A5FB1 /* KiteloopControlServerConfigChangeGateTests.swift */,
 				20AAF85DD5F1C0AD337CE208 /* KiteloopControlServerAutopilotTests.swift */,
 				6A083B4A27598B53A015DB04 /* KiteloopControlServerBacklogApproveTests.swift */,
+				D0F33A9BD3C45CDD070CDDF9 /* KiteloopControlServerRunEventStreamTests.swift */,
+				B9B0A18FD82704C956BFD866 /* KiteloopControlServerAnswerShapeTests.swift */,
 				2527CFD035B5AEDF7E22019A /* KiteloopControlServerBacklogGroomTests.swift */,
 				349DDF4BE7E77272BA0FE60F /* KiteloopControlServerBacklogListTests.swift */,
 				5C1B994E769B1158BEF82879 /* KiteloopControlServerBacklogReleaseTests.swift */,
@@ -2848,6 +2893,19 @@
 				F3AD42CB9665B75BC54A8116 /* KiteloopControlServer+ConfigChanges.swift in Sources */,
 				C0A7A6E00000000000000002B /* KiteloopControlServer+Memory.swift in Sources */,
 				686BFD4958F1B06CC120884F /* KiteloopControlServer+Spend.swift in Sources */,
+				808BA6E516F9AFCB814A960A /* KiteloopControlServer+Agents.swift in Sources */,
+				DFA69461E70404EAEB7C91FF /* KiteloopControlServer+Autopilot.swift in Sources */,
+				62034C508D8323769F1103F9 /* KiteloopControlServer+Backlog.swift in Sources */,
+				F95D22E9E478FE7BBF8C9129 /* KiteloopControlServer+BacklogFiling.swift in Sources */,
+				BC1B2CD001F7232BDE4A0BFB /* KiteloopControlServer+BacklogGate.swift in Sources */,
+				670B7548CFAC813668322ECC /* KiteloopControlServer+Coordinator.swift in Sources */,
+				739BC9A16A5C93FABE513712 /* KiteloopControlServer+Fleet.swift in Sources */,
+				98BE3F0F2A77BD2670A94590 /* KiteloopControlServer+MemoryProposals.swift in Sources */,
+				124DC642A46F308ACADE206E /* KiteloopControlServer+Metrics.swift in Sources */,
+				D174F2A5BC581AB4D5AF5729 /* KiteloopControlServer+Pairing.swift in Sources */,
+				8F795B55D3F420FC4B750059 /* KiteloopControlServer+Projects.swift in Sources */,
+				D10056A9D43BEA7C09E510E0 /* KiteloopControlServer+RunRecords.swift in Sources */,
+				9DDD524A1E035462E7E31173 /* KiteloopControlServer+Runs.swift in Sources */,
 				C0A7A6E00000000000000001B /* KiteloopControlServer+ProjectSetup.swift in Sources */,
 				C0A7A6E00000000000000000B /* KiteloopControlServer+Management.swift in Sources */,
 				A4683541906C95064E6A84F9 /* Orchestrator+UnpromptedTurns.swift in Sources */,
@@ -3295,6 +3353,8 @@
 				92D619C004523FE59B6498B9 /* KiteloopControlServerConfigChangeGateTests.swift in Sources */,
 				19322F1DDF2E61DADF87A5FA /* KiteloopControlServerAutopilotTests.swift in Sources */,
 				DC8B5BC77F5AC90255E2E787 /* KiteloopControlServerBacklogApproveTests.swift in Sources */,
+				7E15E7C20339269C561B7631 /* KiteloopControlServerRunEventStreamTests.swift in Sources */,
+				962E06B986B21AF2F2898AD3 /* KiteloopControlServerAnswerShapeTests.swift in Sources */,
 				686B13EE93D27261A8A07570 /* KiteloopControlServerBacklogGroomTests.swift in Sources */,
 				36D5FA17E8E3C29D5C059D49 /* KiteloopControlServerBacklogListTests.swift in Sources */,
 				082F1A4FF686401E2C0932DC /* KiteloopControlServerBacklogReleaseTests.swift in Sources */,

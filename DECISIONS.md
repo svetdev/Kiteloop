@@ -549,3 +549,10 @@ Entry format:
 **Evidence:** `SecretSlot`, `KeychainSecrets` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/SecretKeeping.swift`); `SecretSlotTests` round-trips the real Keychain. That `security`, run by an agent, is stopped by the prompt is the Keychain's documented behaviour and was not exercised here.
 **Status:** holds
 
+
+## [2026-11-27] The control server is one file per area, each with its own routing type
+**Kind:** rule
+**What:** `KiteloopControlServer.swift` keeps the listener, auth, the dispatcher and the stored state. Each area's handlers are an extension in `KiteloopControlServer+<Area>.swift`, reached through that file's `…Endpoints` type, which the dispatcher constructs. A handler another file calls is internal; one only its own file calls stays private.
+**Why:** The file was the most-edited in the repo, so every endpoint change read and collided on all of it. The routing type is not decoration: the reachability gate counts a `Services` file as used only when another file names a top-level type it declares, so a file of extensions alone reads as dead code.
+**Evidence:** 6,763 lines before, 1,205 after, across 13 area files; `python3 quality/bin/gate.py` failed reachability on all 13 until each declared a type the dispatcher uses. Eight handlers over the complexity ceilings were split in the same change.
+**Status:** holds

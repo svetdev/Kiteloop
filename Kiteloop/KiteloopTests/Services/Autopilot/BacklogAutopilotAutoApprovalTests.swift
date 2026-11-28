@@ -210,11 +210,11 @@ final class BacklogAutopilotAutoApprovalTests: XCTestCase {
     /// The wire says `merged` only when a merge was attempted: a run that
     /// attempted none is not "unmerged", and must not read as refused.
     func testTheWireCarriesAMergeOnlyWhenOneWasAttempted() {
-        XCTAssertTrue(KiteloopControlServer.mergeFields(merged: nil, commit: nil).isEmpty)
-        let refused = KiteloopControlServer.mergeFields(merged: false, commit: nil)
+        XCTAssertTrue(RunRecordReport.mergeFields(merged: nil, commit: nil).isEmpty)
+        let refused = RunRecordReport.mergeFields(merged: false, commit: nil)
         XCTAssertEqual(refused["merged"] as? Bool, false)
         XCTAssertNil(refused["mergeCommit"])
-        let landed = KiteloopControlServer.mergeFields(merged: true, commit: "abc1234")
+        let landed = RunRecordReport.mergeFields(merged: true, commit: "abc1234")
         XCTAssertEqual(landed["merged"] as? Bool, true)
         XCTAssertEqual(landed["mergeCommit"] as? String, "abc1234")
     }
