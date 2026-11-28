@@ -478,7 +478,7 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
                                                readToken: (@Sendable () -> String?)?) -> OperatorToolsGrant? {
         let port = SpawnTimeConfigRead.load()?.controlServerPort
         let held = access.token(
-            operatorToken: { KiteloopControlServer.loadOrCreateToken(at: KiteloopControlServer.defaultOperatorTokenURL) },
+            operatorToken: { KiteloopControlServer.loadOrCreateToken(in: KiteloopControlServer.defaultOperatorTokenSlot) },
             readToken: { readToken?() })
         guard let token = held else { return nil }
         let resolvedPort = KiteloopControlServer.resolvedPort(port)

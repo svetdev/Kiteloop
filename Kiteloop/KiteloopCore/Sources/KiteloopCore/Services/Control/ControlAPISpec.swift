@@ -62,7 +62,7 @@ package enum ControlAPISpec {
                     "bearerAuth": [
                         "type": "http",
                         "scheme": "bearer",
-                        "description": "The token at ~/.kiteloop/control-token, compared as an exact full string."
+                        "description": "The control token Kiteloop keeps in the login Keychain, compared as an exact full string."
                     ]
                 ],
                 "schemas": schemas

@@ -1547,7 +1547,7 @@ final class CoordinatorRunSchedulerTests: XCTestCase {
         controlServer = KiteloopControlServer(
             registry: registry,
             token: "scheduler-test-token",
-            tokenURL: tempDir.appendingPathComponent("control-token"),
+            tokenSlot: .file(tempDir.appendingPathComponent("control-token")),
             runScheduler: scheduler,
             runRecords: records)
         scheduler.attach(controlServer: controlServer)

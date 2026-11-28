@@ -148,6 +148,10 @@ struct KiteloopApp: App {
     @State private var didBootstrap = false
 
     init() {
+        // Before anything reads a token: the app keeps its credentials in the
+        // Keychain, where an agent's file read cannot reach them. A test run
+        // keeps the files, so it never touches the user's Keychain.
+        if !UITestingSupport.isTesting { SecretHome.keeper = KeychainSecrets() }
         // The login shell's PATH is captured once per launch; asking for it
         // here, off the main actor, means the first spawn — or the first
         // `/health` — does not wait on `~/.zprofile`.
@@ -167,8 +171,12 @@ struct KiteloopApp: App {
         _metricIndex = State(initialValue: metricIndex)
         _queueRefill = State(initialValue: refill)
         _runScheduler = State(initialValue: scheduler)
+        // The unit-test host serves nobody. It gets a token of its own that is
+        // never kept, so a suite run leaves no token file behind.
+        let hostToken = UITestingSupport.isUnitTesting ? KiteloopControlServer.mintToken() : nil
         let server = KiteloopControlServer(
-            registry: registry, metricStore: metricStore, metricIndex: metricIndex,
+            registry: registry, token: hostToken, operatorToken: hostToken,
+            metricStore: metricStore, metricIndex: metricIndex,
             // The same ledger the autopilots' pre-run checks write their refusals
             // into, so `GET /v1/grooming` reports what the app actually refused.
             groomingLedger: .shared,

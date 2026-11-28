@@ -502,7 +502,8 @@ backlog item, watch it, approve it. It is **off by default** (Settings → Gener
 - **Loopback is forced in the transport, not by convention.** `HTTPServer` sets
   `requiredLocalEndpoint` to `127.0.0.1`, so the API cannot be exposed off-device
   by misconfiguration.
-- **One bearer token**, at `~/.kiteloop/control-token` (mode 0600, created on
+- **One bearer token**, in the login Keychain (service `ai.kasatkin.kiteloop`,
+  account `~/.kiteloop/control-token` spelled out in full; created on
   first use, rotatable from Settings — the new value replaces the running
   server's in memory, so no restart is involved), compared as an exact full
   string. `GET /health` is the only

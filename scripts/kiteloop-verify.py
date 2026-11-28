@@ -42,6 +42,23 @@ import urllib.parse
 import urllib.request
 
 TOKEN_PATH = os.path.expanduser("~/.kiteloop/control-token")
+KEYCHAIN_SERVICE = "ai.kasatkin.kiteloop"
+
+
+def kept_token(run=subprocess.run, path=TOKEN_PATH):
+    """The control token: from the login Keychain, where the app keeps it under
+    the path it used to be a file at, else from that file (an install that has
+    not moved it yet). Empty when neither has one. The Keychain asks a person
+    before answering anything but the app, so an unattended caller passes
+    --token instead."""
+    asked = run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", path, "-w"],
+                capture_output=True, text=True)
+    if asked.returncode == 0 and asked.stdout.strip():
+        return asked.stdout.strip()
+    try:
+        return open(path).read().strip()
+    except OSError:
+        return ""
 REQUIRED_ITEM_FIELDS = {"id", "title", "status", "epic"}
 
 # The suite record, and the repository it belongs to, both resolved from this
@@ -1193,10 +1210,10 @@ def main():
 
     token = args.token
     if not token:
-        try:
-            token = open(TOKEN_PATH).read().strip()
-        except OSError:
-            print(f"No token at {TOKEN_PATH} — is the app installed/run at least once?", file=sys.stderr)
+        token = kept_token()
+        if not token:
+            print(f"No token in the Keychain or at {TOKEN_PATH} — has the app run at least once? "
+                  "Pass --token with the one Settings → Copy Token gives.", file=sys.stderr)
             sys.exit(2)
 
     client = Client(f"http://127.0.0.1:{args.port}", token)

@@ -1,4 +1,5 @@
 import XCTest
+import KiteloopTestSupport
 @testable import KiteloopCore
 @testable import KiteloopFoundation
 
@@ -255,5 +256,52 @@ final class TokenStoreTests: XCTestCase {
         let attributes = try FileManager.default
             .attributesOfItem(atPath: url.path(percentEncoded: false))
         return try XCTUnwrap(attributes[.posixPermissions] as? Int)
+    }
+
+    // MARK: - A keeper in place of the file
+
+    func testWithAKeeperTheKeysNeverTouchTheFile() throws {
+        let keeper = MemorySecrets()
+        let kept = TokenStore(fileURL: fileURL, keeper: keeper)
+
+        XCTAssertTrue(kept.set("anthropic", value: "sk-kept"))
+
+        XCTAssertEqual(kept.get("anthropic"), "sk-kept")
+        XCTAssertEqual(kept.load(), .absent)
+        XCTAssertEqual(keeper.kept.count, 1)
+
+        XCTAssertTrue(kept.remove("anthropic"))
+        XCTAssertNil(kept.get("anthropic"))
+    }
+
+    func testAKeeperTakesOverEveryKeyTheFileHeldAndTheFileGoes() throws {
+        store.set("anthropic", value: "sk-old")
+        store.set("jira", value: "j-old")
+        let kept = TokenStore(fileURL: fileURL, keeper: MemorySecrets())
+
+        XCTAssertEqual(kept.get("jira"), "j-old")
+
+        XCTAssertEqual(kept.get("anthropic"), "sk-old")
+        XCTAssertEqual(kept.load(), .absent, "the file goes once the keeper holds every key")
+    }
+
+    func testAFileTheKeeperCannotDecodeIsLeftForAPersonToRecover() throws {
+        try write("not JSON")
+        let kept = TokenStore(fileURL: fileURL, keeper: MemorySecrets())
+
+        XCTAssertNil(kept.get("anthropic"))
+        XCTAssertEqual(kept.load(), .unreadable)
+    }
+
+    func testAKeeperThatRefusesReportsFalseAndLeavesTheFileInPlace() throws {
+        store.set("anthropic", value: "sk-old")
+        let keeper = MemorySecrets()
+        keeper.refuses = true
+        let kept = TokenStore(fileURL: fileURL, keeper: keeper)
+
+        XCTAssertFalse(kept.set("anthropic", value: "sk-new"))
+        XCTAssertFalse(kept.remove("anthropic"))
+        XCTAssertNil(kept.get("anthropic"))
+        XCTAssertEqual(kept.load(), .decoded(["anthropic": "sk-old"]))
     }
 }

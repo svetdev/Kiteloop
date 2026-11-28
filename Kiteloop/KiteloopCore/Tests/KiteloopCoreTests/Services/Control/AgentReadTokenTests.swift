@@ -1,7 +1,9 @@
 import XCTest
+import KiteloopTestSupport
 import os
 @testable import KiteloopCore
 @testable import KiteloopControl
+@testable import KiteloopFoundation
 
 /// The read token the app keeps for read-only agents: minted once into the
 /// scoped-token store under a name a person recognises, reused from its own
@@ -20,7 +22,7 @@ final class AgentReadTokenTests: XCTestCase {
     func testTheFirstSpawnMintsOneNamedReadTokenInThePersonsTokenList() throws {
         let store = ControlScopedTokens(url: storeURL)
 
-        let token = try XCTUnwrap(AgentReadToken(store: store, fileURL: fileURL).current())
+        let token = try XCTUnwrap(AgentReadToken(store: store, slot: .file(fileURL)).current())
 
         XCTAssertEqual(store.tokens.map(\.name), [AgentReadToken.name])
         XCTAssertEqual(store.token(for: token)?.scope, .read)
@@ -28,16 +30,16 @@ final class AgentReadTokenTests: XCTestCase {
 
     func testLaterSpawnsReuseItAcrossInstancesAndRelaunches() throws {
         let store = ControlScopedTokens(url: storeURL)
-        let first = try XCTUnwrap(AgentReadToken(store: store, fileURL: fileURL).current())
+        let first = try XCTUnwrap(AgentReadToken(store: store, slot: .file(fileURL)).current())
 
-        XCTAssertEqual(AgentReadToken(store: store, fileURL: fileURL).current(), first)
+        XCTAssertEqual(AgentReadToken(store: store, slot: .file(fileURL)).current(), first)
         let relaunched = ControlScopedTokens(url: storeURL)
-        XCTAssertEqual(AgentReadToken(store: relaunched, fileURL: fileURL).current(), first)
+        XCTAssertEqual(AgentReadToken(store: relaunched, slot: .file(fileURL)).current(), first)
         XCTAssertEqual(relaunched.tokens.count, 1, "nothing was minted for the later spawns")
     }
 
     func testTheTokenIsKeptInAFileOnlyThisUserCanRead() throws {
-        let token = try XCTUnwrap(AgentReadToken(store: ControlScopedTokens(url: storeURL), fileURL: fileURL).current())
+        let token = try XCTUnwrap(AgentReadToken(store: ControlScopedTokens(url: storeURL), slot: .file(fileURL)).current())
 
         XCTAssertEqual(try String(contentsOf: fileURL, encoding: .utf8), token)
         let permissions = try FileManager.default.attributesOfItem(atPath: fileURL.path(percentEncoded: false))[.posixPermissions] as? Int
@@ -47,7 +49,7 @@ final class AgentReadTokenTests: XCTestCase {
 
     func testARevokedTokenStopsResolvingAndTheNextSpawnGetsANewOne() throws {
         let store = ControlScopedTokens(url: storeURL)
-        let keeper = AgentReadToken(store: store, fileURL: fileURL)
+        let keeper = AgentReadToken(store: store, slot: .file(fileURL))
         let revoked = try XCTUnwrap(keeper.current())
         XCTAssertTrue(store.revoke(try XCTUnwrap(store.token(for: revoked)).id))
         XCTAssertNil(store.token(for: revoked))
@@ -67,7 +69,7 @@ final class AgentReadTokenTests: XCTestCase {
         let (wider, _) = store.mint(name: "ci", scope: .configure)
         try Data(wider.utf8).write(to: fileURL)
 
-        let token = try XCTUnwrap(AgentReadToken(store: store, fileURL: fileURL).current())
+        let token = try XCTUnwrap(AgentReadToken(store: store, slot: .file(fileURL)).current())
 
         XCTAssertNotEqual(token, wider)
         XCTAssertEqual(store.token(for: token)?.scope, .read)
@@ -79,13 +81,13 @@ final class AgentReadTokenTests: XCTestCase {
         let blocker = directory.appending(path: "blocker")
         try Data().write(to: blocker)
 
-        XCTAssertNil(AgentReadToken(store: store, fileURL: blocker.appending(path: "agent-read-token")).current())
+        XCTAssertNil(AgentReadToken(store: store, slot: .file(blocker.appending(path: "agent-read-token"))).current())
         XCTAssertEqual(store.tokens, [], "a token minted at every spawn would pile up in the list")
     }
 
     func testConcurrentSpawnsShareOneToken() throws {
         let store = ControlScopedTokens(url: storeURL)
-        let keeper = AgentReadToken(store: store, fileURL: fileURL)
+        let keeper = AgentReadToken(store: store, slot: .file(fileURL))
         let handed = OSAllocatedUnfairLock(initialState: Set<String?>())
 
         DispatchQueue.concurrentPerform(iterations: 8) { _ in
@@ -102,7 +104,7 @@ final class AgentReadTokenTests: XCTestCase {
     /// The credential the server sees for the token `AgentReadToken` hands out.
     private func credential() throws -> ControlCredential {
         let store = ControlScopedTokens(url: storeURL)
-        let token = try XCTUnwrap(AgentReadToken(store: store, fileURL: fileURL).current())
+        let token = try XCTUnwrap(AgentReadToken(store: store, slot: .file(fileURL)).current())
         return .scoped(try XCTUnwrap(store.token(for: token)).scope)
     }
 
@@ -130,5 +132,17 @@ final class AgentReadTokenTests: XCTestCase {
         }
         let tokens = try XCTUnwrap(ControlRouter.match(method: "GET", path: "/v1/tokens"))
         XCTAssertNotNil(ControlAccess.refusal(of: held, calling: tokens, as: "GET /v1/tokens"))
+    }
+
+    func testWithAKeeperTheTokenIsReusedFromItAndNoFileIsWritten() throws {
+        let store = ControlScopedTokens(url: storeURL)
+        let keeper = MemorySecrets()
+        let slot = SecretSlot.kept(in: keeper, replacing: fileURL)
+
+        let first = try XCTUnwrap(AgentReadToken(store: store, slot: slot).current())
+
+        XCTAssertEqual(AgentReadToken(store: store, slot: slot).current(), first)
+        XCTAssertEqual(Array(keeper.kept.values), [first])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)))
     }
 }

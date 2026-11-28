@@ -106,7 +106,7 @@ final class KiteloopControlServer {
     /// The app's own directory, where the decision on every held change is
     /// logged — one about a project too, so no agent working in that project
     /// has the log in its folder.
-    var configChangeLogDirectory: URL = KiteloopControlServer.defaultOperatorTokenURL.deletingLastPathComponent()
+    var configChangeLogDirectory: URL = KiteloopHome.url.appending(path: ".kiteloop")
     private var http: HTTPServer?
     /// The one credential that authorizes the whole API. `var` because it can be
     /// rotated while the server runs — replacing it here is what makes a
@@ -115,7 +115,7 @@ final class KiteloopControlServer {
     /// The file `token` is read from at launch and written back to on rotation.
     /// Instance state so a test can rotate against a temp file rather than the
     /// developer's real credential.
-    private let tokenURL: URL
+    private let tokenSlot: SecretSlot
     /// The second credential the API accepts — authorized for everything the
     /// full token is **except** resolving a human gate (see `ControlRoute.isHumanGate`).
     /// Handed to an agent's environment when its "Operator tools" grant is on
@@ -288,16 +288,17 @@ final class KiteloopControlServer {
     var debugConsecutiveListenerFailures: Int { consecutiveListenerFailures }
     #endif
 
-    /// `token`, `tokenURL`, `operatorToken`, `operatorTokenURL` and `startedAt`
+    /// `token`, `tokenSlot`, `operatorToken`, `operatorTokenSlot` and `startedAt`
     /// are for tests only — production callers omit all five and get the
-    /// tokens from `~/.kiteloop/control-token` and `~/.kiteloop/operator-token`,
-    /// rotate `token` back into its own file, and start their uptime clock now.
+    /// tokens from where the app keeps them (`defaultTokenSlot`,
+    /// `defaultOperatorTokenSlot`), rotate `token` back into its own slot, and
+    /// start their uptime clock now.
     init(
         registry: ControlSessionRegistry,
         token: String? = nil,
-        tokenURL: URL = KiteloopControlServer.defaultTokenURL,
+        tokenSlot: SecretSlot = KiteloopControlServer.defaultTokenSlot,
         operatorToken: String? = nil,
-        operatorTokenURL: URL = KiteloopControlServer.defaultOperatorTokenURL,
+        operatorTokenSlot: SecretSlot = KiteloopControlServer.defaultOperatorTokenSlot,
         metricStore: TaskMetricStore? = nil,
         metricIndex: MetricIndex? = nil,
         groomingLedger: GroomingLedger? = nil,
@@ -320,9 +321,9 @@ final class KiteloopControlServer {
         self.routineHooks = routineHooks
         self.accessLog = accessLog
         self.fleet = FleetQuiesce(registry: registry)
-        self.tokenURL = tokenURL
-        self.token = token ?? Self.loadOrCreateToken(at: tokenURL)
-        self.operatorToken = operatorToken ?? Self.loadOrCreateToken(at: operatorTokenURL)
+        self.tokenSlot = tokenSlot
+        self.token = token ?? Self.loadOrCreateToken(in: tokenSlot)
+        self.operatorToken = operatorToken ?? Self.loadOrCreateToken(in: operatorTokenSlot)
         self.metricStore = metricStore
         self.metricIndex = metricIndex
         self.groomingLedger = groomingLedger
@@ -6676,92 +6677,87 @@ final class KiteloopControlServer {
 
     // MARK: - Token
 
-    /// Where the bearer token lives in a real install: `~/.kiteloop/control-token`.
+    /// Where the bearer token lives in a real install: the Keychain, under the
+    /// path it used to be a file at — `~/.kiteloop/control-token`, which is
+    /// still where it is when nothing installed a keeper.
     ///
-    /// `nonisolated`, like `defaultOperatorTokenURL` and `loadOrCreateToken`
+    /// `nonisolated`, like `defaultOperatorTokenSlot` and `loadOrCreateToken`
     /// below it: `ClaudeCodeCLIRuntime.provision` reads the operator token off
     /// the main actor when building a spawned CLI's environment, and this is the
-    /// same path that resolution runs.
-    nonisolated static var defaultTokenURL: URL {
-        KiteloopHome.url.appending(path: ".kiteloop/control-token")
+    /// same resolution that runs.
+    nonisolated static var defaultTokenSlot: SecretSlot { .inHome("control-token") }
+
+    /// Where the operator-scoped token lives, beside the full one.
+    nonisolated static var defaultOperatorTokenSlot: SecretSlot { .inHome("operator-token") }
+
+    /// The kept token, or nil when there is none or it cannot be read.
+    nonisolated static func readExactToken(in slot: SecretSlot) -> String? {
+        try? slot.read()
     }
 
-    /// Where the operator-scoped token lives: `~/.kiteloop/operator-token`,
-    /// beside the full one.
-    nonisolated static var defaultOperatorTokenURL: URL {
-        KiteloopHome.url.appending(path: ".kiteloop/operator-token")
-    }
-
-    /// The token file's contents, trimmed, or nil when the file cannot be read
-    /// or holds bytes that are not UTF-8. Read strictly, unlike other text
-    /// files: a token decoded lossily would be a wrong credential.
-    nonisolated static func readExactToken(at url: URL) -> String? {
-        guard let data = try? Data(contentsOf: url),
-              let text = String(data: data, encoding: .utf8) else { return nil }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// Bearer token at `url` (0600), created on first use. Used for both
-    /// `~/.kiteloop/control-token` and `~/.kiteloop/operator-token` — the two
-    /// files are minted and read back identically, only their contents differ
-    /// in what they authorize.
+    /// The bearer token in `slot`, created on first use. Used for both the
+    /// full token and the operator one — the two are minted and read back
+    /// identically, only what they authorize differs.
     ///
     /// Internal rather than private so a test can drive the creation path — and
-    /// the unwritable-directory path — without standing up a server.
-    nonisolated static func loadOrCreateToken(at url: URL) -> String {
-        if let existing = readExactToken(at: url), !existing.isEmpty { return existing }
+    /// the path where it cannot be kept — without standing up a server.
+    nonisolated static func loadOrCreateToken(in slot: SecretSlot) -> String {
+        do {
+            if let existing = try slot.read(), !existing.isEmpty { return existing }
+        } catch {
+            // A keeper that could not answer may well hold a token. Minting
+            // over it would break every client holding that one, so this run
+            // gets a token of its own and what is kept is left alone.
+            controlLog.error("""
+                control token at \(slot.whereabouts, privacy: .public) could not be read; \
+                using one for this run only: \(String(describing: error), privacy: .public)
+                """)
+            return mintToken()
+        }
         let token = mintToken()
         do {
-            // 0600 explicitly rather than write-then-chmod, for the same reason
-            // `regenerateToken()` does it: the file this renames into place is
-            // created with the mode already set, so the token is never briefly
-            // readable by anyone else. `AtomicFileWriter` creates the containing
-            // directory, so first launch needs no mkdir of its own.
-            try AtomicFileWriter.write(Data(token.utf8), to: url, mode: 0o600)
+            try slot.write(token)
         } catch {
             // Nothing else can be done here — the server has no other credential
             // to start with and the caller cannot proceed without one — so hand
             // back the minted token anyway. Saying so is the point: a token that
-            // never reached disk is one the user cannot read, and this used to
+            // was never kept is one the user cannot read, and this used to
             // fail silently.
             controlLog.error("""
-                control token could not be written to \
-                \(url.path(percentEncoded: false), privacy: .public): \
+                control token could not be kept at \
+                \(slot.whereabouts, privacy: .public): \
                 \(String(describing: error), privacy: .public)
                 """)
         }
         return token
     }
 
-    /// Replaces the bearer token with a freshly minted one — in the file the user
+    /// Replaces the bearer token with a freshly minted one — where the user
     /// reads it from *and* in this running server, so the old token stops
     /// authenticating the moment this returns and the new one works with no
     /// restart. Every client holding the old token breaks immediately, including a
     /// driver mid-run; that is the point of a rotation, and the caller is expected
     /// to have said so before getting here.
     ///
-    /// Returns the new token, or `nil` if the file could not be written — in which
-    /// case nothing has changed and the old token still works. The file is the
-    /// only place the token can be read from, so a rotation that landed in memory
-    /// alone would leave a credential nobody could look up.
+    /// Returns the new token, or `nil` if it could not be kept — in which case
+    /// nothing has changed and the old token still works. Where it is kept is
+    /// the only place the token can be read from, so a rotation that landed in
+    /// memory alone would leave a credential nobody could look up.
     @discardableResult
     func regenerateToken() -> String? {
         let fresh = Self.mintToken()
         do {
-            // 0600 explicitly rather than write-then-chmod: the temp file this
-            // renames into place is created with the mode already set, so the
-            // secret is never briefly world-readable.
-            try AtomicFileWriter.write(Data(fresh.utf8), to: tokenURL, mode: 0o600)
+            try tokenSlot.write(fresh)
         } catch {
             controlLog.error("control token rotation failed: \(String(describing: error), privacy: .public)")
             return nil
         }
         token = fresh
-        controlLog.info("control token rotated; existing clients must re-read the token file")
+        controlLog.info("control token rotated; existing clients must read the token again")
         return fresh
     }
 
-    private nonisolated static func mintToken() -> String {
+    nonisolated static func mintToken() -> String {
         UUID().uuidString + UUID().uuidString.replacingOccurrences(of: "-", with: "")
     }
 }

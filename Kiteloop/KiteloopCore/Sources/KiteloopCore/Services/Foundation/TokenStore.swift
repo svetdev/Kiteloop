@@ -3,8 +3,10 @@ import os
 
 private let tokenStoreLog = Logger(subsystem: "ai.kasatkin.kiteloop", category: "token-store")
 
-/// The provider API keys — the Anthropic key and the `jira` token — in
-/// `~/.kiteloop/tokens.json`.
+/// The provider API keys — the Anthropic key and the `jira` token. The app
+/// keeps them in the Keychain, one item a key; without a keeper they are
+/// `~/.kiteloop/tokens.json`, which is also where a keeper finds the keys an
+/// earlier version left and takes them over.
 ///
 /// The static entry points are the whole of the app's use of this type;
 /// `shared` is what they delegate to. The instance exists so a test can point
@@ -25,8 +27,11 @@ package struct TokenStore {
     }
 
     package let fileURL: URL
+    /// Where the keys are kept instead of the file, when anywhere.
+    private let keeper: (any SecretKeeping)?
 
-    package static let shared = TokenStore(fileURL: defaultFileURL)
+    /// Built at each use, so it files with whatever keeper the app installed.
+    package static var shared: TokenStore { TokenStore(fileURL: defaultFileURL, keeper: SecretHome.keeper) }
 
     private static let defaultFileURL: URL = {
         let home = KiteloopHome.url
@@ -35,27 +40,53 @@ package struct TokenStore {
         return dir.appending(path: "tokens.json")
     }()
 
-    // MARK: - Static call sites
-
-    package static func get(_ key: String) -> String? { shared.get(key) }
-
-    package static func set(_ key: String, value: String) -> Bool { shared.set(key, value: value) }
-
-    package static func remove(_ key: String) -> Bool { shared.remove(key) }
-
     // MARK: - Instance
 
     package func get(_ key: String) -> String? {
+        if let keeper {
+            takeOverFile(into: keeper)
+            return try? keeper.read(name(of: key))
+        }
         guard case .decoded(let dict) = load() else { return nil }
         return dict[key]
     }
 
-    /// Answers whether the new tokens reached disk.
+    /// Answers whether the new tokens were kept.
     @discardableResult
-    package func set(_ key: String, value: String) -> Bool { update { $0[key] = value } }
+    package func set(_ key: String, value: String) -> Bool {
+        guard let keeper else { return update { $0[key] = value } }
+        takeOverFile(into: keeper)
+        return (try? keeper.write(value, as: name(of: key))) != nil
+    }
 
     @discardableResult
-    package func remove(_ key: String) -> Bool { update { $0.removeValue(forKey: key) } }
+    package func remove(_ key: String) -> Bool {
+        guard let keeper else { return update { $0.removeValue(forKey: key) } }
+        takeOverFile(into: keeper)
+        return (try? keeper.remove(name(of: key))) != nil
+    }
+
+    /// What the keeper files `key` under: the file it replaces and the key,
+    /// so two homes on one Mac keep two sets.
+    private func name(of key: String) -> String {
+        fileURL.path(percentEncoded: false) + "#" + key
+    }
+
+    /// Moves the keys an earlier version left in the file into the keeper.
+    /// The file goes only once the keeper holds every key; one it cannot
+    /// decode is left where it is, for a person to recover the keys from.
+    private func takeOverFile(into keeper: any SecretKeeping) {
+        guard case .decoded(let inherited) = load() else { return }
+        do {
+            for (key, value) in inherited { try keeper.write(value, as: name(of: key)) }
+            try FileManager.default.removeItem(at: fileURL)
+        } catch {
+            tokenStoreLog.error("""
+                provider tokens stay in \(fileURL.path(percentEncoded: false), privacy: .public): \
+                \(String(describing: error), privacy: .public)
+                """)
+        }
+    }
 
     /// Reads the file, applies `change`, and writes the result back.
     ///
@@ -175,9 +206,18 @@ package struct TokenStore {
         return true
     }
 
+    // MARK: - Static call sites
+
+    package static func get(_ key: String) -> String? { shared.get(key) }
+
+    package static func set(_ key: String, value: String) -> Bool { shared.set(key, value: value) }
+
+    package static func remove(_ key: String) -> Bool { shared.remove(key) }
+
     /// The memberwise init, spelled out: a `package` type's synthesised one is
     /// internal to the package, and the app constructs this.
-    package init(fileURL: URL) {
+    package init(fileURL: URL, keeper: (any SecretKeeping)? = nil) {
         self.fileURL = fileURL
+        self.keeper = keeper
     }
 }

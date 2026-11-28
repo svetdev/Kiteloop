@@ -45,10 +45,10 @@ There are **two** shared tokens, a token per paired phone, and any scoped
 tokens you mint, all accepted on the same header, differing only in what they
 authorize:
 
-| Token | File | Authorized for |
+| Token | Kept in | Authorized for |
 |---|---|---|
-| **Control token** | `~/.kiteloop/control-token` | The whole API. This is the operator's own credential. |
-| **Operator token** | `~/.kiteloop/operator-token` | The whole API **except** the endpoints that resolve a [human gate](#human-gates), which answer **403** for this token. A [configuration change](#configuration-changes-wait-on-a-person) it makes waits on a card until you answer it. |
+| **Control token** | The login Keychain, account `~/.kiteloop/control-token` | The whole API. This is the operator's own credential. |
+| **Operator token** | The login Keychain, account `~/.kiteloop/operator-token` | The whole API **except** the endpoints that resolve a [human gate](#human-gates), which answer **403** for this token. A [configuration change](#configuration-changes-wait-on-a-person) it makes waits on a card until you answer it. |
 | **Phone token** | `~/.kiteloop/control-devices.json` (its SHA-256 only) | The whole API, as the control token. Minted for that one phone when it claims the one-time code **Pair a phone** shows ([`POST /v1/pair`](#post-v1pair)); revoked alone under **Settings → Control API → Paired phones**, leaving the other phones and the control token working. |
 | **Scoped token** | `~/.kiteloop/control-scoped-tokens.json` (its SHA-256 only) | The routes inside its scope: `read`, `operate` or `configure`. Scopes nest — `configure` includes `operate`, which includes `read`. A route outside the scope answers **403** naming the scope the token lacks, e.g. `this token's scope is read; POST /v1/runs needs operate`. No scoped token resolves a [human gate](#human-gates), calls `/v1/tokens` or mints or revokes a [routine's webhook](#post-v1hooks): all answer **403**. Minted and revoked with the control token over [`/v1/tokens`](#post-v1tokens). A [configuration change](#configuration-changes-wait-on-a-person) made with a `configure` token waits on a card until you answer it. |
 
@@ -190,11 +190,20 @@ configuration changes wait for my approval** switches it off, as does
 change, so the tokens the hold applies to cannot lift it. With it off, those
 tokens change configuration at once and nothing is logged.
 
-Both shared tokens are minted the same way, at first use, `0600`: `cat ~/.kiteloop/control-token`
-/ `cat ~/.kiteloop/operator-token`. The Settings pane shows the control token's
-path when the server is enabled, next to the **Regenerate...** button that
-replaces it; the operator token has no Settings UI and is not rotatable from the
-app — replacing the file on disk is enough, since it is simply re-read.
+Both shared tokens are minted the same way, at first use, into the login
+Keychain: service `ai.kasatkin.kiteloop`, account the full path the token used to
+be a file at (`$HOME/.kiteloop/control-token`, `$HOME/.kiteloop/operator-token`).
+They are not files, so an agent cannot read them off disk. Read one with
+`security find-generic-password -s ai.kasatkin.kiteloop -a "$HOME/.kiteloop/control-token" -w`:
+the Keychain asks you first, because the asker is not Kiteloop. Answer
+**Allow**; **Always Allow** would let anything that can run `security` — an
+agent included — read it without asking again. A token an earlier version left
+in `~/.kiteloop` is moved into the Keychain the first time it is read, and the
+file is removed.
+
+The Settings pane says where the control token is kept when the server is
+enabled, next to **Copy Token** and the **Regenerate...** button that replaces
+it; the operator token has no Settings UI and is not rotatable from the app.
 
 Every request leaves one line in `~/.kiteloop/logs/control-access.log`
 (`0600`): time, method, path without its query string, which credential —
@@ -232,8 +241,8 @@ scope check every scoped token goes through. The bundled Watch agent asks for
   under the name `Kiteloop read-only agents`. An install with no `read` agent has
   none.
 - **Reused** by every later spawn of every `read` agent. The store keeps only a
-  token's hash, so the token itself is kept in `~/.kiteloop/agent-read-token`
-  (`0600`), beside the operator token. It is never written into a project
+  token's hash, so the token itself is kept in the Keychain, beside the operator
+  token (account `~/.kiteloop/agent-read-token`). It is never written into a project
   folder; an agent receives it only in its environment.
 - **Revocable**: [`DELETE /v1/tokens/{id}`](#delete-v1tokensid) stops it at once
   for every session holding it. The next `read` agent to start is given a newly
@@ -431,7 +440,7 @@ Status codes used: 200, 201, 202, 400, 401, 403, 404, 409, 413, 422, 500, 503.
 Throughout the examples:
 
 ```bash
-TOKEN=$(cat ~/.kiteloop/control-token)
+TOKEN=$(security find-generic-password -s ai.kasatkin.kiteloop -a "$HOME/.kiteloop/control-token" -w)
 H="Authorization: Bearer $TOKEN"
 B="http://127.0.0.1:4517/v1"
 ```
@@ -6004,7 +6013,7 @@ nothing).
 Open a project, staff it, run one item, watch it, approve it:
 
 ```bash
-TOKEN=$(cat ~/.kiteloop/control-token)
+TOKEN=$(security find-generic-password -s ai.kasatkin.kiteloop -a "$HOME/.kiteloop/control-token" -w)
 H="Authorization: Bearer $TOKEN"
 B="http://127.0.0.1:4517/v1"
 P=kiteloop

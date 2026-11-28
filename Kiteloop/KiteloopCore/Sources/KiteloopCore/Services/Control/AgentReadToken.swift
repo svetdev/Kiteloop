@@ -10,14 +10,15 @@ import KiteloopFoundation
 ///   `AgentReadToken.name`, scope `read`, in the same `ControlScopedTokens`
 ///   the server answers `/v1/tokens` from, so it is listed and revoked there
 ///   like any other. An install with no read-only agent never has one.
-/// - **Reused**: the token is kept beside the operator token, in
-///   `~/.kiteloop/agent-read-token` (`0600`), because the store holds only its
-///   hash. Every later spawn, of every read-only agent, reads it from there.
+/// - **Reused**: the token is kept beside the operator token — in the
+///   Keychain, or in `~/.kiteloop/agent-read-token` (`0600`) without one —
+///   because the store holds only its hash. Every later spawn, of every
+///   read-only agent, reads it from there.
 /// - **Revocable**: `DELETE /v1/tokens/{id}` stops it at once for every session
 ///   holding it. The next read-only spawn finds the kept token no longer in
 ///   the store and mints a fresh one — a revoke is a rotation; taking the
 ///   access away is turning the agent's Operator tools off.
-/// - **Never in a project folder**: it lives under `~/.kiteloop` and reaches an
+/// - **Never in a project folder**: it is kept with the app's own tokens and reaches an
 ///   agent only through its environment.
 package struct AgentReadToken: Sendable {
     /// The name the token carries in `GET /v1/tokens`.
@@ -26,16 +27,15 @@ package struct AgentReadToken: Sendable {
     private static let lock = NSLock()
 
     private let store: ControlScopedTokens
-    private let fileURL: URL
+    private let slot: SecretSlot
 
-    package init(store: ControlScopedTokens, fileURL: URL = AgentReadToken.defaultURL) {
+    package init(store: ControlScopedTokens, slot: SecretSlot = .inHome(AgentReadToken.fileName)) {
         self.store = store
-        self.fileURL = fileURL
+        self.slot = slot
     }
 
-    package static var defaultURL: URL {
-        KiteloopHome.url.appending(path: ".kiteloop/agent-read-token")
-    }
+    /// The file under `~/.kiteloop` the token is, or was, kept in.
+    package static let fileName = "agent-read-token"
 
     /// The token to spawn a read-only agent with: the kept one while the store
     /// still holds it as a `read` token, else a new one. Nil when a new token
@@ -46,7 +46,7 @@ package struct AgentReadToken: Sendable {
             if let kept = kept, store.token(for: kept)?.scope == .read { return kept }
             let (token, entry) = store.mint(name: Self.name, scope: .read)
             do {
-                try AtomicFileWriter.write(Data(token.utf8), to: fileURL, mode: 0o600)
+                try slot.write(token)
             } catch {
                 store.revoke(entry.id)
                 return nil
@@ -55,11 +55,9 @@ package struct AgentReadToken: Sendable {
         }
     }
 
-    /// The token in the file, read strictly: bytes that are not UTF-8 are no token.
+    /// The kept token; nil when there is none, or when it could not be read.
     private var kept: String? {
-        guard let data = try? Data(contentsOf: fileURL),
-              let text = String(data: data, encoding: .utf8) else { return nil }
-        let token = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let token = try? slot.read() else { return nil }
         return token.isEmpty ? nil : token
     }
 }

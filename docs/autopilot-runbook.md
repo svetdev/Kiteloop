@@ -86,7 +86,7 @@ To run these from another machine or a phone, see [Remote access](#remote-access
 Then:
 
 ```bash
-TOKEN=$(cat ~/.kiteloop/control-token); H="Authorization: Bearer $TOKEN"; B="127.0.0.1:4517/v1"
+TOKEN=$(security find-generic-password -s ai.kasatkin.kiteloop -a "$HOME/.kiteloop/control-token" -w); H="Authorization: Bearer $TOKEN"; B="127.0.0.1:4517/v1"
 
 curl -s 127.0.0.1:4517/health
 curl -s -H "$H" "$B/backlog?project=<name>"                 # statuses
@@ -618,12 +618,13 @@ so it answers before you have sorted out the token.
 
 ### 2. The token
 
-The bearer token lives on the **Mac**, at `~/.kiteloop/control-token` (mode
-`0600`, minted on first use). Your client needs a copy; the tidiest way to get one
-is over the same SSH connection you just proved works:
+The bearer token lives on the **Mac**, in its login Keychain (minted on first
+use). The Keychain asks a person before it hands the token to anything but
+Kiteloop, and it cannot ask over SSH, so your client needs a copy made at the
+Mac: **Settings → Copy Token**, pasted here once.
 
 ```bash
-TOKEN=$(ssh <user>@<mac> cat '~/.kiteloop/control-token'); H="Authorization: Bearer $TOKEN"
+TOKEN='<pasted from Settings → Copy Token on the Mac>'; H="Authorization: Bearer $TOKEN"
 B="http://127.0.0.1:4517/v1"
 
 curl -s -H "$H" "$B/backlog?project=<name>"
@@ -724,7 +725,7 @@ typing, and none of it needs the app in front of you.
 
 ```bash
 curl -s http://127.0.0.1:4517/health                    # tunnel up? (no auth)
-TOKEN=$(ssh <user>@<mac> cat '~/.kiteloop/control-token')
+TOKEN='<pasted from Settings → Copy Token on the Mac>'
 H="Authorization: Bearer $TOKEN"; B="http://127.0.0.1:4517/v1"
 
 # 1. what is happening, everywhere

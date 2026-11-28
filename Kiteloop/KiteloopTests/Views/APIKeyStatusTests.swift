@@ -3,7 +3,7 @@ import XCTest
 @testable import Kiteloop
 
 /// The API key row's status line says whether a key is saved, and says out loud
-/// when a save or a removal did not reach the tokens file.
+/// when a save or a removal did not land.
 final class APIKeyStatusTests: XCTestCase {
 
     func testSavedAndNotSavedStrings() {
@@ -17,19 +17,19 @@ final class APIKeyStatusTests: XCTestCase {
         )
     }
 
-    func testFailedSaveNamesTheTokensFile() {
+    func testAFailedSaveIsSaidOutLoud() {
         XCTAssertEqual(
             AppPreferencesView.apiKeyStatus(saved: false, writeFailed: true, removeFailed: false),
-            "API key could not be written to ~/.kiteloop/tokens.json."
+            "API key could not be saved."
         )
     }
 
     /// A removal that did not reach disk leaves the key saved; the line says so
     /// rather than "API key saved."
-    func testFailedRemovalNamesTheTokensFile() {
+    func testAFailedRemovalIsSaidOutLoud() {
         XCTAssertEqual(
             AppPreferencesView.apiKeyStatus(saved: true, writeFailed: false, removeFailed: true),
-            "API key could not be removed from ~/.kiteloop/tokens.json."
+            "API key could not be removed."
         )
     }
 

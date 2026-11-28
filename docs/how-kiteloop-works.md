@@ -116,7 +116,7 @@ nothing "corrects" it.
 ## Agents, and the one thing they can never do
 
 Any agent can be granted **Operator tools**: a scoped token
-(`~/.kiteloop/operator-token`) injected into its environment, authorizing
+(kept in the Keychain) injected into its environment, authorizing
 the whole control API — read every instrument, tweak configs, set
 priorities, start runs, steer a run in flight — **except the three endpoints
 that resolve a human gate**: the two approve endpoints and

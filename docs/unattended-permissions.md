@@ -155,7 +155,7 @@ complete fix for project reads with no permission widening at all.
    app, or headlessly ([`control-api.md`](control-api.md)):
 
    ```bash
-   TOKEN=$(cat ~/.kiteloop/control-token)
+   TOKEN=$(security find-generic-password -s ai.kasatkin.kiteloop -a "$HOME/.kiteloop/control-token" -w)
    curl -s -H "Authorization: Bearer $TOKEN" \
      -d '{"path":"~/code/kiteloop"}' http://127.0.0.1:4517/v1/projects/open
    ```

@@ -20,7 +20,7 @@ final class KiteloopControlServerTokenRotationTests: XCTestCase {
         let dir = try makeTemporaryDirectory(prefix: "control-token-rotation")
         tokenURL = dir.appending(path: "control-token")
         harness = try await ControlServerHarness.start(token: originalToken) {
-            KiteloopControlServer(registry: ControlSessionRegistry(), token: $0, tokenURL: tokenURL)
+            KiteloopControlServer(registry: ControlSessionRegistry(), token: $0, tokenSlot: .file(tokenURL))
         }
     }
 
@@ -101,7 +101,7 @@ final class KiteloopControlServerTokenRotationTests: XCTestCase {
     /// next launch instead of minting a second one.
     func testFirstUseStillMintsAndReusesAToken() throws {
         let firstUseURL = tokenURL.deletingLastPathComponent().appending(path: "first-use-token")
-        let first = KiteloopControlServer(registry: ControlSessionRegistry(), tokenURL: firstUseURL)
+        let first = KiteloopControlServer(registry: ControlSessionRegistry(), tokenSlot: .file(firstUseURL))
         defer { first.stop() }
 
         let minted = try String(contentsOf: firstUseURL, encoding: .utf8)
@@ -113,7 +113,7 @@ final class KiteloopControlServerTokenRotationTests: XCTestCase {
 
         // A second server over the same file adopts the stored token rather than
         // replacing it — otherwise every launch would be a silent rotation.
-        let second = KiteloopControlServer(registry: ControlSessionRegistry(), tokenURL: firstUseURL)
+        let second = KiteloopControlServer(registry: ControlSessionRegistry(), tokenSlot: .file(firstUseURL))
         defer { second.stop() }
         let afterSecondLaunch = try String(contentsOf: firstUseURL, encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)

@@ -541,3 +541,11 @@ Entry format:
 **Why:** An agent in a Swift project builds and tests as its ordinary work, so the wrapper would cost the thing the run is for. The profile also has to deny renames as well as reads: a file whose reads are denied can be moved to another name and read there.
 **Evidence:** Under `sandbox-exec -p '(version 1)(allow default)'`: `swift package dump-package` and `swift build` both fail with `sandbox-exec: sandbox_apply: Operation not permitted`; `swift build --disable-sandbox` completes; a nested `sandbox-exec` exits 71. With a `deny file-read*` on one file, `cat`, `cp`, `ln` and a Python `open` are refused in child processes, and `mv` succeeds. Swift 6.4, `claude` 2.1.325 (which itself starts under the profile).
 **Status:** holds — ADR-0003's first increment needs another mechanism, or a way to pass `--disable-sandbox` into every build an agent starts; taking secrets out of files and the environment an agent can read does not depend on either.
+
+## [2026-11-27] Kiteloop's credentials live in the login Keychain
+**Kind:** decision
+**What:** The control, operator and read-only-agent tokens and the provider API keys are Keychain items (service `ai.kasatkin.kiteloop`, account the path each used to be a file at, so two homes keep two sets). Only the app installs the Keychain; a test run or a tool keeps the files. A file an earlier version left is moved in on first read.
+**Why:** Every agent the app spawns could read the files, and the control token answers human gates. A Keychain item is handed without a prompt only to the program that wrote it. The cost is accepted: a script can no longer `cat` the token, an SSH session cannot be asked at all, and a build signed ad hoc is a different program after each rebuild, so it is asked again.
+**Evidence:** `SecretSlot`, `KeychainSecrets` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Foundation/SecretKeeping.swift`); `SecretSlotTests` round-trips the real Keychain. That `security`, run by an agent, is stopped by the prompt is the Keychain's documented behaviour and was not exercised here.
+**Status:** holds
+

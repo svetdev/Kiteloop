@@ -2570,6 +2570,39 @@ check("in human mode the row prints beside the others, on stdout",
 check("and human mode still diverts nothing to stderr",
       err == "", "stderr: %r" % err[:200])
 
+# --- where the token comes from ----------------------------------------------
+
+
+class Answered:
+    def __init__(self, returncode, stdout):
+        self.returncode, self.stdout = returncode, stdout
+
+
+asked = []
+
+
+def keychain(code, text):
+    def run(argv, **_kw):
+        asked.append(argv)
+        return Answered(code, text)
+    return run
+
+
+token_dir = tempfile.mkdtemp()
+token_file = os.path.join(token_dir, "control-token")
+with open(token_file, "w") as fh:
+    fh.write("from-the-file\n")
+check("the token comes from the Keychain when it answers",
+      kv.kept_token(run=keychain(0, "from-the-keychain\n"), path=token_file) == "from-the-keychain")
+check("asked for under the app's service and the path the file used to be at",
+      asked[-1] == ["security", "find-generic-password", "-s", kv.KEYCHAIN_SERVICE, "-a", token_file, "-w"],
+      "asked: %r" % (asked[-1],))
+check("an install that has not moved its token yet is read from the file",
+      kv.kept_token(run=keychain(44, ""), path=token_file) == "from-the-file")
+check("and with neither there is no token",
+      kv.kept_token(run=keychain(44, ""), path=os.path.join(token_dir, "absent")) == "")
+shutil.rmtree(token_dir)
+
 print()
 if failed == 0:
     print("test-kiteloop-verify: all cases passed.")

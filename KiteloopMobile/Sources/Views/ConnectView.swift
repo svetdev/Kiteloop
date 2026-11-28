@@ -46,7 +46,7 @@ struct ConnectView: View {
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    SecureField("token from ~/.kiteloop/control-token", text: $token)
+                    SecureField("token from Settings › Copy Token on the Mac", text: $token)
                     Button("Connect") {
                         connection.pair(baseURL: url, token: token)
                         onPaired?()

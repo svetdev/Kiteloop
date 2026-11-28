@@ -1,4 +1,6 @@
 import XCTest
+import KiteloopCore
+import KiteloopTestSupport
 @testable import Kiteloop
 
 /// Minting the control API's bearer token for the first time — the path a stock
@@ -34,7 +36,7 @@ final class KiteloopControlServerTokenCreationTests: XCTestCase {
     func testTokenCreatedAtAFreshPathIsOwnerOnly() throws {
         let url = directory.appending(path: "control-token")
 
-        let token = KiteloopControlServer.loadOrCreateToken(at: url)
+        let token = KiteloopControlServer.loadOrCreateToken(in: .file(url))
 
         XCTAssertFalse(token.isEmpty)
         XCTAssertEqual(try mode(of: url), 0o600)
@@ -45,7 +47,7 @@ final class KiteloopControlServerTokenCreationTests: XCTestCase {
     func testTokenCreatedInADirectoryThatDoesNotExistYetIsOwnerOnly() throws {
         let url = directory.appending(path: "never-created/control-token")
 
-        let token = KiteloopControlServer.loadOrCreateToken(at: url)
+        let token = KiteloopControlServer.loadOrCreateToken(in: .file(url))
 
         XCTAssertEqual(
             try String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
@@ -58,9 +60,9 @@ final class KiteloopControlServerTokenCreationTests: XCTestCase {
     /// be a silent rotation — and its mode is left as it was found.
     func testExistingTokenIsReadBackRatherThanReminted() throws {
         let url = directory.appending(path: "control-token")
-        let first = KiteloopControlServer.loadOrCreateToken(at: url)
+        let first = KiteloopControlServer.loadOrCreateToken(in: .file(url))
 
-        let second = KiteloopControlServer.loadOrCreateToken(at: url)
+        let second = KiteloopControlServer.loadOrCreateToken(in: .file(url))
 
         XCTAssertEqual(second, first)
         XCTAssertEqual(try mode(of: url), 0o600)
@@ -71,10 +73,10 @@ final class KiteloopControlServerTokenCreationTests: XCTestCase {
     func testExactTokenReaderTrimsAndRefusesBytesThatAreNotUTF8() throws {
         let url = directory.appending(path: "control-token")
         try Data("  abc123\n".utf8).write(to: url)
-        XCTAssertEqual(KiteloopControlServer.readExactToken(at: url), "abc123")
+        XCTAssertEqual(KiteloopControlServer.readExactToken(in: .file(url)), "abc123")
 
         try (Data("abc".utf8) + Data([0xFF])).write(to: url)
-        XCTAssertNil(KiteloopControlServer.readExactToken(at: url))
+        XCTAssertNil(KiteloopControlServer.readExactToken(in: .file(url)))
     }
 
     /// An empty token file is not a credential, so one is minted in its place.
@@ -82,10 +84,10 @@ final class KiteloopControlServerTokenCreationTests: XCTestCase {
         let url = directory.appending(path: "control-token")
         try Data().write(to: url)
 
-        let token = KiteloopControlServer.loadOrCreateToken(at: url)
+        let token = KiteloopControlServer.loadOrCreateToken(in: .file(url))
 
         XCTAssertFalse(token.isEmpty)
-        XCTAssertEqual(KiteloopControlServer.readExactToken(at: url), token)
+        XCTAssertEqual(KiteloopControlServer.readExactToken(in: .file(url)), token)
     }
 
     /// The write can fail — a read-only directory, a full disk — and there is
@@ -99,7 +101,7 @@ final class KiteloopControlServerTokenCreationTests: XCTestCase {
         )
         let url = directory.appending(path: "control-token")
 
-        let token = KiteloopControlServer.loadOrCreateToken(at: url)
+        let token = KiteloopControlServer.loadOrCreateToken(in: .file(url))
 
         XCTAssertFalse(token.isEmpty, "the server has to start with some credential")
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
@@ -109,5 +111,64 @@ final class KiteloopControlServerTokenCreationTests: XCTestCase {
         let attributes = try FileManager.default
             .attributesOfItem(atPath: url.path(percentEncoded: false))
         return try XCTUnwrap(attributes[.posixPermissions] as? Int)
+    }
+
+    // MARK: - A keeper in place of the file
+
+    func testATokenMintedIntoAKeeperIsReadBackFromItAndLeavesNoFile() throws {
+        let url = directory.appending(path: "control-token")
+        let keeper = MemorySecrets()
+        let slot = SecretSlot.kept(in: keeper, replacing: url)
+
+        let token = KiteloopControlServer.loadOrCreateToken(in: slot)
+
+        XCTAssertEqual(keeper.kept[slot.name], token)
+        XCTAssertEqual(KiteloopControlServer.loadOrCreateToken(in: slot), token)
+        XCTAssertEqual(KiteloopControlServer.readExactToken(in: slot), token)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
+    }
+
+    func testTheTokenAnEarlierVersionLeftInAFileIsKeptAndTheFileGoes() throws {
+        let url = directory.appending(path: "control-token")
+        try Data("inherited-token\n".utf8).write(to: url)
+        let keeper = MemorySecrets()
+
+        let token = KiteloopControlServer.loadOrCreateToken(in: .kept(in: keeper, replacing: url))
+
+        XCTAssertEqual(token, "inherited-token", "clients holding the old token keep working")
+        XCTAssertEqual(Array(keeper.kept.values), ["inherited-token"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
+    }
+
+    /// A keeper that cannot answer may hold a token, so nothing is minted over
+    /// it: the run gets a token of its own and what is kept stays as it was.
+    func testAKeeperThatCannotAnswerIsNotMintedOver() throws {
+        let slotName = directory.appending(path: "control-token").path(percentEncoded: false)
+        let keeper = MemorySecrets([slotName: "kept-token"])
+        keeper.refuses = true
+        let slot = SecretSlot.kept(in: keeper, replacing: directory.appending(path: "control-token"))
+
+        let token = KiteloopControlServer.loadOrCreateToken(in: slot)
+
+        XCTAssertFalse(token.isEmpty)
+        XCTAssertNotEqual(token, "kept-token")
+        XCTAssertNil(KiteloopControlServer.readExactToken(in: slot))
+        XCTAssertEqual(keeper.kept, [slotName: "kept-token"])
+    }
+
+    func testRotationIntoAKeeperReplacesWhatItHoldsAndARefusalChangesNothing() throws {
+        let keeper = MemorySecrets()
+        let slot = SecretSlot.kept(in: keeper, replacing: directory.appending(path: "control-token"))
+        let server = KiteloopControlServer(registry: ControlSessionRegistry(), tokenSlot: slot,
+                                           operatorToken: "operator")
+        let first = try XCTUnwrap(keeper.kept[slot.name])
+
+        let fresh = try XCTUnwrap(server.regenerateToken())
+        XCTAssertNotEqual(fresh, first)
+        XCTAssertEqual(keeper.kept[slot.name], fresh)
+
+        keeper.refuses = true
+        XCTAssertNil(server.regenerateToken())
+        XCTAssertEqual(keeper.kept[slot.name], fresh)
     }
 }

@@ -93,7 +93,7 @@ struct AppPreferencesView: View {
     }
 
     private var controlTokenPath: String {
-        KiteloopControlServer.defaultTokenURL.path(percentEncoded: false)
+        KiteloopControlServer.defaultTokenSlot.whereabouts
     }
 
     /// What the QR should point the phone at: the live port when the server is
@@ -108,7 +108,7 @@ struct AppPreferencesView: View {
             // of its own, revocable alone. Closing the sheet withdraws it.
             pairingCode = controlServer.offerPairingCode()
             pairingToken = pairingCode == nil
-                ? KiteloopControlServer.readExactToken(at: KiteloopControlServer.defaultTokenURL) : nil
+                ? KiteloopControlServer.readExactToken(in: KiteloopControlServer.defaultTokenSlot) : nil
             pairingPhone = true
         } label: {
             Label("Pair a phone...", systemImage: "qrcode")
@@ -338,10 +338,10 @@ struct AppPreferencesView: View {
     /// launch spawns would otherwise fail to authenticate with nothing to point at.
     static func apiKeyStatus(saved: Bool, writeFailed: Bool, removeFailed: Bool) -> String {
         if removeFailed {
-            return "API key could not be removed from ~/.kiteloop/tokens.json."
+            return "API key could not be removed."
         }
         if writeFailed {
-            return "API key could not be written to ~/.kiteloop/tokens.json."
+            return "API key could not be saved."
         }
         return saved ? "API key saved." : "No API key saved yet."
     }
@@ -456,12 +456,12 @@ struct AppPreferencesView: View {
                     }
                     switch tokenRotation {
                     case .rotated:
-                        Label("New token written. Existing clients must re-read the file.", systemImage: "checkmark.circle.fill")
+                        Label("New token kept. Existing clients must read it again.", systemImage: "checkmark.circle.fill")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("settings-control-token-rotated-note")
                     case .failed:
-                        Label("Could not write the token file — the previous token still works.", systemImage: "exclamationmark.triangle.fill")
+                        Label("Could not keep the new token — the previous token still works.", systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
                             .foregroundStyle(.orange)
                             .accessibilityIdentifier("settings-control-token-rotation-error")
@@ -515,15 +515,15 @@ struct AppPreferencesView: View {
         }
     }
 
-    /// Confirmed rotation: the server swaps its live token and rewrites the file,
+    /// Confirmed rotation: the server swaps its live token and keeps the new one,
     /// so this is the whole action — nothing to restart afterwards.
     private func regenerateControlToken() {
         tokenRotation = controlServer.regenerateToken() == nil ? .failed : .rotated
     }
 
-    /// Reads the file at click time, so after a Regenerate it copies the new token.
+    /// Reads the kept token at click time, so after a Regenerate it copies the new token.
     private func copyControlToken() {
-        let read = KiteloopControlServer.readExactToken(at: KiteloopControlServer.defaultTokenURL)
+        let read = KiteloopControlServer.readExactToken(in: KiteloopControlServer.defaultTokenSlot)
         guard case .copy(let token) = Self.controlTokenCopy(read: read) else {
             tokenCopy = .unreadable
             return
