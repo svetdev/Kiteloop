@@ -257,3 +257,5 @@ package actor SkillRegistry {
         return paths
     }
 }
+
+extension SkillRegistry: SkillLookup {}

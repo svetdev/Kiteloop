@@ -1,6 +1,5 @@
 import XCTest
 @testable import KiteloopCore
-@testable import KiteloopAgents
 @testable import KiteloopAutopilot
 
 /// What the unattended chip shows for an agent autopilot is driving.

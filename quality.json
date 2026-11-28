@@ -131,19 +131,9 @@
             "reason": "the runtime terminates a session's process tree through the resolver; inject a termination callback"
           },
           {
-            "file": "Runtime/ContextEngine.swift",
-            "name": "SkillRegistry",
-            "reason": "the context engine protocol's parameter is typed to the package's skill registry; put registry access behind a protocol in Runtime"
-          },
-          {
             "file": "Runtime/DefaultContextEngine.swift",
             "name": "MemoryManager",
             "reason": "the context engine reads memory; inject it"
-          },
-          {
-            "file": "Runtime/DefaultContextEngine.swift",
-            "name": "SkillRegistry",
-            "reason": "the context engine composes a system prompt from the package's skill registry; put registry access behind a protocol in Runtime"
           },
           {
             "file": "Services/Backlog/BacklogAIEditor.swift",

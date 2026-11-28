@@ -48,6 +48,20 @@ struct SkillRegistryTests {
         #expect(all[1].name == "beta-skill")
     }
 
+    @Test("Answers a lookup by name through the protocol a composed prompt reads skills by")
+    func answersThroughTheLookupProtocol() async throws {
+        let tempDir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        try writeSkill(in: tempDir, subdirectory: "alpha", name: "alpha-skill")
+        let registry = SkillRegistry(scanPaths: [tempDir])
+        await registry.reload()
+
+        let lookup: any SkillLookup = registry
+
+        #expect(await lookup.skill(named: "alpha-skill")?.name == "alpha-skill")
+        #expect(await lookup.skill(named: "missing") == nil)
+    }
+
     @Test("Filters user-invocable skills correctly")
     func filtersUserInvocable() async throws {
         let tempDir = try makeTempDir()

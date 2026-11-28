@@ -24,7 +24,7 @@ protocol MemoryManaging: Sendable {
     func sharedContext() async -> String
     func saveSharedContext(_ content: String) async throws
     func composeSystemContext(agent: Agent) async -> String
-    func composeSystemContext(agent: Agent, skillRegistry: SkillRegistry?) async -> String
+    func composeSystemContext(agent: Agent, skillRegistry: (any SkillLookup)?) async -> String
 }
 
 /// One fact's body, as stored under `memory/<id>.md`.
@@ -446,7 +446,7 @@ actor MemoryManager: MemoryManaging {
         await composeSystemContext(agent: agent, skillRegistry: nil)
     }
 
-    func composeSystemContext(agent: Agent, skillRegistry: SkillRegistry?) async -> String {
+    func composeSystemContext(agent: Agent, skillRegistry: (any SkillLookup)?) async -> String {
         await systemContextSections(agent: agent, skillRegistry: skillRegistry)
             .map(\.text).joined(separator: Self.sectionSeparator)
     }
@@ -456,7 +456,7 @@ actor MemoryManager: MemoryManaging {
     /// The parts of the system prompt, named, in the order they are joined —
     /// `composeSystemContext` is exactly these, so what `FirstTurnCost`
     /// measures is what the agent is given.
-    func systemContextSections(agent: Agent, skillRegistry: SkillRegistry?) async -> [(name: String, text: String)] {
+    func systemContextSections(agent: Agent, skillRegistry: (any SkillLookup)?) async -> [(name: String, text: String)] {
         var sections = [(name: "prompt", text: agent.systemPrompt)]
         sections += Self.headed("projectInstructions", "# Project Instructions", loadClaudeMDChain(projectRoot: project.rootURL))
         sections += Self.headed("projectContext", "# Project Context", sharedContext())
@@ -486,7 +486,7 @@ actor MemoryManager: MemoryManaging {
 
     /// One section per skill the registry resolves. The first carries the
     /// `# Active Skills` heading, so joined they read as the one block.
-    private func skillSections(_ names: [String], in registry: SkillRegistry) async -> [(name: String, text: String)] {
+    private func skillSections(_ names: [String], in registry: any SkillLookup) async -> [(name: String, text: String)] {
         var sections: [(name: String, text: String)] = []
         for name in names {
             guard let skill = await registry.skill(named: name) else { continue }

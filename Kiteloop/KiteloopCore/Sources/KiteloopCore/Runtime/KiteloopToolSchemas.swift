@@ -1,24 +1,26 @@
-import KiteloopCore
 import Foundation
 
-enum KiteloopToolSchemas {
+package enum KiteloopToolSchemas {
 
     /// A tool definition handed to the Claude CLI as JSON.
-    ///
-    /// `inputSchema` is `[String: Any]` because it is passed straight to
-    /// `JSONSerialization`. Every schema in this file is a `let` built from
-    /// JSON literals — strings, numbers, bools, arrays and dictionaries of the
-    /// same — so the values are deeply immutable value types even though the
-    /// compiler can't prove it through `Any`. Hence `@unchecked`.
-    struct ToolSchema: @unchecked Sendable {
-        let name: String
-        let description: String
-        let inputSchema: [String: Any]
+    package struct ToolSchema: Sendable {
+        package let name: String
+        package let description: String
+        private let schema: [String: JSONLiteral]
+
+        /// The schema as `JSONSerialization` takes it.
+        package var inputSchema: [String: Any] { schema.mapValues(\.json) }
+
+        package init(name: String, description: String, inputSchema: [String: JSONLiteral]) {
+            self.name = name
+            self.description = description
+            self.schema = inputSchema
+        }
     }
 
     // MARK: - Internal Agent Tools
 
-    static let messageAgent = ToolSchema(
+    package static let messageAgent = ToolSchema(
         name: "message_agent",
         description: "Send a synchronous message to another agent and receive their response. The orchestrator routes the message, waits for the target to finish, and returns their reply.",
         inputSchema: [
@@ -31,7 +33,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let broadcastAgents = ToolSchema(
+    package static let broadcastAgents = ToolSchema(
         name: "broadcast_agents",
         description: "Send the same message to multiple agents IN PARALLEL and collect all responses at once. Much faster than calling message_agent sequentially for each agent. Returns all responses grouped by agent name.",
         inputSchema: [
@@ -44,7 +46,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let publishEvent = ToolSchema(
+    package static let publishEvent = ToolSchema(
         name: "publish_event",
         description: "Publish an event to the Kiteloop event bus for other agents to consume",
         inputSchema: [
@@ -57,7 +59,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let proposeMemory = ToolSchema(
+    package static let proposeMemory = ToolSchema(
         name: "propose_memory",
         description: "Propose a memory entry for important decisions or patterns discovered during work",
         inputSchema: [
@@ -70,7 +72,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let askHuman = ToolSchema(
+    package static let askHuman = ToolSchema(
         name: "ask_human",
         description: "Ask the human operator a question when you need clarification or a decision",
         inputSchema: [
@@ -82,7 +84,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let hireAgent = ToolSchema(
+    package static let hireAgent = ToolSchema(
         name: "hire_agent",
         description: "Hire a specialist agent to join your team. They get their own chat tab and can receive messages.",
         inputSchema: [
@@ -97,7 +99,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let fireAgent = ToolSchema(
+    package static let fireAgent = ToolSchema(
         name: "fire_agent",
         description: "Dismiss an agent from the team by name",
         inputSchema: [
@@ -109,7 +111,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let requestMCPServer = ToolSchema(
+    package static let requestMCPServer = ToolSchema(
         name: "request_mcp_server",
         description: "Request access to an MCP server not currently configured for this agent. Kiteloop will prompt the user for authorization. If approved, the server is added to your config and you can use its tools on your next message.",
         inputSchema: [
@@ -122,7 +124,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let recallKnowledge = ToolSchema(
+    package static let recallKnowledge = ToolSchema(
         name: "recall_knowledge",
         description: "Search the Kiteloop knowledge base and your own memory using semantic similarity",
         inputSchema: [
@@ -137,7 +139,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let saveKnowledge = ToolSchema(
+    package static let saveKnowledge = ToolSchema(
         name: "save_knowledge",
         description: "Save a knowledge entry to the Kiteloop knowledge base",
         inputSchema: [
@@ -151,7 +153,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let followUp = ToolSchema(
+    package static let followUp = ToolSchema(
         name: "follow_up",
         description: "Ask to be sent a note later, in this chat: to look again at something that is not finished yet — a deploy, a reply you are waiting for. Works only inside a routine's turn, and the note is sent only while that routine is armed. You may not be able to see this conversation then, so write the note to stand on its own. End your turn after setting one; do not wait.",
         inputSchema: [
@@ -164,7 +166,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let taskCreate = ToolSchema(
+    package static let taskCreate = ToolSchema(
         name: "TaskCreate",
         description: "Create a task in the shared task list",
         inputSchema: [
@@ -177,7 +179,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let taskUpdate = ToolSchema(
+    package static let taskUpdate = ToolSchema(
         name: "TaskUpdate",
         description: "Update a task's status in the shared task list",
         inputSchema: [
@@ -192,7 +194,7 @@ enum KiteloopToolSchemas {
 
     // MARK: - Web Preview Tools
 
-    static let webNavigate = ToolSchema(
+    package static let webNavigate = ToolSchema(
         name: "web_navigate",
         description: """
         Point Kiteloop's web preview pane at a URL so you can then screenshot or inspect the rendered page. \
@@ -209,7 +211,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let webScreenshot = ToolSchema(
+    package static let webScreenshot = ToolSchema(
         name: "web_screenshot",
         description: """
         Capture whatever the web preview pane is currently showing as a PNG. Returns the path of the file \
@@ -218,12 +220,12 @@ enum KiteloopToolSchemas {
         """,
         inputSchema: [
             "type": "object",
-            "properties": [String: Any](),
-            "required": [String]()
+            "properties": [:],
+            "required": []
         ]
     )
 
-    static let webReadText = ToolSchema(
+    package static let webReadText = ToolSchema(
         name: "web_read_text",
         description: """
         Read the visible text of whatever the web preview pane is showing — the words a human \
@@ -235,12 +237,12 @@ enum KiteloopToolSchemas {
         """,
         inputSchema: [
             "type": "object",
-            "properties": [String: Any](),
-            "required": [String]()
+            "properties": [:],
+            "required": []
         ]
     )
 
-    static let webConsole = ToolSchema(
+    package static let webConsole = ToolSchema(
         name: "web_console",
         description: """
         Read what the page in the web preview pane wrote to its console — console.log, warn and \
@@ -252,12 +254,12 @@ enum KiteloopToolSchemas {
         """,
         inputSchema: [
             "type": "object",
-            "properties": [String: Any](),
-            "required": [String]()
+            "properties": [:],
+            "required": []
         ]
     )
 
-    static let webInspectHead = ToolSchema(
+    package static let webInspectHead = ToolSchema(
         name: "web_inspect_head",
         description: """
         Read the <head> metadata of the page in the web preview pane as JSON — title, meta and \
@@ -268,12 +270,12 @@ enum KiteloopToolSchemas {
         """,
         inputSchema: [
             "type": "object",
-            "properties": [String: Any](),
-            "required": [String]()
+            "properties": [:],
+            "required": []
         ]
     )
 
-    static let webListElements = ToolSchema(
+    package static let webListElements = ToolSchema(
         name: "web_list_elements",
         description: """
         List every control on the page in the web preview pane — links, buttons, fields, \
@@ -288,12 +290,12 @@ enum KiteloopToolSchemas {
         """,
         inputSchema: [
             "type": "object",
-            "properties": [String: Any](),
-            "required": [String]()
+            "properties": [:],
+            "required": []
         ]
     )
 
-    static let webClick = ToolSchema(
+    package static let webClick = ToolSchema(
         name: "web_click",
         description: """
         Click one control on the page in the web preview pane — a link, a button, a checkbox, a \
@@ -315,7 +317,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let webType = ToolSchema(
+    package static let webType = ToolSchema(
         name: "web_type",
         description: """
         Type into one field on the page in the web preview pane — a text input, a textarea, a \
@@ -342,7 +344,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let webScroll = ToolSchema(
+    package static let webScroll = ToolSchema(
         name: "web_scroll",
         description: """
         Move the page in the web preview pane so you can see — and screenshot — what is below the \
@@ -370,13 +372,13 @@ enum KiteloopToolSchemas {
                     "description": "Instead of a direction: an element ref from web_list_elements, e.g. 'e3g2', to scroll that element into the middle of the pane"
                 ]
             ],
-            "required": [String]()
+            "required": []
         ]
     )
 
     // MARK: - Workflow Tools
 
-    static let startImprovementLoop = ToolSchema(
+    package static let startImprovementLoop = ToolSchema(
         name: "start_improvement_loop",
         description: "Launch an improvement loop workflow. The loop iterates: implement → test → review, looping back on test failure or review rejection. Terminates when review approves or max iterations exceeded.",
         inputSchema: [
@@ -395,7 +397,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let startCleanCodeLoop = ToolSchema(
+    package static let startCleanCodeLoop = ToolSchema(
         name: "start_clean_code_loop",
         description: "Launch a clean-code loop workflow: specify → implement → verify → clean → harden → review → qa → done. A specifier writes acceptance scenarios and a QA procedure first; the coder implements; shell stages must pass — the test command, then the clean command (complexity, layering, CRAP), then the harden command (mutation testing) — each failure looping back to the coder with the tool's output; then a reviewer judges, QA runs the procedure, and a person accepts. Terminates on acceptance or when max iterations are exceeded.",
         inputSchema: [
@@ -419,7 +421,7 @@ enum KiteloopToolSchemas {
         ]
     )
 
-    static let startDebate = ToolSchema(
+    package static let startDebate = ToolSchema(
         name: "start_debate",
         description: "Launch a structured debate between two agents (proposer + critic) with turn caps and grounded exchange. The proposer drafts a structured artifact, the critic reviews it, and the loop continues until the critic approves or max rounds are reached. Returns the final artifact as JSON.",
         inputSchema: [
@@ -437,14 +439,14 @@ enum KiteloopToolSchemas {
 
     // MARK: - Schema Sets by Agent Type
 
-    static let commonAgentTools: [ToolSchema] = [
+    package static let commonAgentTools: [ToolSchema] = [
         messageAgent, broadcastAgents, publishEvent, proposeMemory, askHuman, hireAgent, fireAgent,
         recallKnowledge, saveKnowledge, followUp, taskCreate, taskUpdate, requestMCPServer, startImprovementLoop,
         startCleanCodeLoop, startDebate, webNavigate, webScreenshot, webReadText, webConsole, webInspectHead, webListElements,
         webClick, webType, webScroll
     ]
 
-    static func schemasForAgent(_ agent: Agent) -> [ToolSchema] {
+    package static func schemasForAgent(_ agent: Agent) -> [ToolSchema] {
         var schemas: [ToolSchema] = []
         let toolNames = Set(agent.tools)
 
@@ -456,7 +458,7 @@ enum KiteloopToolSchemas {
         return schemas
     }
 
-    static func jsonToolDefinitions(for agent: Agent) -> [[String: Any]] {
+    package static func jsonToolDefinitions(for agent: Agent) -> [[String: Any]] {
         schemasForAgent(agent).map { schema in
             [
                 "name": schema.name,
@@ -470,10 +472,45 @@ enum KiteloopToolSchemas {
     /// (`KITELOOP_TOOL_DEFS`) and answers `tools/list` with — nil for an agent
     /// with none of Kiteloop's tools, which gets no bridge. `FirstTurnCost`
     /// measures this same text.
-    static func toolDefinitionsJSON(for agent: Agent) -> String? {
+    package static func toolDefinitionsJSON(for agent: Agent) -> String? {
         let definitions = jsonToolDefinitions(for: agent)
         guard !definitions.isEmpty,
               let data = try? JSONSerialization.data(withJSONObject: definitions) else { return nil }
         return String(data: data, encoding: .utf8)
+    }
+}
+
+/// A JSON value written as a Swift literal. An enum rather than `Any`, so a
+/// schema built from one is immutable in a way the compiler can check.
+package indirect enum JSONLiteral: Sendable, Equatable {
+    case string(String)
+    case integer(Int)
+    case number(Double)
+    case bool(Bool)
+    case array([JSONLiteral])
+    case object([String: JSONLiteral])
+
+    /// The value as `JSONSerialization` takes it.
+    package var json: Any {
+        switch self {
+        case .string(let value): return value
+        case .integer(let value): return value
+        case .number(let value): return value
+        case .bool(let value): return value
+        case .array(let values): return values.map(\.json)
+        case .object(let fields): return fields.mapValues(\.json)
+        }
+    }
+}
+
+extension JSONLiteral: ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral,
+                       ExpressibleByBooleanLiteral, ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral {
+    package init(stringLiteral value: String) { self = .string(value) }
+    package init(integerLiteral value: Int) { self = .integer(value) }
+    package init(floatLiteral value: Double) { self = .number(value) }
+    package init(booleanLiteral value: Bool) { self = .bool(value) }
+    package init(arrayLiteral elements: JSONLiteral...) { self = .array(elements) }
+    package init(dictionaryLiteral elements: (String, JSONLiteral)...) {
+        self = .object(Dictionary(elements, uniquingKeysWith: { _, last in last }))
     }
 }

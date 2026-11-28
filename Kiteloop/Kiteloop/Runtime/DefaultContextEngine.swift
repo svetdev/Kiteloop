@@ -8,7 +8,7 @@ final class DefaultContextEngine: ContextEngine, Sendable {
         self.memoryManager = memoryManager
     }
 
-    func composeSystemPrompt(for agent: Agent, skillRegistry: SkillRegistry?) async -> String {
+    func composeSystemPrompt(for agent: Agent, skillRegistry: (any SkillLookup)?) async -> String {
         await memoryManager.composeSystemContext(agent: agent, skillRegistry: skillRegistry)
     }
 

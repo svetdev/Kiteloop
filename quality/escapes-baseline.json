@@ -55,13 +55,6 @@
    "count": 2
   },
   {
-   "file": "Kiteloop/Kiteloop/Runtime/KiteloopToolSchemas.swift",
-   "text": "struct ToolSchema: @unchecked Sendable {",
-   "line": 12,
-   "escape": "unchecked Sendable",
-   "count": 1
-  },
-  {
    "file": "Kiteloop/Kiteloop/Runtime/OllamaRuntime.swift",
    "text": "final class OllamaRuntime: AgentRuntime, @unchecked Sendable {",
    "line": 7,
