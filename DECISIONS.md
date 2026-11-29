@@ -563,3 +563,10 @@ Entry format:
 **Why:** The file sits in the project, where every agent can read it and a commit can pick it up. Treating every env value as a secret, as the app-wide servers do, would blank settings a person wrote into a shared file on purpose. Stripping secret-looking variables from an agent's environment was considered and declined: a name pattern removes what agents need and misses what is named plainly.
 **Evidence:** `AgentMCPSecrets` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Settings/AgentMCPSecrets.swift`), `ClaudeCodeCLIRuntime.writeAgentMCPConfig`, `ProjectSession.keepMCPSecrets`. The session's agent can still read its own server's key, because the server process is handed it; a key already committed stays in the repository's history.
 **Status:** holds
+
+## [2026-11-29] A reviewer that cannot use tools is handed the evidence, never told where it is
+**Kind:** rule
+**What:** When an autopilot reviewer's runtime cannot use tools (Copilot, Ollama — `RuntimeKind.canUseTools`), its prompt carries the run's diff, the item's detail file, the files its verify and Validation name and the verify Kiteloop ran, cut to `ToollessReviewEvidence.defaultBudget` characters with the cut named on a `truncated:` line, and every instruction to read the tree or run a command is reworded. A tool-capable reviewer's prompt is unchanged.
+**Why:** The ordinary prompt only says where the branch is checked out. A runtime with no tools cannot read it, so its verdict was about a diff it never saw, and under the `land` autonomy that verdict merges. The budget is a constant because the bridge does not report the model's input limit.
+**Evidence:** `copilot-bridge-extension/README.md` (Limits); `BacklogAutopilot.toollessReviewerNodePrompt`, `ToollessReviewEvidence`.
+**Status:** holds

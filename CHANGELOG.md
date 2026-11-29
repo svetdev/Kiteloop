@@ -6,6 +6,12 @@ The version here is the app's `MARKETING_VERSION` (what `/health` reports and
 what the About panel shows). Every build that ships a behavioural change gets an
 entry — see the changelog convention in `CLAUDE.md`.
 
+## 0.7.4 — unreleased
+
+### Fixes
+- An autopilot reviewer on Copilot or Ollama, which cannot open files or run commands, is now given the run's diff, the item's detail file, the files its verify and Validation name, and the verify result in its prompt, and is told that is all it has — before, it was told to read the branch itself and passed work it had never seen.
+- A run whose reviewer was removed from the team while the worker was still going now ends at the review saying so, instead of waiting twenty minutes for the stall watchdog.
+
 ## 0.7.3 — 2026-11-28
 
 ### Added
