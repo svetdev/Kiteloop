@@ -32,7 +32,11 @@ struct SpendEndpoints {
             "basis": breakdown.basis.rawValue,
             "rateLimit": rateLimit(for: breakdown.basis) ?? NSNull(),
             "totalUSD": breakdown.totalUSD,
-            "rows": breakdown.rows.map { ["key": $0.key, "costUSD": $0.costUSD, "count": $0.count] }
+            // Copilot bridge turns: counted beside the dollars, never in them.
+            "copilotRequests": breakdown.copilotRequests,
+            "rows": breakdown.rows.map {
+                ["key": $0.key, "costUSD": $0.costUSD, "count": $0.count, "copilotRequests": $0.copilotRequests]
+            }
         ])
     }
 

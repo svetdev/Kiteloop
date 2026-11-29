@@ -4009,6 +4009,15 @@ class BacklogAutopilot {
         return agent.resolvedRuntimeKind.canUseTools
     }
 
+    /// The run's Copilot bridge turns, written onto its record: how many, and
+    /// which models answered them. A run with none leaves both nil.
+    static func noteCopilotRequests(_ models: [String], on record: inout TaskMetricRecord) {
+        guard !models.isEmpty else { return }
+        record.copilotRequests = models.count
+        var seen = Set<String>()
+        record.copilotModels = models.filter { seen.insert($0).inserted }
+    }
+
     /// Why the review cannot happen because its reviewer is gone, or nil.
     ///
     /// The graph fixes its reviewer when the run starts. Removing that agent
@@ -4567,6 +4576,7 @@ class BacklogAutopilot {
         // clears, so this is the last moment it can reach the ledger. Nil where
         // no verdict was taken, never a stand-in zero — see the field.
         record.verify = lastVerifyVerdict
+        Self.noteCopilotRequests(orchestrator?.bridgeRequests.take(executionID: record.executionID) ?? [], on: &record)
         store.append(record)
         refreshRunTimeouts()
     }

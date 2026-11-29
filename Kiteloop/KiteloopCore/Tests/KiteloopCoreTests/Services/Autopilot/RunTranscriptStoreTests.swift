@@ -62,6 +62,33 @@ final class RunTranscriptStoreTests: XCTestCase {
         XCTAssertTrue(records.allSatisfy { $0.agentID == "agent-1" })
     }
 
+    func testTheAnsweringModelIsKeptWithTheRecord() async {
+        let store = makeStore()
+        let at = Date()
+        await store.append([RunTranscriptStore.Record(
+            executionID: "exec-1", role: "reviewer", agentID: "astra", recordedAt: at,
+            message: Message(id: UUID(), timestamp: at, sender: .agent("astra"), content: .text("passed")),
+            model: "gpt-4.1")])
+
+        let records = await store.records(of: "exec-1")
+        XCTAssertEqual(records.map(\.model), ["gpt-4.1"])
+    }
+
+    func testARecordWrittenBeforeTheModelFieldReadsAsNoModel() throws {
+        let at = Date()
+        let old = RunTranscriptStore.Record(
+            executionID: "exec-1", role: "worker", agentID: "a", recordedAt: at,
+            message: Message(id: UUID(), timestamp: at, sender: .agent("a"), content: .text("hi")))
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let data = try encoder.encode(old)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("\"model\""),
+                       "no model is written as no key, the shape older records have")
+        XCTAssertNil(try decoder.decode(RunTranscriptStore.Record.self, from: data).model)
+    }
+
     func testRolesOfOneRunAreKeptApartButReadBackTogether() async {
         let store = makeStore()
         let start = Date()

@@ -96,6 +96,29 @@ final class ToollessReviewerPromptTests: XCTestCase {
         XCTAssertTrue(signal.contains("no longer on the team"))
     }
 
+    // MARK: - Which model reviewed, and how many Copilot requests it cost
+
+    private func record() -> TaskMetricRecord {
+        TaskMetricRecord(projectPath: "/p", projectName: "p", itemID: "i", title: "t", epic: nil,
+                         declaredSize: nil, startedAt: Date(), completedAt: Date(), durationSeconds: 1,
+                         costUSD: 0, reviewerRetries: 0, outcome: "done", workerAgent: nil, reviewerAgent: nil,
+                         executionID: "e", toolErrors: nil)
+    }
+
+    func testARunsCopilotTurnsAreCountedWithTheModelsThatAnswered() {
+        var record = record()
+        BacklogAutopilot.noteCopilotRequests(["gpt-4.1", "gpt-4.1", "gpt-4o"], on: &record)
+        XCTAssertEqual(record.copilotRequests, 3)
+        XCTAssertEqual(record.copilotModels, ["gpt-4.1", "gpt-4o"])
+    }
+
+    func testARunWithNoCopilotTurnsLeavesBothFieldsNil() {
+        var record = record()
+        BacklogAutopilot.noteCopilotRequests([], on: &record)
+        XCTAssertNil(record.copilotRequests)
+        XCTAssertNil(record.copilotModels)
+    }
+
     // MARK: - Reading the evidence off a tree
 
     func testTheEvidenceIsTheDiffFromBaseTheNewFilesAndTheNamedFilesNotAlreadyInIt() throws {

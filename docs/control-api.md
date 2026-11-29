@@ -2569,7 +2569,11 @@ curl -s -H "$H" $B/usage
 What was spent over a window, read off the **spend ledger** and grouped the way
 the caller asks. Every chat turn a person starts, every routine turn, autopilot
 run and Planner pass adds one row to the ledger (`~/.kiteloop/spend-ledger.jsonl`);
-a turn a run or a routine owns is counted once, by that run or routine.
+a turn a run or a routine owns is counted once, by that run or routine. A turn
+the Copilot bridge answers, whoever started it, adds a row with basis
+`copilot-request`, the answering model and a `costUSD` of 0: it spends a
+request from the GitHub Copilot allowance, which has no dollar rate here, so it
+is counted beside the dollars and never added into them.
 
 | Query | Default | Notes |
 |---|---|---|
@@ -2589,9 +2593,10 @@ curl -s -H "$H" "$B/spend?by=project&days=1"
   "rateLimit": { "status": "allowed_warning", "window": "five_hour",
                  "resetsAt": "2026-11-17T21:00:00Z", "utilization": 0.8 },
   "totalUSD": 6.4,
+  "copilotRequests": 3,
   "rows": [
-    { "key": "/Users/me/code/kiteloop", "costUSD": 5.1, "count": 12 },
-    { "key": "/Users/me/code/travel", "costUSD": 1.3, "count": 4 }
+    { "key": "/Users/me/code/kiteloop", "costUSD": 5.1, "count": 12, "copilotRequests": 3 },
+    { "key": "/Users/me/code/travel", "costUSD": 1.3, "count": 4, "copilotRequests": 0 }
   ]
 }
 ```
@@ -2599,10 +2604,11 @@ curl -s -H "$H" "$B/spend?by=project&days=1"
 | Field | Meaning |
 |---|---|
 | `from`, `to` | The window, ISO 8601: local midnight `days − 1` days ago, through now |
-| `basis` | What kind of figure the dollars are: `usd` (billed spend), `token-equivalent` (a subscription login, where the CLI's figure is not a bill) or `mixed` when the window holds both |
+| `basis` | What kind of figure the dollars are: `usd` (billed spend), `token-equivalent` (a subscription login, where the CLI's figure is not a bill) or `mixed` when the window holds both. Copilot requests carry no figure and have no say in it |
 | `rateLimit` | The headroom subscription spend is drawn from: the rate-limit reading closest to its limit among every open project's agents — `status`, `window`, `resetsAt` (ISO 8601) and `utilization` (0…1) — when `basis` is `token-equivalent` or `mixed`. `null` for `usd` spend, or when no agent has reported a reading this launch. The same reading [`GET /v1/usage`](#get-v1usage) serves |
 | `totalUSD` | The sum of every row in the window |
-| `rows` | One per key, costliest first: `key`, `costUSD` and `count` (how many ledger rows it sums). A row with nothing to group by — no routine, no model — is under `unknown` |
+| `copilotRequests` | How many turns the Copilot bridge answered in the window — `?by=model` splits them by the model that answered |
+| `rows` | One per key, costliest first: `key`, `costUSD`, `count` (how many priced ledger rows it sums) and `copilotRequests` (its Copilot bridge turns). A row with nothing to group by — no routine, no model — is under `unknown` |
 
 **Status:** 200; 400 when `by` is missing or not one of the five; 503 on a build that keeps no ledger.
 

@@ -8,6 +8,9 @@ entry — see the changelog convention in `CLAUDE.md`.
 
 ## 0.7.4 — unreleased
 
+### Added
+- Each turn the Copilot bridge answers is recorded with the model that answered — in the spend ledger as a Copilot request with no dollar figure, in the run's transcript, and on the autopilot run's record with how many requests it took — and `GET /v1/spend` counts Copilot requests beside the dollars, per row and in total.
+
 ### Fixes
 - An autopilot reviewer on Copilot or Ollama, which cannot open files or run commands, is now given the run's diff, the item's detail file, the files its verify and Validation name, and the verify result in its prompt, and is told that is all it has — before, it was told to read the branch itself and passed work it had never seen.
 - A run whose reviewer was removed from the team while the worker was still going now ends at the review saying so, instead of waiting twenty minutes for the stall watchdog.
