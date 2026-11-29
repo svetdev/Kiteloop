@@ -6,7 +6,7 @@ The version here is the app's `MARKETING_VERSION` (what `/health` reports and
 what the About panel shows). Every build that ships a behavioural change gets an
 entry — see the changelog convention in `CLAUDE.md`.
 
-## 0.7.3 — unreleased
+## 0.7.3 — 2026-11-28
 
 ### Added
 - Kiteloop's own credentials are kept in the macOS Keychain instead of files an agent can read: the control token, the operator token, the read-only agents' token and the provider API keys. The ones an earlier version left in `~/.kiteloop` are moved over the first time they are read, and the files are removed. `cat ~/.kiteloop/control-token` no longer works: use **Settings → Copy Token**, or `security find-generic-password -s ai.kasatkin.kiteloop -a "$HOME/.kiteloop/control-token" -w`, which macOS asks you about first — answer **Allow** rather than **Always Allow**, or an agent could read it the same way.
