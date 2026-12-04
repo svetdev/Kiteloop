@@ -43,6 +43,14 @@ struct TaskMetricRecord: Codable, Identifiable, Sendable {
     /// Reserved for finer per-tool error counts (permission denials, verify
     /// failures) — not populated in v1.
     var toolErrors: Int?
+    /// How many of the run's turns went through the Copilot bridge — each one a
+    /// request from the GitHub Copilot allowance, priced nowhere. Nil for a run
+    /// with none, and for records from before this existed.
+    var copilotRequests: Int?
+    /// The models that answered those turns, in the order first seen. An agent
+    /// on plain `copilot` gets whichever model Copilot chooses, so this is the
+    /// only record of which one reviewed the run.
+    var copilotModels: [String]?
     /// LLM-as-judge overall quality score (0–1), advisory — set by run-quality-judge.
     var qualityScore: Double?
     /// Per-dimension judge scores (verify_passed / scope_respected / tests_meaningful / conventions).

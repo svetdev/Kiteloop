@@ -18,9 +18,15 @@ package struct SpendRow: Codable, Equatable, Sendable {
     /// What kind of figure `costUSD` is. On a subscription login the CLI's
     /// dollar figure is a token-equivalent — what the turn would have cost at
     /// list price — not a bill.
+    ///
+    /// `copilotRequest` is no figure at all: one turn answered through the
+    /// Copilot bridge, which spends a request from the GitHub Copilot
+    /// allowance and has no per-token dollar rate here, so its `costUSD` is 0
+    /// and stays out of every dollar total. It is counted, not priced.
     package enum Basis: String, Codable, Sendable {
         case usd
         case tokenEquivalent = "token-equivalent"
+        case copilotRequest = "copilot-request"
 
         /// The basis a figure has under the login it was spent on.
         package init(auth method: ClaudeAuthMethod) {
@@ -53,6 +59,15 @@ package struct SpendRow: Codable, Equatable, Sendable {
         self.model = model
         self.costUSD = costUSD
         self.basis = basis
+    }
+
+    /// One turn answered through the Copilot bridge, by `model` — the model
+    /// the bridge's `done` frame named, which for an agent on plain `copilot`
+    /// is whichever one Copilot chose. No dollar figure: none is invented.
+    package static func copilotRequest(at: Date, source: Source, project: String?, agent: String?,
+                                       routine: String? = nil, model: String?) -> SpendRow {
+        SpendRow(at: at, source: source, project: project, agent: agent, routine: routine,
+                 model: model, costUSD: 0, basis: .copilotRequest)
     }
 }
 
@@ -148,12 +163,18 @@ package struct SpendBreakdown: Equatable, Sendable {
     package struct Row: Equatable, Sendable {
         package var key: String
         package var costUSD: Double
+        /// The priced rows filed under `key`.
         package var count: Int
+        /// The Copilot bridge turns filed under `key` — counted beside the
+        /// dollars, never added into them.
+        package var copilotRequests: Int = 0
     }
 
     package var rows: [Row]
     package var totalUSD: Double
     package var basis: Basis
+    /// Every Copilot bridge turn in the window.
+    package var copilotRequests: Int = 0
 
     /// The key a row with nothing to group by is filed under.
     package static let unknownKey = "unknown"
@@ -166,12 +187,17 @@ package struct SpendBreakdown: Equatable, Sendable {
         for row in inWindow {
             let key = Self.key(of: row, by: grouping)
             totals[key, default: Row(key: key, costUSD: 0, count: 0)].costUSD += row.costUSD
-            totals[key]?.count += 1
+            if row.basis == .copilotRequest {
+                totals[key]?.copilotRequests += 1
+            } else {
+                totals[key]?.count += 1
+            }
         }
         let sorted = totals.values.sorted { ($0.costUSD, $1.key) > ($1.costUSD, $0.key) }
         return SpendBreakdown(rows: sorted,
                               totalUSD: inWindow.reduce(0) { $0 + $1.costUSD },
-                              basis: basis(of: inWindow))
+                              basis: basis(of: inWindow),
+                              copilotRequests: inWindow.filter { $0.basis == .copilotRequest }.count)
     }
 
     private static func key(of row: SpendRow, by grouping: Grouping) -> String {
@@ -187,9 +213,11 @@ package struct SpendBreakdown: Equatable, Sendable {
         return value
     }
 
-    /// Every row's own basis when they agree, `mixed` when they don't.
+    /// Every row's own basis when they agree, `mixed` when they don't. A
+    /// Copilot request carries no figure, so it has no say in what kind of
+    /// figure the total is.
     package static func basis(of rows: [SpendRow]) -> Basis {
-        let kinds = Set(rows.map(\.basis))
+        let kinds = Set(rows.map(\.basis)).subtracting([.copilotRequest])
         if kinds == [.tokenEquivalent] { return .tokenEquivalent }
         return kinds.count > 1 ? .mixed : .usd
     }

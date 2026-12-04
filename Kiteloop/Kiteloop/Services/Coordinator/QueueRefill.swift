@@ -815,6 +815,9 @@ enum QueueRefill {
         /// carries over what the item it rewrites already named, so the
         /// rewrite does not turn the item back into a single-repository one.
         var repos: [String]? = nil
+        /// A job item's command and options — the draft's `job` object. Nil
+        /// for an agent's item, which is nearly every draft.
+        var job: JobSpec? = nil
 
         /// The `verify:` the backlog line carries — none for an empty one, the
         /// draft of a project whose verify map has a catch-all rule.
@@ -823,7 +826,7 @@ enum QueueRefill {
         /// The backlog line this draft would become.
         func item(status: BacklogItemStatus) -> BacklogItem {
             BacklogItem(id: id, title: title, verify: lineVerify, status: status, type: .local,
-                        size: ItemSize(rawValue: size.uppercased()),
+                        size: ItemSize(rawValue: size.uppercased()), flow: job == nil ? .standard : .job,
                         detailPath: "backlog/\(id).md", from: from, needs: needs)
         }
 
@@ -837,7 +840,8 @@ enum QueueRefill {
                 why: nil, acceptanceCriteria: validation, outOfScope: outOfScope,
                 context: nil, notes: nil, what: what, approach: how,
                 premise: premise ?? [],
-                repos: repos?.isEmpty == false ? repos : nil
+                repos: repos?.isEmpty == false ? repos : nil,
+                job: job
             )
         }
 
@@ -862,6 +866,7 @@ enum QueueRefill {
             var out = "---\nid: \(id)\ntitle: \(title)\nsize: \(size.uppercased())\n"
             if let epic, !epic.isEmpty { out += "epic: \(epic)\n" }
             out += reposFrontmatter
+            if let job { out += BacklogSerializer.jobFrontmatterLines(job) }
             // The `cmd` is quoted and escaped together by the writer paired with
             // the reader that resolves it: escaping only `"` here left a
             // backslashed command — `-exec … {} \;` — to come back short of the
@@ -891,45 +896,86 @@ enum QueueRefill {
 
         /// The drafter's JSON. Anything missing a field the Definition-of-Ready
         /// needs is dropped here rather than filed and refused later — a
-        /// half-drafted item is a bad draft, not a backlog entry.
+        /// half-drafted item is a bad draft, not a backlog entry. What each
+        /// dropped one lacked is `parseAll`'s to say.
         static func parse(_ text: String) -> [Draft] {
+            parseAll(text).filter(\.problems.isEmpty).map(\.draft)
+        }
+
+        /// Every draft in the drafter's JSON, each with what keeps it from
+        /// being written down (`problems`) — empty for a writable one.
+        static func parseAll(_ text: String) -> [(draft: Draft, problems: [String])] {
             guard let json = RunQualityJudge.firstJSONObject(in: text),
                   let data = json.data(using: .utf8),
                   let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let raw = obj["items"] as? [Any] else { return [] }
+            return raw.compactMap { ($0 as? [String: Any]).map(draft(from:)) }.map { ($0, problems($0)) }
+        }
 
-            return raw.compactMap { element -> Draft? in
-                guard let entry = element as? [String: Any] else { return nil }
-                func string(_ key: String) -> String {
-                    ((entry[key] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                }
-                func list(_ key: String) -> [String] {
-                    ((entry[key] as? [Any]) ?? []).compactMap {
-                        ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    }.filter { !$0.isEmpty }
-                }
-                let id = slug(string("id"))
-                let draft = Draft(id: id, title: string("title"), size: string("size"),
-                                  verify: string("verify"), what: string("what"),
-                                  how: string("how"), validation: list("validation"),
-                                  outOfScope: list("outOfScope"),
-                                  epic: string("epic").isEmpty ? nil : string("epic"),
-                                  from: parentID(string("from")),
-                                  needs: dependencyIDs(list("needs")))
-                // `title` and `verify` are written onto the backlog line as-is, and
-                // the line is one line: a newline inside either ends it early, so the
-                // item loses its `size:` token, its status and its detail link, and
-                // the remainder is read back as an unparsed line. Refused here, with
-                // the rest of the half-drafted candidates, rather than repaired
-                // silently — a draft that cannot be written down is a bad draft.
-                guard !draft.id.isEmpty, !draft.title.isEmpty, !draft.verify.isEmpty,
-                      !draft.title.contains(where: \.isNewline),
-                      !draft.verify.contains(where: \.isNewline),
-                      !draft.what.isEmpty, !draft.how.isEmpty, !draft.validation.isEmpty,
-                      let size = ItemSize(rawValue: draft.size.uppercased()),
-                      !size.isTooLargeForAutopilot else { return nil }
-                return draft
+        private static func draft(from entry: [String: Any]) -> Draft {
+            func string(_ key: String) -> String {
+                ((entry[key] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             }
+            func list(_ key: String) -> [String] {
+                ((entry[key] as? [Any]) ?? []).compactMap {
+                    ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                }.filter { !$0.isEmpty }
+            }
+            // A spaced pipe outside quotes is closed up: the shell runs it the
+            // same, and the line's field separator is `" | "`.
+            var draft = Draft(id: slug(string("id")), title: string("title"), size: string("size"),
+                              verify: DefinitionOfReady.closingSpacedPipes(string("verify")), what: string("what"),
+                              how: string("how"), validation: list("validation"),
+                              outOfScope: list("outOfScope"),
+                              epic: string("epic").isEmpty ? nil : string("epic"),
+                              from: parentID(string("from")),
+                              needs: dependencyIDs(list("needs")))
+            draft.job = jobSpec(entry["job"])
+            return draft
+        }
+
+        /// Whether a parsed draft can be written down as the item it says it
+        /// is. `title` and `verify` are written onto the backlog line as-is, and
+        /// the line is one line: a newline inside either ends it early, so the
+        /// item loses its `size:` token, its status and its detail link, and
+        /// the remainder is read back as an unparsed line. Refused here, with
+        /// the rest of the half-drafted candidates, rather than repaired
+        /// silently — a draft that cannot be written down is a bad draft.
+        ///
+        /// A job draft asks only for its What and its `run:`: no agent reads a
+        /// How or works to a Validation, and a size measures an agent's work.
+        static func isWritable(_ draft: Draft) -> Bool { problems(draft).isEmpty }
+
+        /// What keeps `draft` from being written down, one phrase each — "no
+        /// How section", "no Validation criteria" — so a refusal names the
+        /// section instead of dropping the draft without a word.
+        static func problems(_ draft: Draft) -> [String] {
+            let line: [(Bool, String)] = [
+                (draft.id.isEmpty, "no id"),
+                (draft.title.isEmpty, "no title"),
+                (draft.title.contains(where: \.isNewline), "a title spanning lines"),
+                (draft.verify.contains(where: \.isNewline), "a verify spanning lines"),
+                (draft.what.isEmpty, "no What section")
+            ]
+            let size = ItemSize(rawValue: draft.size.uppercased())
+            let agent: [(Bool, String)] = draft.job != nil ? [] : [
+                (draft.verify.isEmpty, "no verify"),
+                (draft.how.isEmpty, "no How section"),
+                (draft.validation.isEmpty, "no Validation criteria"),
+                (size == nil, "no size (XS, S or M)"),
+                (size?.isTooLargeForAutopilot == true, "a size too large for one run — split it")
+            ]
+            return (line + agent).filter(\.0).map(\.1)
+        }
+
+        /// The draft's `job` object as a `JobSpec`, or nil without a `run`.
+        static func jobSpec(_ raw: Any?) -> JobSpec? {
+            guard let fields = raw as? [String: Any],
+                  let run = (fields["run"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !run.isEmpty, !run.contains(where: \.isNewline) else { return nil }
+            return JobSpec(run: run, commitPaths: (fields["commit"] as? [String]) ?? [],
+                           minFreeGB: (fields["minFreeGB"] as? NSNumber)?.doubleValue,
+                           timeout: (fields["timeout"] as? String).flatMap(JobSpec.duration))
         }
 
         /// The parent id a draft claims to come from, or nil for none.

@@ -124,7 +124,9 @@ actor WorktreeManager: WorktreeManaging {
         case acquired
     }
 
-    private let projectRoot: URL
+    let projectRoot: URL
+    /// This project's branch prefix (ADR-0006).
+    private nonisolated var branchPrefix: String { ProjectFolder.branchPrefix(projectRoot: projectRoot) }
     private let worktreesDir: URL
     private var activeWorktrees: [String: URL] = [:]
     private let gitTimeout: TimeInterval
@@ -156,7 +158,7 @@ actor WorktreeManager: WorktreeManaging {
         }
 
         let worktreePath = worktreesDir.appending(path: agentID)
-        let branchName = "kiteloop/\(agentID)"
+        let branchName = "\(branchPrefix)\(agentID)"
         // The full local ref, not the bare name: `worktree add` would otherwise
         // guess a branch that only exists on a remote, and the run would fork
         // from a commit no local branch is on — with a fetch nobody asked for.
@@ -265,7 +267,7 @@ actor WorktreeManager: WorktreeManaging {
 
     func destroy(for agentID: String) throws {
         let worktreePath = worktreesDir.appending(path: agentID)
-        let branchName = "kiteloop/\(agentID)"
+        let branchName = "\(branchPrefix)\(agentID)"
 
         WorktreeBuildOutput.release(for: worktreePath)
 
@@ -352,7 +354,7 @@ actor WorktreeManager: WorktreeManaging {
         activeWorktrees.removeValue(forKey: key)
         guard !keepBranch else { return deletion }
         deletion.backupRef = backUpUnmergedTip(for: key)
-        let deleted = deleteBranch("kiteloop/\(key)")
+        let deleted = deleteBranch("\(branchPrefix)\(key)")
         deletion.refusal = deleted.refusal
         deletion.removedStrayWorktree = deleted.removedStrayWorktree
         return deletion
@@ -372,8 +374,8 @@ actor WorktreeManager: WorktreeManaging {
     /// branch to a worker: `refs/kiteloop/backup/<key>/<sha>`, outside
     /// `refs/heads/` so `branch -D` never touches it, and one per tip so a
     /// later backup never overwrites an earlier one.
-    nonisolated static func backupRef(for key: String, tip: String) -> String {
-        "refs/kiteloop/backup/\(key)/\(tip)"
+    nonisolated static func backupRef(for key: String, tip: String, projectRoot: URL?) -> String {
+        "\(ProjectFolder.refNamespace(projectRoot: projectRoot))/backup/\(key)/\(tip)"
     }
 
     /// Keeps the item branch's tip under `backupRef` when it carries commits
@@ -383,11 +385,11 @@ actor WorktreeManager: WorktreeManaging {
     /// unknown answer must not decide a deletion.
     @discardableResult
     func backUpUnmergedTip(for key: String) -> String? {
-        let tip = runGit(["rev-parse", "--verify", "--quiet", "refs/heads/kiteloop/\(key)"])
+        let tip = runGit(["rev-parse", "--verify", "--quiet", "refs/heads/\(branchPrefix)\(key)"])
         guard tip.status == 0 else { return nil }
         let sha = tip.output.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sha.isEmpty, runGit(["merge-base", "--is-ancestor", sha, "HEAD"]).status != 0 else { return nil }
-        let ref = Self.backupRef(for: key, tip: sha)
+        let ref = Self.backupRef(for: key, tip: sha, projectRoot: projectRoot)
         return runGit(["update-ref", ref, sha]).status == 0 ? ref : nil
     }
 
@@ -399,7 +401,7 @@ actor WorktreeManager: WorktreeManaging {
     /// 2026-09-12. An absent branch reads as rewritten — there is nothing left
     /// to push.
     func historyRewritten(for key: String, since sha: String) -> Bool {
-        runGit(["merge-base", "--is-ancestor", sha, "refs/heads/kiteloop/\(key)"]).status != 0
+        runGit(["merge-base", "--is-ancestor", sha, "refs/heads/\(branchPrefix)\(key)"]).status != 0
     }
 
     /// `git branch -D`, with the one refusal worth reporting. A branch that is
@@ -485,9 +487,9 @@ actor WorktreeManager: WorktreeManaging {
     /// no branch at all.
     @discardableResult
     func markRejected(for key: String) -> String? {
-        let branch = "kiteloop/\(key)"
+        let branch = "\(branchPrefix)\(key)"
         guard runGit(["rev-parse", "--verify", "--quiet", "refs/heads/\(branch)"]).status == 0 else { return nil }
-        let ref = GateRejection.ref(itemID: key)
+        let ref = GateRejection.ref(itemID: key, projectRoot: projectRoot)
         guard runGit(["update-ref", ref, "refs/heads/\(branch)"]).status == 0 else { return nil }
         return ref
     }
@@ -665,12 +667,12 @@ actor WorktreeManager: WorktreeManaging {
     /// the base cannot reach, or one git will not delete is kept, and
     /// nothing here backs anything up because nothing here is lost.
     private func removeLandedItemBranches(activeKeys: Set<String>, base: String?) -> [String] {
-        let listed = runGit(["for-each-ref", "--format=%(refname:short)", "refs/heads/kiteloop/"])
+        let listed = runGit(["for-each-ref", "--format=%(refname:short)", "refs/heads/\(branchPrefix)"])
         guard listed.status == 0 else { return [] }
         return listed.output.split(whereSeparator: \.isNewline)
             .map { String($0.trimmingCharacters(in: .whitespaces)) }
-            .filter { $0.hasPrefix("kiteloop/") }
-            .map { String($0.dropFirst("kiteloop/".count)) }
+            .filter { $0.hasPrefix(branchPrefix) }
+            .map { String($0.dropFirst(branchPrefix.count)) }
             .filter { !activeKeys.contains($0) && activeWorktrees[$0] == nil }
             .filter { removeMergedBranch(for: $0, base: base) == nil }
     }
@@ -733,7 +735,7 @@ actor WorktreeManager: WorktreeManaging {
     /// is not) answer `true`: an unreadable repo must not license a delete.
     func hasUnmergedCommits(for key: String, base: String? = nil) -> Bool {
         let root = projectRoot.path(percentEncoded: false)
-        let name = WorktreeSession.branchName(for: key)
+        let name = WorktreeSession.branchName(for: key, projectRoot: projectRoot)
         let branch = "refs/heads/\(name)"
         guard runGit(["-C", root, "rev-parse", "--verify", "--quiet", branch]).status == 0 else {
             return false  // no branch, so nothing unmerged can be sitting on one
@@ -756,7 +758,7 @@ actor WorktreeManager: WorktreeManaging {
     /// this never deletes over an unmerged commit, and an unreadable answer
     /// keeps the branch, as `hasUnmergedCommits` reads it.
     func removeMergedBranch(for key: String, base: String?) -> String? {
-        let name = WorktreeSession.branchName(for: key)
+        let name = WorktreeSession.branchName(for: key, projectRoot: projectRoot)
         guard runGit(["rev-parse", "--verify", "--quiet", "refs/heads/\(name)"]).status == 0 else { return nil }
         guard !hasUnmergedCommits(for: key, base: base) else {
             return "\(name) holds commits \(base ?? "the checkout") does not"
@@ -779,7 +781,7 @@ actor WorktreeManager: WorktreeManaging {
     /// item is refused.
     func branchExists(for key: String) -> Bool {
         let root = projectRoot.path(percentEncoded: false)
-        let branch = "refs/heads/\(WorktreeSession.branchName(for: key))"
+        let branch = "refs/heads/\(WorktreeSession.branchName(for: key, projectRoot: projectRoot))"
         let result = runGit(["-C", root, "rev-parse", "--verify", "--quiet", branch])
         // 0 = the ref is there, 1 = no such ref, anything else means the
         // question couldn't be asked.
@@ -811,7 +813,7 @@ actor WorktreeManager: WorktreeManaging {
     /// round rebasing nothing.
     func isStale(for key: String) -> Bool {
         let root = projectRoot.path(percentEncoded: false)
-        let branch = "refs/heads/\(WorktreeSession.branchName(for: key))"
+        let branch = "refs/heads/\(WorktreeSession.branchName(for: key, projectRoot: projectRoot))"
         guard runGit(["-C", root, "rev-parse", "--verify", "--quiet", branch]).status == 0 else {
             return false
         }
@@ -1247,11 +1249,28 @@ actor WorktreeManager: WorktreeManaging {
             await mergeGate.acquire(root)
             await onGateWait?(.acquired)
         }
+        let aside = setAsideBacklogNotes(branch: branch, root: root)
         let result = mergeOnceWithRetry(branch: branch, message: message, verify: verify, timeout: timeout,
                                         base: base, setup: GateSetup(command: setupCommand, companions: companions),
                                         root: root)
+        for line in BacklogNotesAside.restore(aside, root: root) {
+            Logger(subsystem: "ai.kasatkin.kiteloop", category: "worktree").error("Run notes after merge: \(line, privacy: .public)")
+        }
         await mergeGate.release(root)
         return result
+    }
+
+    /// Kiteloop's own uncommitted notes in the files the branch also changes,
+    /// moved out of the merge's way (`BacklogNotesAside`) — what used to refuse
+    /// the merge as "working tree not clean" until a person did it by hand.
+    /// Only when every such file is a backlog file: anything else dirty there
+    /// is a person's, and the merge still refuses for it.
+    private func setAsideBacklogNotes(branch: String, root: String) -> [BacklogNotesAside.Entry] {
+        let tree = Self.classify(porcelain: runGit(["-C", root, "status", "--porcelain"]).output)
+        guard !tree.unreadable, let incoming = incomingPaths(from: branch) else { return [] }
+        let colliding = tree.modified.filter { Self.collides($0, with: incoming) }
+        guard !colliding.isEmpty, colliding.allSatisfy(BacklogNotesAside.isBacklogFile) else { return [] }
+        return BacklogNotesAside.setAside(colliding, root: root) ?? []
     }
 
     /// What one gate's scratch tree is made ready with, beyond the merge
@@ -1271,7 +1290,7 @@ actor WorktreeManager: WorktreeManaging {
     private func prepareCompanions(_ companions: [CompanionRepo], branch: String, message: String, scratch: URL)
         -> Result<CompanionMerge, CompanionMerge.Refusal>? {
         guard !companions.isEmpty else { return nil }
-        let itemID = branch.hasPrefix("kiteloop/") ? String(branch.dropFirst("kiteloop/".count)) : branch
+        let itemID = WorktreeSession.itemKey(ofBranch: branch, projectRoot: projectRoot)
         return CompanionMerge.prepare(companions, itemID: itemID, message: message,
                                       projectRoot: projectRoot, scratch: scratch)
     }
@@ -1945,7 +1964,7 @@ actor WorktreeManager: WorktreeManaging {
     private nonisolated static func scratchWorktreeDirectory(
         forBranch branch: String, projectRoot: URL
     ) -> URL {
-        let key = branch.hasPrefix("kiteloop/") ? String(branch.dropFirst("kiteloop/".count)) : branch
+        let key = WorktreeSession.itemKey(ofBranch: branch, projectRoot: projectRoot)
         return scratchRootDir(projectRoot: projectRoot).appending(path: "\(key)-merge-gate")
     }
 
@@ -2275,7 +2294,7 @@ actor WorktreeManager: WorktreeManaging {
     /// when the branch cannot be read.
     func branchTip(for key: String) -> String {
         let root = projectRoot.path(percentEncoded: false)
-        let branch = "refs/heads/\(WorktreeSession.branchName(for: key))"
+        let branch = "refs/heads/\(WorktreeSession.branchName(for: key, projectRoot: projectRoot))"
         return runGit(["-C", root, "rev-parse", "--verify", "--quiet", branch]).output
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -2455,7 +2474,7 @@ actor WorktreeManager: WorktreeManaging {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
         process.arguments = ["-lc", command]
-        process.currentDirectoryURL = directory
+        process.currentDirectoryURL = ProjectFolder.working(directory)
         process.environment = RunEnvironment.environment(projectRoot: projectRoot)
         return process
     }

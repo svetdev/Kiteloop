@@ -334,6 +334,9 @@ extension KiteloopControlServer {
             "startInFlight": runScheduler.isStarting,
             "startsInFlight": runScheduler.startsInFlight.count,
             "maxConcurrentRuns": runScheduler.maxConcurrentRuns,
+            // How often the watchdog rebuilt a loop that had stopped looking
+            // since launch — zero on a healthy app.
+            "rearms": runScheduler.rearmCount,
             // Still keyed `breaker`, because `resetBreaker` is still the lever
             // that clears it and a reader has to be able to find the two
             // together. What it reports is no longer a fleet-wide latch: `holds`

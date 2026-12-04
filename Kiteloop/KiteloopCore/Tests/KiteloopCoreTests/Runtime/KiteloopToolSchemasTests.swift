@@ -34,19 +34,29 @@ final class KiteloopToolSchemasTests: XCTestCase {
         XCTAssertEqual(Set(names).count, names.count)
     }
 
-    func testAnAgentGetsTheToolsItsListNamesAndNoOthers() {
+    func testAnAgentGetsTheToolsItsListNamesPlusTheAlwaysOnOnes() {
         let builder = agent(tools: ["Read", "message_agent", "ask_human"])
 
         let names = KiteloopToolSchemas.schemasForAgent(builder).map(\.name)
 
-        XCTAssertEqual(names, ["message_agent", "ask_human"], "in the order the tools are declared, and no CLI tool")
+        XCTAssertEqual(names, ["message_agent", "set_outcome", "list_outcomes", "ask_human"],
+                       "in the order the tools are declared, and no CLI tool")
+    }
+
+    func testAnAgentWhoseListNamesNoKiteloopToolStillGetsTheOutcomeTools() throws {
+        let reviewer = agent(tools: ["Read", "Bash"])
+
+        let names = KiteloopToolSchemas.schemasForAgent(reviewer).map(\.name)
+
+        XCTAssertEqual(names, ["set_outcome", "list_outcomes"])
+        XCTAssertNotNil(KiteloopToolSchemas.toolDefinitionsJSON(for: reviewer), "so it gets a bridge to call them")
     }
 
     func testTheDefinitionsCarryNameDescriptionAndSchema() throws {
         let definitions = KiteloopToolSchemas.jsonToolDefinitions(for: agent(tools: ["message_agent"]))
 
         let definition = try XCTUnwrap(definitions.first)
-        XCTAssertEqual(definitions.count, 1)
+        XCTAssertEqual(definitions.count, 1 + KiteloopToolSchemas.alwaysOnToolNames.count)
         XCTAssertEqual(definition["name"] as? String, "message_agent")
         XCTAssertEqual(definition["description"] as? String, KiteloopToolSchemas.messageAgent.description)
         let schema = try XCTUnwrap(definition["inputSchema"] as? [String: Any])
@@ -57,14 +67,10 @@ final class KiteloopToolSchemasTests: XCTestCase {
         let text = try XCTUnwrap(KiteloopToolSchemas.toolDefinitionsJSON(for: agent(tools: ["web_screenshot"])))
 
         let parsed = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [[String: Any]])
-        XCTAssertEqual(parsed.first?["name"] as? String, "web_screenshot")
-        let schema = try XCTUnwrap(parsed.first?["inputSchema"] as? [String: Any])
+        let screenshot = try XCTUnwrap(parsed.first { $0["name"] as? String == "web_screenshot" })
+        let schema = try XCTUnwrap(screenshot["inputSchema"] as? [String: Any])
         XCTAssertEqual((schema["properties"] as? [String: Any])?.isEmpty, true)
         XCTAssertEqual((schema["required"] as? [Any])?.isEmpty, true)
-    }
-
-    func testAnAgentWithNoneOfTheToolsGetsNoDefinitionsText() {
-        XCTAssertNil(KiteloopToolSchemas.toolDefinitionsJSON(for: agent(tools: ["Read", "Bash"])))
     }
 
     func testAJSONLiteralBecomesTheValueItWasWrittenAs() throws {

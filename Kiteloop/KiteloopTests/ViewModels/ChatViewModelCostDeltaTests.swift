@@ -224,6 +224,58 @@ final class ChatViewModelCostDeltaTests: XCTestCase {
         XCTAssertEqual(ledger.rows(), [])
     }
 
+    // MARK: - Copilot requests
+
+    /// A turn the Copilot bridge answered writes one `copilot-request` row
+    /// naming the model its `done` frame reported, with no dollar figure.
+    func testACopilotTurnTheBridgeAnsweredWritesOneRequestRowWithItsModel() async throws {
+        let (vm, mock) = try await makeCopilotVM()
+        let ledger = SpendLedger(url: tempDir.appendingPathComponent("spend-ledger.jsonl"))
+        vm.spendLedger = ledger
+
+        mock.events = [.system(subtype: "init", payload: ["model": "gpt-4.1" as Any]),
+                       .assistantText("ok"), .result(Self.resultPayload(costUSD: 0, sessionID: "s1"))]
+        vm.inputText = "review this"
+        await vm.send()
+
+        let rows = ledger.rows()
+        XCTAssertEqual(rows.map(\.basis), [.copilotRequest])
+        XCTAssertEqual(rows.first?.model, "gpt-4.1")
+        XCTAssertEqual(rows.first?.costUSD, 0)
+        XCTAssertEqual(rows.first?.source, .chat)
+        XCTAssertEqual(rows.first?.agent, "test-agent")
+    }
+
+    /// A turn the bridge never answered — not running, an `error` frame —
+    /// names no model and spent no request: no row.
+    func testACopilotTurnTheBridgeNeverAnsweredWritesNoRow() async throws {
+        let (vm, mock) = try await makeCopilotVM()
+        let ledger = SpendLedger(url: tempDir.appendingPathComponent("spend-ledger.jsonl"))
+        vm.spendLedger = ledger
+
+        mock.events = [.result(Self.resultPayload(costUSD: 0, sessionID: "s1"))]
+        vm.inputText = "review this"
+        await vm.send()
+
+        XCTAssertEqual(ledger.rows(), [])
+    }
+
+    private func makeCopilotVM() async throws -> (ChatViewModel, MockAgentRuntime) {
+        let mock = MockAgentRuntime()
+        let project = KiteloopProject(rootURL: tempDir)
+        let eventBus = EventBus(eventsURL: project.eventsURL)
+        let registry = RuntimeRegistry()
+        registry.register(.claude, runtime: MockAgentRuntime())
+        registry.register(.copilot, runtime: mock)
+        let orchestrator = Orchestrator(runtimeRegistry: registry, eventBus: eventBus,
+                                        subscriptionEngine: SubscriptionEngine(eventBus: eventBus),
+                                        memoryManager: MemoryManager(project: project))
+        orchestrator.addAgent(Agent(id: "test-agent", name: "Astra", model: "copilot", systemPrompt: "",
+                                    tools: [], denied: [], permissionMode: "default", state: .idle))
+        try await orchestrator.startAgent("test-agent", cwd: tempDir)
+        return (ChatViewModel(agentID: "test-agent", projectURL: tempDir, orchestrator: orchestrator), mock)
+    }
+
     private func makeVM() async throws -> (ChatViewModel, MockAgentRuntime) {
         let mock = MockAgentRuntime()
         let orchestrator = Orchestrator(runtime: mock)

@@ -128,6 +128,7 @@ struct KiteloopSidebar: View {
     @State private var copilotProbe = RuntimeProbe { await CopilotBridgeRuntime.isAvailable() }
 
     private let backlogID = "__backlog__"
+    private let outcomesID = "__outcomes__"
     private let memoryID = "__memory__"
     private let autopilotID = "__autopilot__"
     private let portfolioID = "__portfolio__"
@@ -149,6 +150,17 @@ struct KiteloopSidebar: View {
                         action: { selectedID = backlogID }
                     )
                     .accessibilityIdentifier("backlog-sidebar-entry")
+
+                    SidebarRow(
+                        icon: Image(systemName: "target")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.green),
+                        label: "Outcomes",
+                        isSelected: selectedID == outcomesID,
+                        splitAction: { onPinToSplit?(outcomesID) },
+                        action: { selectedID = outcomesID }
+                    )
+                    .accessibilityIdentifier("outcomes-sidebar-entry")
 
                     SidebarRow(
                         icon: Image(systemName: "brain")

@@ -173,7 +173,9 @@ Grouped by subsystem; every file passed the reference sweep.
   `NotificationItem`, workflow graph types.
 - **Services (83) — the machine.**
   *The plan:* `BacklogParser` (+ the shared-branch layer), `DefinitionOfReady`,
-  `GroundingCheck`, `BacklogTemplate`, `QueueHealth`.
+  `GroundingCheck`, `BacklogTemplate`, `QueueHealth`; above the backlog, the
+  project's outcomes (`OutcomeBook`, `OutcomeStatus`, `OutcomeStore`, in the
+  package's `KiteloopOutcomes` area).
   *The Planner:* `CoordinatorQueueRefill`/`QueueRefill` (loop + pure policy),
   `CoordinatorAdvisor`/`CoordinatorKnowledge`, `CoordinatorBlockedTriage`,
   the panel/starts models.

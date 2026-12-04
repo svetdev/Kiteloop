@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// The rules a project's agents were told to remember from a permission
 /// card's "Always allow…" — kept by the CLI itself, in the project's
@@ -9,7 +10,7 @@ package enum RememberedPermissions {
 
     /// The file the CLI keeps a project's remembered rules in.
     package static func fileURL(projectRoot: URL) -> URL {
-        projectRoot.appending(path: ".claude").appending(path: "settings.local.json")
+        ProjectFolder.working(projectRoot).appending(path: ".claude").appending(path: "settings.local.json")
     }
 
     /// The rules in `contents`, in the file's order — `Bash(make test)`,

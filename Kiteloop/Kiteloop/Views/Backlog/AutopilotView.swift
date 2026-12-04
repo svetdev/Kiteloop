@@ -538,6 +538,29 @@ struct AutopilotView: View {
     /// takes effect on the next item.
     // MARK: - Execution Box (middle)
 
+    /// The project's running jobs — `flow:job` items, each one shell command
+    /// rather than an agent's run — with their elapsed time, log tail and
+    /// Cancel. Here because this is where a person looks to see what the
+    /// project is doing, and a job of hours is most of what it is doing.
+    private func runningJobsList(_ runner: JobRunner) -> some View {
+        VStack(alignment: .leading, spacing: KiteloopTokens.Spacing.sm) {
+            ForEach(runner.runningJobs, id: \.itemID) { job in
+                let item = backlogViewModel.item(withID: job.itemID)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item?.title ?? job.itemID)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                    if let item {
+                        JobItemStrip(item: item, runner: runner, inset: false)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .accessibilityIdentifier("autopilot-running-jobs")
+    }
+
     private var executionBox: some View {
         VStack(alignment: .leading, spacing: 0) {
             executionPanelHeader
@@ -548,8 +571,14 @@ struct AutopilotView: View {
                 steerRow
                 Divider()
             }
+            if let jobs = backlogViewModel.jobRunner, !jobs.runningJobs.isEmpty {
+                runningJobsList(jobs)
+                Divider()
+            }
             if !isIdle || !autopilot.runQueue.isEmpty {
                 activeExecutionContent
+            } else if backlogViewModel.jobRunner?.runningJobs.isEmpty == false {
+                Spacer()
             } else {
                 VStack(spacing: 4) {
                     Spacer()
@@ -1073,7 +1102,7 @@ struct AutopilotView: View {
                             // Name the branch being approved: approving is a
                             // judgement about a change, and it was being asked
                             // for with the change nowhere on screen.
-                            Text(WorktreeSession.branchName(for: item.id))
+                            Text(WorktreeSession.branchName(for: item.id, projectRoot: autopilot.projectRoot))
                                 .font(.system(size: 9, design: .monospaced))
                                 .foregroundStyle(.secondary)
                         }

@@ -51,7 +51,7 @@ final class WorktreeSession {
         log: @escaping @MainActor (String) -> Void
     ) {
         self.path = path
-        self.branch = Self.branchName(for: itemID)
+        self.branch = Self.branchName(for: itemID, projectRoot: projectRoot)
         self.itemID = itemID
         self.projectRoot = projectRoot
         self.companions = companions
@@ -63,9 +63,18 @@ final class WorktreeSession {
     }
 
     /// The one place the autopilot's branch naming lives — teardown, merge and
-    /// the run result all have to name the same ref.
-    nonisolated static func branchName(for itemID: String) -> String {
-        "kiteloop/\(itemID)"
+    /// the run result all have to name the same ref. A named project's
+    /// branches carry its name (`kiteloop-<name>/<item>`, ADR-0006), so two
+    /// projects over one repository never share one.
+    nonisolated static func branchName(for itemID: String, projectRoot: URL?) -> String {
+        ProjectFolder.branchPrefix(projectRoot: projectRoot) + itemID
+    }
+
+    /// The item a branch of this project's names, or the branch itself when it
+    /// is not one of this project's.
+    nonisolated static func itemKey(ofBranch branch: String, projectRoot: URL?) -> String {
+        let prefix = ProjectFolder.branchPrefix(projectRoot: projectRoot)
+        return branch.hasPrefix(prefix) ? String(branch.dropFirst(prefix.count)) : branch
     }
 
     /// The folder under a project root that holds every item's worktree.
@@ -171,7 +180,7 @@ final class WorktreeSession {
                 return .failed(reason)
             }
             let path = try await Self.createIsolatedWorktree(itemID: itemID, baseBranch: baseBranch, setupCommand: setupCommand, setupTimeout: setupTimeout, projectRoot: projectRoot, manager: manager, companions: companions)
-            log("Isolated run in worktree \(branchName(for: itemID))" + companionSuffix(companions))
+            log("Isolated run in worktree \(branchName(for: itemID, projectRoot: projectRoot))" + companionSuffix(companions))
             for agentID in agentIDs {
                 orchestrator.stopAgent(agentID)
                 orchestrator.pinWorkingDirectory(path, for: agentID)
@@ -310,20 +319,21 @@ final class WorktreeSession {
     private static func startRefusal(
         itemID: String, baseBranch: String?, manager: WorktreeManager, log: @MainActor (String) -> Void
     ) async -> String? {
+        let projectRoot = manager.projectRoot
         if let base = baseBranch, await !manager.localBranchExists(named: base) {
             return "base branch \(base) does not exist in this repository"
         }
         let deletion = await manager.removeWorktree(for: itemID, keepBranch: false)
         if let backup = deletion.backupRef {
-            log("Kept the previous run's unmerged tip of \(branchName(for: itemID)) at \(backup) "
+            log("Kept the previous run's unmerged tip of \(branchName(for: itemID, projectRoot: projectRoot)) at \(backup) "
                 + "before starting over\(deletion.recoveredLooseWork ? " (its loose changes were committed first)" : "")")
         }
         if let stray = deletion.removedStrayWorktree {
-            log("Removed a leftover worktree at \(stray) holding branch \(branchName(for: itemID)) — "
+            log("Removed a leftover worktree at \(stray) holding branch \(branchName(for: itemID, projectRoot: projectRoot)) — "
                 + "no run of this project made it, and it was keeping the branch from being reused")
         }
         if let refusal = deletion.refusal {
-            return "branch \(branchName(for: itemID)) could not be deleted: \(refusal)"
+            return "branch \(branchName(for: itemID, projectRoot: projectRoot)) could not be deleted: \(refusal)"
         }
         return nil
     }

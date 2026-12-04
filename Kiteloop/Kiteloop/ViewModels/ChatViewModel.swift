@@ -53,6 +53,11 @@ class ChatViewModel {
     /// The routine whose turn is running, set by the routine while it waits on
     /// the turn. Its cost is the routine's row, so the turn writes no chat row.
     var routineTurnInFlight: String?
+    /// The model the Copilot bridge said answered the turn in progress — set
+    /// by that turn's `init` frame, taken by its `result`. Nil for a turn the
+    /// bridge never answered (not running, an `error` frame), which spent no
+    /// request, and for every turn on another runtime.
+    private var bridgeAnsweringModel: String?
     /// The day or month in which this chat last said its agent is over budget.
     private var overBudgetNotice = OverBudgetNotice()
 
@@ -2347,6 +2352,7 @@ class ChatViewModel {
         let costDeltaUSD = Self.costDelta(for: payload, lastSeenBySession: &lastSeenCostBySession)
         await recordTurnSpan(payload: payload, costDeltaUSD: costDeltaUSD)
         await recordChatSpend(costDeltaUSD)
+        await recordCopilotRequest()
         costUSD += costDeltaUSD
         if let window = payload.contextWindow(for: resolvedModel) {
             reportedContextWindowSize = window
@@ -2478,6 +2484,7 @@ class ChatViewModel {
     private func applyInitPayload(_ payload: [String: Any]) {
         if let m = payload["model"] as? String, !m.isEmpty {
             currentModel = m
+            if runtimeKind == .copilot { bridgeAnsweringModel = m }
         }
         if let cws = payload["context_window_size"] as? Int, cws > 0 {
             reportedContextWindowSize = cws
@@ -2624,6 +2631,21 @@ class ChatViewModel {
                                     basis: SpendRow.Basis(auth: auth.method)))
     }
 
+    /// One `copilot-request` ledger row for a turn the Copilot bridge
+    /// answered, whoever started it — a person, a routine or a run: each spends
+    /// a request from the Copilot allowance, and no dollar row ever covers it.
+    /// A run's turn is also told to the orchestrator, for the run's record.
+    private func recordCopilotRequest() async {
+        guard let model = bridgeAnsweringModel else { return }
+        bridgeAnsweringModel = nil
+        let execution = await orchestrator.activeWorkflowExecution(for: agentID)
+        let source: SpendRow.Source = execution != nil ? .autopilot : routineTurnInFlight != nil ? .routine : .chat
+        spendLedger?.append(.copilotRequest(at: Date(), source: source,
+                                            project: spendProject ?? projectURL.path(percentEncoded: false),
+                                            agent: agentID, routine: routineTurnInFlight, model: model))
+        if let execution { orchestrator.bridgeRequests.note(executionID: execution.executionID, model: model) }
+    }
+
     private func recordTurnSpan(payload: StreamEvent.ResultPayload, costDeltaUSD: Double) async {
         guard let store = orchestrator.traceStore else { return }
         let end = Date()
@@ -2725,7 +2747,8 @@ class ChatViewModel {
                 role: run.role,
                 agentID: agentID,
                 recordedAt: $0.timestamp,
-                message: $0
+                message: $0,
+                model: currentModel.isEmpty ? nil : currentModel
             )
         }
         transcriptCursor = end
@@ -2748,6 +2771,7 @@ class ChatViewModel {
     private func handleCustomTool(name: String, input: String) async -> String? {
         if let result = await handleTeamTool(name: name, input: input) { return result }
         if let result = await handleWorkspaceTool(name: name, input: input) { return result }
+        if let result = await handleOutcomeTool(name: name, input: input) { return result }
         if let result = await handleLoopTool(name: name, input: input) { return result }
         if let result = await handleWebActionTool(name: name, input: input) { return result }
         return await handleWebReadTool(name: name)
@@ -2793,6 +2817,23 @@ class ChatViewModel {
         case "follow_up": return followUpSetter?(input) ?? Self.noFollowUpHere
         default: return nil
         }
+    }
+
+    /// The project's outcomes: `set_outcome` files a proposal tagged with the
+    /// autopilot run this turn belongs to — its execution and backlog item —
+    /// and `list_outcomes` reads them. The rules are `OutcomeAgentTools`'.
+    private func handleOutcomeTool(name: String, input: String) async -> String? {
+        guard name == "set_outcome" || name == "list_outcomes" else { return nil }
+        let root = spendProject.map { URL(fileURLWithPath: $0) } ?? projectURL
+        let store = OutcomeStore(projectRoot: root)
+        guard name == "set_outcome" else { return OutcomeAgentTools.listOutcomes(store: store) }
+        let execution = await orchestrator.activeWorkflowExecution(for: agentID)
+        var item: String?
+        if let execution {
+            item = await orchestrator.workflowEngine.execution(id: execution.executionID)?.state["itemID"]?.stringValue
+        }
+        return OutcomeAgentTools.setOutcome(input: input, store: store, run: execution?.executionID, item: item,
+                                            by: agentName)
     }
 
     /// Tools that start a run of their own. What comes back is an acknowledgement
@@ -4337,7 +4378,7 @@ class ChatViewModel {
         if let existingPath = resolved.agent.mcpConfigPath {
             mcpPath = existingPath
         } else {
-            let agentPackageURL = projectURL.appendingPathComponent("knowledge/agents/\(agentID)")
+            let agentPackageURL = ProjectFolder.working(projectURL).appendingPathComponent("knowledge/agents/\(agentID)")
             try? FileManager.default.createDirectory(at: agentPackageURL, withIntermediateDirectories: true)
             mcpPath = agentPackageURL.appendingPathComponent("mcp.json").path
         }
@@ -5068,7 +5109,7 @@ class ChatViewModel {
         let configExists = fm.fileExists(atPath: project.configURL.path(percentEncoded: false))
         lines.append("- Kiteloop config: \(configExists ? "found" : "not created yet")")
 
-        let claudeMDExists = fm.fileExists(atPath: projectURL.appending(path: "CLAUDE.md").path(percentEncoded: false))
+        let claudeMDExists = fm.fileExists(atPath: ProjectFolder.working(projectURL).appending(path: "CLAUDE.md").path(percentEncoded: false))
         lines.append("- CLAUDE.md: \(claudeMDExists ? "found" : "none")")
 
         return lines.joined(separator: "\n")

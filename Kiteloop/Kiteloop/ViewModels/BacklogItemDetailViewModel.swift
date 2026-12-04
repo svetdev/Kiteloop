@@ -87,6 +87,9 @@ final class BacklogItemDetailViewModel: Identifiable {
     private let projectName: String
     private let backlog: BacklogViewModel
     private let autopilot: BacklogAutopilot
+    /// The project's job runner, when the item is a `flow:job` item: the page
+    /// shows its running job, or its last run, as the Backlog row does.
+    var jobRunner: JobRunner? { item.flow == .job ? backlog.jobRunner : nil }
     private let metricIndex: MetricIndex
     private let metricStore: TaskMetricStore
     private let groomingLedger: GroomingLedger
@@ -127,7 +130,7 @@ final class BacklogItemDetailViewModel: Identifiable {
         self.groomingLedger = groomingLedger
         self.runRecords = runRecords
         self.aiEditor = aiEditor
-        self.git = .unreadable(branch: WorktreeSession.branchName(for: item.id))
+        self.git = .unreadable(branch: WorktreeSession.branchName(for: item.id, projectRoot: URL(fileURLWithPath: projectPath)))
     }
 
     /// Builds the model from an item *id*, for the surfaces that name an item
@@ -459,11 +462,11 @@ final class BacklogItemDetailViewModel: Identifiable {
     /// serializer would otherwise put the previous line back over it. Nil when
     /// the line can hold it.
     static func groomVerifyRefusal(_ verify: String) -> String? {
-        let trimmed = verify.trimmingCharacters(in: .whitespaces)
+        let trimmed = DefinitionOfReady.closingSpacedPipes(verify.trimmingCharacters(in: .whitespaces))
         if trimmed.isEmpty { return "a verify can't be empty" }
         guard trimmed.contains(DefinitionOfReady.fieldSeparator) else { return nil }
         return "a verify can't contain “\(DefinitionOfReady.fieldSeparator)”, the backlog line's field separator — "
-            + "write the pipe without spaces"
+            + DefinitionOfReady.spacedPipeAdvice
     }
 
     func discardGroom() {

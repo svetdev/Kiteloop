@@ -70,6 +70,7 @@ extension KiteloopControlServer {
                 "companions": (config.companions ?? []).map(\.json),
                 "space": config.space?.rawValue as Any,
                 "run": await Self.runState(entry.autopilot, clearingInconsistencyVia: "GET /v1/projects"),
+                "jobs": JobEndpoints.running(entry.session.jobRunner),
                 "queue": queue,
                 // Null while the gate isn't full — the same reading `/health`'s
                 // `holds` and `GET /v1/coordinator/scheduling`'s `lastDecision`
@@ -102,7 +103,7 @@ extension KiteloopControlServer {
     /// instead of against a second registration of the same checkout.
     private static func effectiveBaseBranch(_ entry: ControlSessionRegistry.Entry) async -> String? {
         if let configured = entry.autopilot.baseBranch { return configured }
-        let root = entry.session.project.rootURL
+        let root = entry.session.project.workingURL
         guard WorktreeManager.isGitRepository(at: root) else { return nil }
         let name = await WorktreeManager(projectRoot: root).currentBranchName()
         return name.isEmpty || name == "HEAD" ? nil : name
@@ -154,12 +155,16 @@ extension KiteloopControlServer {
     func openProject(body: Data) async -> HTTPServer.Response {
         guard let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
               let path = json["path"] as? String else {
-            return .error("Body must be JSON: { \"path\": \"…\" }", status: 400)
+            return .error("Body must be JSON: { \"path\": \"…\", \"name\"?: \"…\" }", status: 400)
         }
         guard let opener = registry.openProject else {
             return .error("Project opening is unavailable — the app window isn't running", status: 503)
         }
-        let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        let url: URL
+        switch Self.projectURL(path: path, name: json["name"]) {
+        case .success(let resolved): url = resolved
+        case .failure(let refusal): return .error(refusal.message, status: refusal.status)
+        }
         let outcome = await opener(url)
         guard outcome != .failed, let entry = registry.entry(forProject: url.path(percentEncoded: false)) else {
             return .error("Could not open a project at \(path)", status: 400)
@@ -173,10 +178,40 @@ extension KiteloopControlServer {
         return .json([
             "id": entry.session.project.id,
             "name": entry.session.project.rootURL.lastPathComponent,
+            "folder": entry.session.project.workingURL.path(percentEncoded: false),
             "autopilotReady": entry.autopilot.workerAgentID != nil && entry.autopilot.reviewerAgentID != nil,
             "alreadyOpen": reloaded,
             "reloaded": reloaded
         ], status: reloaded ? 200 : 201)
+    }
+
+    /// The root to open for `path`, and with `name` the named project of that
+    /// name over the folder (ADR-0006), made when it is not there yet. The
+    /// folder must exist: a named project is never the first thing in one.
+    nonisolated static func projectURL(path: String, name: Any?) -> Result<URL, ControlRefusal> {
+        let folder = URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
+        guard let name else { return .success(folder) }
+        guard let name = name as? String, ProjectFolder.isValidName(name) else {
+            return .failure(ControlRefusal(
+                "\"name\": a project name is lowercase letters, digits and dashes, not starting with a dash (at most 64)",
+                status: 400))
+        }
+        guard !ProjectFolder.isNamedRoot(folder) else {
+            return .failure(ControlRefusal("\(path) is a named project already, and holds no others", status: 400))
+        }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder.path(percentEncoded: false), isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            return .failure(ControlRefusal("No folder at \(path)", status: 400))
+        }
+        let root = ProjectFolder.root(folder: folder, name: name)
+        do {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        } catch {
+            return .failure(ControlRefusal("Couldn't make \(root.path(percentEncoded: false)): "
+                                           + error.localizedDescription, status: 500))
+        }
+        return .success(root)
     }
 
     /// Pins one file of the project for the phone to show first, or unpins.
@@ -192,7 +227,7 @@ extension KiteloopControlServer {
         }
         let project = entry.session.project
         let path = ProjectConfig.pinnedPath(json["path"] as? String)
-        if let path, path.hasPrefix("/") || WorkspaceReader.resolve(root: project.rootURL, relative: path) == nil {
+        if let path, path.hasPrefix("/") || WorkspaceReader.resolve(root: project.workingURL, relative: path) == nil {
             return .error("\"path\" is a file inside the project, from its root", status: 400)
         }
         var config = project.loadConfig()
@@ -206,7 +241,7 @@ extension KiteloopControlServer {
     // MARK: - The project's working tree, read from the phone
 
     func workspaceChanges(_ entry: ControlSessionRegistry.Entry) async -> HTTPServer.Response {
-        let root = entry.session.project.rootURL.path(percentEncoded: false)
+        let root = entry.session.project.workingURL.path(percentEncoded: false)
         let result = await Task.detached(priority: .userInitiated) { WorkspaceReader.changes(root: root) }.value
         switch result {
         case .notARepository: return .error("The project is not a git repository, so there is no diff to read", status: 409)
@@ -218,7 +253,7 @@ extension KiteloopControlServer {
     }
 
     func workspaceFile(_ entry: ControlSessionRegistry.Entry, path: String) async -> HTTPServer.Response {
-        let root = entry.session.project.rootURL
+        let root = entry.session.project.workingURL
         let read = await Task.detached(priority: .userInitiated) { WorkspaceReader.read(root: root, relative: path) }.value
         switch read {
         case .text(let text): return .json(["path": path, "kind": "file", "text": text])

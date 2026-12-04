@@ -220,13 +220,15 @@ package enum ControlAPISpec {
              .listWorktrees, .removeWorktree, .pruneWorktrees:
             return loopDetail(for: route)
         case .startRun, .approveRun, .cancelRun, .steerRun,
-             .listRuns, .runStatus, .runResult, .runEvents, .runLog, .manage:
+             .listRuns, .runStatus, .runResult, .runEvents, .runLog, .manage, .outcomes, .jobs:
             return runOrManagementDetail(for: route)
         }
     }
 
-    /// The last two families: a run, and setting a team up.
+    /// The last families: a run, setting a team up, outcomes and jobs.
     private static func runOrManagementDetail(for route: ControlRoute) -> Detail {
+        if case .outcomes(let outcome) = route { return outcomeDetail(for: outcome) }
+        if case .jobs(let job) = route { return jobDetail(for: job) }
         guard case .manage(let managed) = route else { return runDetail(for: route) }
         return managementDetail(for: managed)
     }
@@ -1050,13 +1052,22 @@ package enum ControlAPISpec {
         return Detail(
             id: "openProject",
             summary: "Open a project in the app",
-            description: "201 when a session was created; 200 when the project was already open and has been re-read from disk.",
-            requestBody: object(["path": described(string, "Filesystem path to the project root. A leading ~ is expanded.")],
-                                required: ["path"]),
+            description: """
+            201 when a session was created; 200 when the project was already open and has been \
+            re-read from disk. With `name`, the named project of that name over the folder at \
+            `path` (made when it is not there yet): its own team, backlog, autopilot, routines \
+            and pin, working in the folder.
+            """,
+            requestBody: object([
+                "path": described(string, "Filesystem path to the project root. A leading ~ is expanded."),
+                "name": described(string, "Open the named project of this name over the folder at `path` instead "
+                                  + "of the folder's own: lowercase letters, digits and dashes.")
+            ], required: ["path"]),
             responses: [
                 Status(code: 200, description: "Already open — reloaded from disk.", schema: ref("OpenedProject")),
                 Status(code: 201, description: "Opened.", schema: ref("OpenedProject")),
-                errorStatus(400, "Body wasn't `{ \"path\": … }`, or no project could be opened there."),
+                errorStatus(400, "Body wasn't `{ \"path\": … }`, `name` is not a project name, or no project could be opened there."),
+                errorStatus(500, "The named project's folder could not be made."),
                 errorStatus(503, "The app window isn't running, so nothing can open a project.")
             ]
         )
@@ -2319,6 +2330,8 @@ package enum ControlAPISpec {
                 "approvalGate": described(enumOf(["propose", "land"]), "What happens to a run the reviewer passed. propose: it parks at the approval gate, and a person's approval does not merge it. land: it is approved without a person and merged. Independent of autonomousWorkEnabled, so land with unattended runs off is a project whose hand-started runs land themselves."),
                 "useWorktree": described(bool, "Deprecated and ignored; accepted so callers written against it keep working. Not a setting: a project whose root is a git repository always runs its items in a worktree, and one that is not runs in the live tree."),
                 "maxRetries": described(integer, "Worker/reviewer rounds one item gets in a run, clamped to 1…10."),
+                "shortJobMaxMinutes": described(integer, "A flow:job item whose timeout: is at or under this many minutes is short, and runs beside the one long job a project may run; clamped to 0…1440, default 30. 0 is one job at a time."),
+                "approvalPaths": described(array(of: string), "Repo-relative globs (** spans /) whose change always waits for a person at the approval gate, even at approvalGate land with the review passed; the run says \"touches a protected path: <file>\". Default [\"**/PREREG*.md\"]; [] protects nothing. A blank or absolute glob is a 400 and changes nothing."),
                 "stallTimeoutMinutes": described(integer, "Deprecated and ignored; accepted so callers written against it keep working. No longer a setting: the worker/reviewer node's deadline is this project's own p95 worker-phase duration plus half again, floored at 15 minutes and capped at 60, and the reply answers with that derived value."),
                 "refuteRoundEnabled": described(bool, "Retired and ignored; accepted so callers written against the removed refute round keep working."),
                 "budgetUSD": described(nullable(number), "This project's one budget — a daily ceiling that also bounds a sitting; positive, or null to clear it. Not the portfolio's — that is PUT /v1/coordinator/scheduling. Replaces perItemCostCapUSD, sessionCostCapUSD, costCapMargin and dailyBudgetUSD: the per-item ceiling is no longer a setting, it is the ledger's own prediction for the item's size once there is enough evidence for one."),
@@ -3379,8 +3392,9 @@ package enum ControlAPISpec {
                 """),
             "space": described(nullable(enumOf(ProjectSpace.names)), "The space the project is labelled as belonging to (`PUT /v1/projects/settings`), or null when it is unassigned."),
             "run": ref("AutopilotRunState"),
+            "jobs": runningJobsSchema,
             "queue": ref("QueueDepth")
-        ], required: ["id", "name", "path", "autopilotReady", "baseBranch", "unattendedPermissions", "paused", "space", "run", "queue"]),
+        ], required: ["id", "name", "path", "autopilotReady", "baseBranch", "unattendedPermissions", "paused", "space", "run", "jobs", "queue"]),
 
         "QueueDepth": object([
             "ready": described(boundedInteger(min: 0), "Items at `ready`, groomed or not."),
@@ -3413,10 +3427,11 @@ package enum ControlAPISpec {
         "OpenedProject": object([
             "id": string,
             "name": string,
+            "folder": described(string, "The folder the project works in: its root, or for a named project the folder it was opened over."),
             "autopilotReady": bool,
             "alreadyOpen": described(bool, "True when the project was open already; the same value as `reloaded`."),
             "reloaded": described(bool, "True when the session was re-read from disk rather than created.")
-        ], required: ["id", "name", "autopilotReady", "alreadyOpen", "reloaded"]),
+        ], required: ["id", "name", "folder", "autopilotReady", "alreadyOpen", "reloaded"]),
 
         "ProjectAnswer": object([
             "project": described(string, "The project actually read, as the app names it — never the string that was asked for, which may have been a path."),
@@ -3553,6 +3568,8 @@ package enum ControlAPISpec {
             "autonomy": described(enumOf(["off", "propose", "land"]), "How far this project may go on its own — one dial for autonomousWorkEnabled and approvalGate below."),
             "approvalGate": described(enumOf(["propose", "land"]), "What happens to a run the reviewer passed: propose waits for a person, land approves and merges it."),
             "maxRetries": described(integer, "How many worker/reviewer rounds one item gets in a single run; a reviewer still sending the work back past the last one fails the run rather than looping."),
+            "shortJobMaxMinutes": described(integer, "The longest timeout: a flow:job item may have and still be short. A project runs at most one long job and one short job at a time; 0 is one job at a time, whatever its timeout."),
+            "approvalPaths": described(array(of: string), "The globs whose change always waits for a person at the approval gate, even when the review passed and approvalGate is land."),
             "stallTimeoutMinutes": described(integer, "Read-only. How long a worker/reviewer node may make no progress before the run watchdog ends the item: this project's p95 worker-phase duration plus half again, floored at 15 minutes and capped at 60, or 20 until five of its runs carry a worker-phase duration. See runTimeoutSource.worker."),
             "budgetUSD": described(nullable(number), "This project's one budget — a daily ceiling that also bounds a sitting; null means it has none of its own and the portfolio's governs it alone. Replaces perItemCostCapUSD, sessionCostCapUSD, costCapMargin and dailyBudgetUSD."),
             "autoMergeOnApproval": described(bool, "Deprecated — read off approvalGate: true only at land. GET still reports it for one release."),
@@ -3565,7 +3582,8 @@ package enum ControlAPISpec {
             "openPullRequest": described(bool, "Whether a run reaching the approval gate has its branch pushed, a pull request opened for it, and that pull request's checks followed until they are green."),
             "approveReviewPassedRuns": described(bool, "Deprecated — read off approvalGate: true only at land. GET still reports it for one release. Whether a run the reviewer passed clears its approval gate itself rather than waiting for a person. Off by default; every automatic approval is recorded as one."),
             "autonomousWorkEnabled": described(bool, "Deprecated — folded into autonomy, which GET reports beside it. Whether the project has consented to unattended work. Off by default; only with it on do the fleet scheduler and the grooming loop pick the project up on their own.")
-        ], required: ["project", "worker", "reviewer", "autonomy", "approvalGate", "maxRetries", "stallTimeoutMinutes",
+        ], required: ["project", "worker", "reviewer", "autonomy", "approvalGate", "maxRetries", "shortJobMaxMinutes", "approvalPaths",
+                      "stallTimeoutMinutes",
                       "budgetUSD",
                       "autoMergeOnApproval", "autoMergeVerifyTimeoutMinutes",
                       "runTimeoutSource", "workerMaxTurns", "workerMaxTurnsSource", "itemCostCapUSD", "itemCostCapSource",
@@ -3637,8 +3655,9 @@ package enum ControlAPISpec {
                                         + "board's paused switch or by POST /v1/autopilot/pause. The "
                                         + "same reading GET /v1/projects gives, and it stays true "
                                         + "after the item that was in flight when the pause arrived "
-                                        + "finishes: only a resume lifts it.")
-            ], required: ["run", "sessionSpendUSD", "paused"])
+                                        + "finishes: only a resume lifts it."),
+                "jobs": runningJobsSchema
+            ], required: ["run", "jobs", "sessionSpendUSD", "paused"])
         ], "description": "What GET /v1/autopilot returns: the configuration plus live run state."],
 
         "AutopilotPaused": object(["project": string, "autopilot": const("paused")],
@@ -3776,6 +3795,7 @@ package enum ControlAPISpec {
             "startInFlight": bool,
             "startsInFlight": described(integer, "How many autonomous runs are executing right now, across projects."),
             "maxConcurrentRuns": described(integer, "How many the fleet may have in flight at once, 1…8; each project still runs one at a time. Persisted."),
+            "rearms": described(integer, "How many times since launch the watchdog rebuilt a scheduling loop that had stopped looking for two check intervals with no run in flight. Zero on a healthy app."),
             "breaker": described(object([
                 "open": described(bool, "Whether any project is being withheld."),
                 "reason": described(nullable(string), "Every active hold's reason, joined; null when nothing is held."),
@@ -3792,7 +3812,7 @@ package enum ControlAPISpec {
             "historyLimit": described(integer, "How many starts are kept in memory at most."),
             "count": described(integer, "Starts in this response."),
             "starts": array(of: ref("SchedulerStart"))
-        ], required: ["enabled", "checkIntervalSeconds", "startInFlight", "startsInFlight", "maxConcurrentRuns", "breaker", "budget",
+        ], required: ["enabled", "checkIntervalSeconds", "startInFlight", "startsInFlight", "maxConcurrentRuns", "rearms", "breaker", "budget",
                       "lastDecision", "historyLimit", "count", "starts"]),
 
         "TemplateVariable": object([

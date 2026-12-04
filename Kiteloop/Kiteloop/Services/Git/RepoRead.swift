@@ -44,12 +44,14 @@ enum RepoRead {
     struct Grant: Sendable, Equatable {
         /// The project as the operator knows it — its directory's own name.
         let projectName: String
-        /// The canonical root. The only directory anything under this grant reads.
+        /// The canonical folder the project works in — for a named project
+        /// (ADR-0006) the folder, not its state. The only directory anything
+        /// under this grant reads.
         let projectPath: String
 
         init(projectName: String, projectPath: String) {
             self.projectName = projectName
-            self.projectPath = KiteloopProject.canonicalPath(projectPath)
+            self.projectPath = KiteloopProject.canonicalPath(ProjectFolder.working(projectPath))
         }
 
         var root: URL { URL(fileURLWithPath: projectPath) }

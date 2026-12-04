@@ -168,8 +168,11 @@ final class CoordinatorBlockedTriage {
     private func signals(forProject entry: ControlSessionRegistry.Entry,
                          name: String) async -> (signals: [BlockedTriage.Signals],
                                                  untriaged: Int) {
+        // A blocked job is left to a person: retrying it would start its command
+        // again, and that command may be hours long — one that failed its verify
+        // was relaunched this way and had to be cancelled.
         let blocked = (entry.session.backlogViewModel.backlogFile?.sections ?? [])
-            .flatMap(\.items).filter { $0.status == .blocked }
+            .flatMap(\.items).filter { $0.status == .blocked && $0.flow != .job }
         let shown = Self.window(over: blocked, maxItemsPerPass: max(0, maxItemsPerPass),
                                 after: cursors[entry.projectKey])
         let untriaged = blocked.count - shown.count
@@ -252,7 +255,7 @@ final class CoordinatorBlockedTriage {
     static func branchHasCommits(root: URL, itemID: String) async -> Bool? {
         let verdict = await RunWorkEvidence.inspect(
             projectRoot: root,
-            branch: WorktreeSession.branchName(for: itemID),
+            branch: WorktreeSession.branchName(for: itemID, projectRoot: root),
             isolated: true
         )
         switch verdict {

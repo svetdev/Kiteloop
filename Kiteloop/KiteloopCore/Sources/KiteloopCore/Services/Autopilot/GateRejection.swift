@@ -64,8 +64,8 @@ package enum GateRejection {
     /// `refs/heads/`, so the next pickup's unconditional `git branch -D`
     /// (`WorktreeSession.startRefusal`, via `WorktreeManager.removeWorktree
     /// (keepBranch: false)`) never touches it.
-    package static func ref(itemID: String) -> String {
-        "refs/kiteloop/rejected/\(itemID)"
+    package static func ref(itemID: String, projectRoot: URL?) -> String {
+        "\(ProjectFolder.refNamespace(projectRoot: projectRoot))/rejected/\(itemID)"
     }
 
     /// Where a project's rejection log lives.

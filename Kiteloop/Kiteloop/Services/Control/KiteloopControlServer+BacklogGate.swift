@@ -64,7 +64,7 @@ extension KiteloopControlServer {
         }
         let manager = WorktreeManager(projectRoot: entry.session.project.rootURL)
         let unmerged = await manager.hasUnmergedCommits(for: itemId, base: entry.autopilot.baseBranch)
-        switch verdict(unmergedBranch: unmerged ? WorktreeSession.branchName(for: itemId) : nil) {
+        switch verdict(unmergedBranch: unmerged ? WorktreeSession.branchName(for: itemId, projectRoot: entry.session.project.rootURL) : nil) {
         case .refused(let status, let why):
             return .error(why, status: status)
         case .allowed(let note):
@@ -110,7 +110,7 @@ extension KiteloopControlServer {
 
     private func landDoneItem(entry: ControlSessionRegistry.Entry, item: BacklogItem) async -> HTTPServer.Response {
         let plan = Self.mergeVerify(autopilot: entry.autopilot, item: item)
-        var payload: [String: Any] = ["item": item.id, "branch": WorktreeSession.branchName(for: item.id),
+        var payload: [String: Any] = ["item": item.id, "branch": WorktreeSession.branchName(for: item.id, projectRoot: entry.session.project.rootURL),
                                       "status": BacklogItemStatus.done.rawValue]
         let outcome = await entry.session.backlogViewModel.landDoneItem(
             itemID: item.id, verify: plan,
@@ -161,7 +161,7 @@ extension KiteloopControlServer {
             payload["status"] = BacklogItemStatus.ready.rawValue
             return .json(payload)
         }
-        payload["branch"] = WorktreeSession.branchName(for: itemId)
+        payload["branch"] = WorktreeSession.branchName(for: itemId, projectRoot: entry.session.project.rootURL)
         let answer = await approvalAnswer(entry: entry, item: item)
         payload.merge(answer.fields) { _, new in new }
         return .json(payload, status: answer.status)

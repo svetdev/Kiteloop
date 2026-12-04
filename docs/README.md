@@ -43,3 +43,4 @@ implementing file is cited.
 - [adr/0003-run-sandboxing.md](adr/0003-run-sandboxing.md) — run sandboxing: what enforcement below the prompt is worth building
 - [adr/0004-parallel-disjoint-runs.md](adr/0004-parallel-disjoint-runs.md) — parallel disjoint runs (proposed; no enforcement code shipped)
 - [adr/0005-multi-repository-items.md](adr/0005-multi-repository-items.md) — one item across several repositories, one gate (proposed; no code shipped)
+- [adr/0006-several-projects-in-one-folder.md](adr/0006-several-projects-in-one-folder.md) — a second project over the same folder: its own state, the folder's files and git

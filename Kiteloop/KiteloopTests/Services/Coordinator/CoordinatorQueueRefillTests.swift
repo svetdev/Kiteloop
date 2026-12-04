@@ -70,13 +70,14 @@ final class CoordinatorQueueRefillTests: XCTestCase {
     """
 
     /// Grounded — every path it names is real — but its `verify:` holds the
-    /// backlog line's own field separator, which is the one Definition-of-Ready
+    /// backlog line's own field separator inside quotes, where it cannot be
+    /// closed up the way an unquoted one is, which is the one Definition-of-Ready
     /// clause a drafted item can still fail (`Draft.parse` drops anything
     /// missing a What, How, Validation, verify or size before the gate sees it).
     /// So it isolates a self-check refusal from a grounding one.
     private let unreadyDraft = """
     {"id":"spaced-pipe","title":"Print how many open items the backlog holds",
-     "size":"S","verify":"/bin/echo ok | /bin/echo done",
+     "size":"S","verify":"/bin/echo 'ok | done'",
      "what":"The `BACKLOG.md` file gains a printed count of its open items.",
      "how":"Read `BACKLOG.md` and print the count.",
      "validation":["The count is printed"],
@@ -87,7 +88,7 @@ final class CoordinatorQueueRefillTests: XCTestCase {
     /// would truncate.
     private let doublyRefusedDraft = """
     {"id":"phantom-and-pipe","title":"Repair the phantom reporter",
-     "size":"S","verify":"/bin/echo ok | /bin/echo done",
+     "size":"S","verify":"/bin/echo 'ok | done'",
      "what":"Fix `Services/NotAFileInThisRepo.swift` so it stops throwing.",
      "how":"Open `Services/NotAFileInThisRepo.swift` and correct the guard.",
      "validation":["It stops throwing"],

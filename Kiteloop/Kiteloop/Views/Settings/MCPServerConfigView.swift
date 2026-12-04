@@ -95,7 +95,7 @@ struct MCPServerConfigView: View {
     }
 
     private var settingsURL: URL {
-        URL(fileURLWithPath: projectPath).appending(path: ".claude/settings.json")
+        ProjectFolder.working(URL(fileURLWithPath: projectPath)).appending(path: ".claude/settings.json")
     }
 
     private func loadServers() {
@@ -252,7 +252,7 @@ struct MCPServerConfigView: View {
             saveError = "Not saved — \(why)"
             return
         }
-        let claudeDir = URL(fileURLWithPath: projectPath).appending(path: ".claude")
+        let claudeDir = ProjectFolder.working(URL(fileURLWithPath: projectPath)).appending(path: ".claude")
         try? FileManager.default.createDirectory(at: claudeDir, withIntermediateDirectories: true)
         do {
             let data = try JSONSerialization.data(withJSONObject: Self.merged(servers: mcpServers, into: existing),

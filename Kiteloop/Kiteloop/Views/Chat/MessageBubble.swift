@@ -64,9 +64,7 @@ struct MessageBubble: View {
                         }
                     }
                 } else if case .human = message.sender {
-                    Text(text)
-                        .font(.body)
-                        .textSelection(.enabled)
+                    FoldedPromptText(text: text, font: .body)
                         .padding(10)
                         .background(KiteloopTokens.Bubble.human)
                         .cornerRadius(KiteloopTokens.Radius.lg)

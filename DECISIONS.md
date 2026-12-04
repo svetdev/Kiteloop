@@ -563,3 +563,73 @@ Entry format:
 **Why:** The file sits in the project, where every agent can read it and a commit can pick it up. Treating every env value as a secret, as the app-wide servers do, would blank settings a person wrote into a shared file on purpose. Stripping secret-looking variables from an agent's environment was considered and declined: a name pattern removes what agents need and misses what is named plainly.
 **Evidence:** `AgentMCPSecrets` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Settings/AgentMCPSecrets.swift`), `ClaudeCodeCLIRuntime.writeAgentMCPConfig`, `ProjectSession.keepMCPSecrets`. The session's agent can still read its own server's key, because the server process is handed it; a key already committed stays in the repository's history.
 **Status:** holds
+
+## [2026-11-29] A reviewer that cannot use tools is handed the evidence, never told where it is
+**Kind:** rule
+**What:** When an autopilot reviewer's runtime cannot use tools (Copilot, Ollama — `RuntimeKind.canUseTools`), its prompt carries the run's diff, the item's detail file, the files its verify and Validation name and the verify Kiteloop ran, cut to `ToollessReviewEvidence.defaultBudget` characters with the cut named on a `truncated:` line, and every instruction to read the tree or run a command is reworded. A tool-capable reviewer's prompt is unchanged.
+**Why:** The ordinary prompt only says where the branch is checked out. A runtime with no tools cannot read it, so its verdict was about a diff it never saw, and under the `land` autonomy that verdict merges. The budget is a constant because the bridge does not report the model's input limit.
+**Evidence:** `copilot-bridge-extension/README.md` (Limits); `BacklogAutopilot.toollessReviewerNodePrompt`, `ToollessReviewEvidence`.
+**Status:** holds
+
+## [2026-11-29] An outcome's judged status moves only by a person's approval; a computed one is read off its evidence
+**Kind:** decision
+**What:** A hypothesis's or deliverable's status changes only through `POST /v1/outcomes/proposals` and an approval, which is a human gate; `PATCH /v1/outcomes` naming `status` is 409. A test case's and a metric's status is computed on every read and never stored. A metric is `stalled` after 3 equal readings in a row, `regressed` when its latest reading is worse than the best one before it, `start` included, and a guard is only ever `onTrack` or `regressed`. A hypothesis's `positiveWhen` is fixed once it leaves `open`.
+**Why:** An agent that could set "supported" or "shipped" would be grading its own work; a number that is only ever written can only be read one way. A three-reading window is the smallest that tells holding from noise; measuring a fall from the best reading rather than the last one keeps a metric that gave back half its gain from reading as on track.
+**Evidence:** `OutcomeStatus`, `OutcomeShape`, `OutcomeProposals` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Outcomes/`); `OutcomeStatusTests`, `OutcomeBookTests`.
+**Status:** holds
+
+## [2026-11-29] The review gate that lands a run lands its outcome proposals
+**Kind:** decision
+**What:** Outcome proposals an agent files with `set_outcome` carry the run they came from. When that run lands through the review gate on its own — `done` with `approveReviewPassedRuns` on — they are approved, recorded as `by: "review gate"` with the run id; when it is blocked or cancelled they are rejected with the reason; any other ending leaves them for a person. The reviewer is handed them beside the diff and told an unsupported one is blocking.
+**Why:** A project that already lets the gate merge code without a person has made that call for the work; a status claim about the same work is no larger a step, and leaving it pending would let the outcome lag the code it describes. Where a person approves runs, they approve the claims too. A proposal from a run that failed rests on work that did not land.
+**Evidence:** `OutcomeRunSettlement`, `OutcomeBook.settle`, `OutcomeAgentTools.reviewBlock` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Outcomes/`); `BacklogAutopilot.settleOutcomeProposals`; `OutcomeRunToolsTests`.
+**Status:** holds
+
+## [2026-11-30] A job runs only what is committed, and an agent cannot start one
+**Kind:** rule
+**What:** A `flow:job` item's command is read from its detail file as committed on the checked-out branch, never the working copy. An agent may propose a job item, but it is always filed as a draft, and starting one by hand (`POST /v1/jobs/start`) is a human gate; only a project at Land autonomy starts a ready job unattended.
+**Why:** A job runs an arbitrary shell command for hours with nobody watching. Reading the committed file means what runs is what could be reviewed, not an edit an agent's run made a minute earlier, and an agent able to file and start its own job would be approving its own unattended command.
+**Evidence:** `JobRepository.committedSpec(detail:)`; `JobRoute.answersForThePerson`; the draft gate in `CoordinatorQueueRefill.gate`; `JobRunnerTests.testTheCommandIsTheCommittedOneNotAnEditSince`.
+**Status:** holds
+
+## [2026-11-30] A project runs one long job and one short job, classed by timeout
+**Kind:** decision
+**What:** A `flow:job` item is short when its committed `timeout:` is at or under the project's `shortJobMaxMinutes` (default 30); with no timeout, or a longer one, it is long. A project runs at most one of each at a time; two of a kind queue. The class is fixed at the start and recorded in the job's state file, so a limit changed mid-run moves no running job. `shortJobMaxMinutes: 0` is one job at a time. Two jobs' verifies may run side by side, but their commits go through one queue.
+**Why:** With one job per project, a five-minute probe waited behind a lint pass of more than an hour. The timeout is the one thing a job's author already states about its length, and a job with none is taken at its worst. Two long passes at once would contend for the same disk and CPU the slot limit exists to protect; two commits at once race for the repository's index.
+**Evidence:** `JobSlots`, `JobLandingQueue` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Autopilot/Jobs/JobSlots.swift`); `JobRunner.launch`; `JobSlotsTests`; `JobRunnerTests.testALongAndAShortJobRunTogetherAndASecondOfAKindWaits`.
+**Status:** holds
+
+## [2026-11-30] A named project's root is a state folder inside the folder it works in
+**Kind:** decision
+**What:** A second project over a folder lives at `<folder>/.kiteloop/projects/<name>`; that path is its identity and holds its whole state, and `ProjectFolder.working` maps exactly that path to the folder at every child-process start (the subprocess seam, the agent CLI, jobs, the verify shell) and for the folder's own files. Its branches and refs are `kiteloop-<name>/…`.
+**Why:** About 440 production references key a project by its path and about 60 rebuild one from a path. A distinct real path keeps every ledger, the Portfolio and the control API apart with no change, and a site that was missed sees an empty folder rather than the other project's state; a `path#name` id threaded through every service would have leaked silently wherever it was missed.
+**Evidence:** `docs/adr/0006-several-projects-in-one-folder.md`; `ProjectFolder` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Foundation/ProjectFolder.swift`); `ProjectFolderTests`; `KiteloopControlServerProjectsOpenTests.testANameOpensASecondProjectOverTheSameFolder`.
+**Status:** holds
+
+## [2026-12-01] Files locked by agreement wait for a person through `approvalPaths`, not the retired `protectedPaths`
+**Kind:** decision
+**What:** A project's `approvalPaths` (default `["**/PREREG*.md"]`) are globs whose change keeps a review-passed run at the approval gate even when the project approves its own runs; nothing is refused. A new key rather than the retired `protectedPaths`, which refused runs unless an item claimed the path with `touches:`.
+**Why:** With `approveReviewPassedRuns` on, two edits to locked pre-registrations merged with nobody involved. A reviewer can pass such an edit on its merits and still be wrong to. Reusing the old key would let a stored empty list from the old setting switch the new default off.
+**Evidence:** `ApprovalPaths` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Autopilot/ApprovalPaths.swift`); `BacklogAutopilot.gateMayClearItself`; `ApprovalPathsTests`.
+**Status:** holds
+
+## [2026-12-01] Kiteloop's run notes are set aside around a merge, not committed
+**Kind:** decision
+**What:** When a merge's branch changes a backlog file that holds Kiteloop's own uncommitted edits, and only backlog files are in the way, the edits are kept, the files restored to `HEAD`, the merge run, and the edits merged back three ways (a union for a detail file). Anything else dirty in the way still refuses the merge.
+**Why:** The refusal ("working tree not clean") was cleared by hand, again and again over a three-day unattended run, by exactly this sequence. Committing the notes instead moved the problem to a merge conflict, because the branch edits the same detail file.
+**Evidence:** `BacklogNotesAside` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/BacklogNotesAside.swift`); `WorktreeManager.setAsideBacklogNotes`; `BacklogNotesAsideTests`.
+**Status:** holds
+
+## [2026-12-01] A job whose last run failed is never started again automatically with the same command
+**Kind:** rule
+**What:** The autopilot does not start a job whose last run failed, timed out, was lost or was cancelled while its `run:` is the command that ran; a person may, and a changed command is a new job. Blocked-item triage skips jobs, and a failed job's item found `active` is blocked again.
+**Why:** A 1.4-hour job whose verify failed was started again on a project reload and had to be cancelled; the same command fails the same way, and its cost is hours, not a retry.
+**Evidence:** `JobSupervision.mayStartOnItsOwn`; `JobRunner.reblockFinishedFailures`; `CoordinatorBlockedTriage.signals`; `JobSupervisionTests`.
+**Status:** holds
+
+## [2026-12-01] The scheduler's loop is rebuilt by a watchdog, not trusted to stay alive
+**Kind:** finding
+**What:** After relaunches the run scheduler was seen switched on with ready items and no new decision until scheduling was switched off and on. The cause was not found: the scheduler's info lines are not kept by the unified log. A watchdog now rebuilds the loop when it has not looked for two check intervals with no run of its own really running, frees slots no run backs, logs at error level and counts it in `rearms`.
+**Why:** Switching off and on did nothing but rebuild the loop, so rebuilding it is the fix that is known to work; the error line and the count are what will find the cause next time.
+**Evidence:** `SchedulerWatchdog`; `CoordinatorRunScheduler.rearmIfDeaf`; `~/.kiteloop/coordinator-starts.jsonl` shows a 34-minute gap after the 2026-11-30 07:52Z launch.
+**Status:** holds

@@ -795,13 +795,13 @@ final class WorktreeSessionTests: XCTestCase {
     /// Teardown, the merge and the run result all have to name the same ref, so
     /// the prefix lives in one place.
     func testBranchNameCarriesTheKiteloopPrefix() {
-        XCTAssertEqual(WorktreeSession.branchName(for: "ui-branch-link"), "kiteloop/ui-branch-link")
+        XCTAssertEqual(WorktreeSession.branchName(for: "ui-branch-link", projectRoot: nil), "kiteloop/ui-branch-link")
     }
 
     /// The name `branchName` produces is the one the history UI knows how to
     /// strip back down for display.
     func testBranchNameRoundTripsThroughBranchLink() {
-        let branch = WorktreeSession.branchName(for: "refactor-worktree-lifecycle")
+        let branch = WorktreeSession.branchName(for: "refactor-worktree-lifecycle", projectRoot: nil)
         let link = BacklogAutopilot.branchLink(
             branch: branch, projectRoot: nil, worktreeExists: { _ in false }
         )

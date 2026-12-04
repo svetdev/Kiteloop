@@ -113,4 +113,45 @@ final class SpendLedgerTests: XCTestCase {
     func testBasisIsMixedOtherwise() {
         XCTAssertEqual(breakdown([row(1), row(2, basis: .tokenEquivalent)], by: .agent).basis, .mixed)
     }
+
+    // MARK: - Copilot requests
+
+    func testACopilotRequestIsWrittenWithItsModelAndNoDollarFigure() throws {
+        let url = try makeTemporaryDirectory().appending(path: "spend-ledger.jsonl")
+        let request = SpendRow.copilotRequest(at: now, source: .autopilot, project: "/p/a",
+                                              agent: "astra", model: "gpt-4.1")
+        SpendLedger(url: url).append(request)
+
+        let read = try XCTUnwrap(SpendLedger(url: url).rows().first)
+        XCTAssertEqual(read, request)
+        XCTAssertEqual(read.basis, .copilotRequest)
+        XCTAssertEqual(read.model, "gpt-4.1")
+        XCTAssertEqual(read.costUSD, 0)
+        let line = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(line.contains(#""basis":"copilot-request""#), line)
+    }
+
+    func testCopilotRequestsAreCountedBesideTheDollarsNotIntoThem() {
+        let rows = [row(1.5, agent: "dev"),
+                    SpendRow.copilotRequest(at: now, source: .autopilot, project: "/p/a", agent: "astra", model: "gpt-4.1"),
+                    SpendRow.copilotRequest(at: now, source: .chat, project: "/p/a", agent: "astra", model: "gpt-4.1"),
+                    SpendRow.copilotRequest(at: now, source: .chat, project: "/p/a", agent: "dev", model: "gpt-4o")]
+        let result = breakdown(rows, by: .agent)
+
+        XCTAssertEqual(result.totalUSD, 1.5)
+        XCTAssertEqual(result.copilotRequests, 3)
+        let dev = result.rows.first { $0.key == "dev" }
+        XCTAssertEqual(dev?.count, 1, "a request is not a priced row")
+        XCTAssertEqual(dev?.copilotRequests, 1)
+        let astra = result.rows.first { $0.key == "astra" }
+        XCTAssertEqual(astra?.costUSD, 0)
+        XCTAssertEqual(astra?.count, 0)
+        XCTAssertEqual(astra?.copilotRequests, 2)
+    }
+
+    func testACopilotRequestHasNoSayInTheBasis() {
+        let request = SpendRow.copilotRequest(at: now, source: .chat, project: nil, agent: nil, model: nil)
+        XCTAssertEqual(breakdown([row(1, basis: .tokenEquivalent), request], by: .agent).basis, .tokenEquivalent)
+        XCTAssertEqual(breakdown([request], by: .agent).basis, .usd)
+    }
 }

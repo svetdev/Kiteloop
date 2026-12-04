@@ -59,8 +59,11 @@ package enum SubprocessOutput {
         environment: [String: String]? = nil,
         mergeStandardError: Bool = false
     ) throws -> Result {
-        try runner.run(executable: executable, arguments: arguments, directory: directory,
-                       environment: environment, mergeStandardError: mergeStandardError)
+        // A named project's root is its state, not its files (ADR-0006): a
+        // child pointed at one runs in the folder it belongs to.
+        try runner.run(executable: executable, arguments: ProjectFolder.working(arguments: arguments),
+                       directory: directory.map(ProjectFolder.working), environment: environment,
+                       mergeStandardError: mergeStandardError)
     }
 
     /// Runs `/usr/bin/git` with `arguments` and reports its exit status and
@@ -136,7 +139,8 @@ package enum SubprocessOutput {
         timeout: TimeInterval,
         discardStandardError: Bool = false
     ) -> (status: Int32, output: String, timedOut: Bool) {
-        runner.runWithDeadline(executable: executable, arguments: arguments, directory: directory,
+        runner.runWithDeadline(executable: executable, arguments: ProjectFolder.working(arguments: arguments),
+                               directory: directory.map(ProjectFolder.working),
                                environment: environment, timeout: timeout,
                                discardStandardError: discardStandardError)
     }

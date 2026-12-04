@@ -46,7 +46,7 @@ final class BacklogAutopilotRescueRunTests: XCTestCase {
         git(["add", "."], in: repo)
         git(["commit", "-m", "init"], in: repo)
 
-        git(["checkout", "-b", WorktreeSession.branchName(for: itemID)], in: repo)
+        git(["checkout", "-b", WorktreeSession.branchName(for: itemID, projectRoot: nil)], in: repo)
         try "item-version".write(to: repo.appending(path: "README.md"), atomically: true, encoding: .utf8)
         git(["commit", "-am", "the item's own change"], in: repo)
 

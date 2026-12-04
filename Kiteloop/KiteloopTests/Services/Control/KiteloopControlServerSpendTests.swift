@@ -44,6 +44,24 @@ final class KiteloopControlServerSpendTests: XCTestCase {
         XCTAssertEqual(rows.map { $0["count"] as? Int }, [2, 1])
     }
 
+    func testCopilotRequestsAreCountedBesideTheDollarsByTheModelThatAnswered() async throws {
+        let now = Date()
+        ledger.append(SpendRow(at: now, source: .autopilot, project: "/p/a", model: "opus", costUSD: 2, basis: .usd))
+        ledger.append(.copilotRequest(at: now, source: .autopilot, project: "/p/a", agent: "astra", model: "gpt-4.1"))
+        ledger.append(.copilotRequest(at: now, source: .chat, project: "/p/a", agent: "astra", model: "gpt-4.1"))
+
+        let body = json(await get(["by": "model", "days": "1"]))
+
+        XCTAssertEqual(body["totalUSD"] as? Double, 2, "a request adds nothing to the dollars")
+        XCTAssertEqual(body["basis"] as? String, "usd", "a request has no say in the basis")
+        XCTAssertEqual(body["copilotRequests"] as? Int, 2)
+        let rows = try XCTUnwrap(body["rows"] as? [[String: Any]])
+        let copilot = try XCTUnwrap(rows.first { $0["key"] as? String == "gpt-4.1" })
+        XCTAssertEqual(copilot["copilotRequests"] as? Int, 2)
+        XCTAssertEqual(copilot["count"] as? Int, 0)
+        XCTAssertEqual(copilot["costUSD"] as? Double, 0)
+    }
+
     func testAGroupingNobodyKnowsIs400() async {
         let unknown = await get(["by": "bogus"])
         let missing = await get([:])

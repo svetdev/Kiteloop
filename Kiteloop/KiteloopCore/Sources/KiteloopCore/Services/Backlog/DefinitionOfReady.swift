@@ -81,6 +81,13 @@ package enum DefinitionOfReady {
         /// dependency, because "wait for one of these three" is not a thing an
         /// item can say.
         case dependency
+        /// A `flow:job` item whose detail frontmatter has no `run:` command.
+        case jobCommand
+        /// A detail whose frontmatter gives a job's `run:` on a line with no
+        /// `flow:job`: it would run as an agent item, the worker asked to do
+        /// by hand what the command was meant to — an agent-filed job draft
+        /// came out this way.
+        case jobFlow
     }
 
     /// The rest of the backlog, as the dependency clause has to see it.
@@ -214,29 +221,10 @@ package enum DefinitionOfReady {
             reasons.append(reason)
         }
 
-        if let detail {
-            if isBlank(detail.what) { fail(.what, "detail file has no What section") }
-            if isBlank(detail.approach) { fail(.how, "detail file has no How section") }
-            if !detail.acceptanceCriteria.contains(where: { !isBlank($0) }) {
-                fail(.validation, "detail file has no Validation criteria")
-            }
-        } else if !isGroomedInline(item) {
-            fail(.detail, "no groomed detail file — write backlog/\(item.id).md with What/How/Validation")
-        }
-
-        if !isVerifyMet(item: item, detail: detail, verifyMapCoversEveryPath: verifyMapCoversEveryPath) {
-            fail(.verify, "no verify: command — nothing objective for the run to pass")
-        }
-        for (requirement, reason) in separatorFailures(item) { fail(requirement, reason) }
-
-        switch effectiveSize(item: item, detail: detail) {
-        case nil:
-            fail(.size, "no size set — autopilot runs XS/S/M")
-        case let size? where size.isTooLargeForAutopilot:
-            fail(.sizeTooLarge, "size \(size.rawValue) is too large for autopilot — break it down first")
-        default:
-            break
-        }
+        let written = item.flow == .job
+            ? jobFailures(item: item, detail: detail)
+            : taskFailures(item: item, detail: detail, verifyMapCoversEveryPath: verifyMapCoversEveryPath)
+        for (requirement, reason) in written { fail(requirement, reason) }
 
         if item.flow == .qa, let reason = qaProfileReason(qaProfile) { fail(.qaProfile, reason) }
 
@@ -248,6 +236,62 @@ package enum DefinitionOfReady {
         }
 
         return Verdict(unmet: unmet, reasons: reasons)
+    }
+
+    /// The clauses an agent's item is groomed against, in `Requirement` order:
+    /// a detail file with What, How and Validation, a verify, a line that
+    /// carries its fields, and a size an unattended run takes.
+    static func taskFailures(item: BacklogItem, detail: BacklogItemDetail?,
+                             verifyMapCoversEveryPath: Bool) -> [(Requirement, String)] {
+        var failures = groomingFailures(item: item, detail: detail)
+        if !isVerifyMet(item: item, detail: detail, verifyMapCoversEveryPath: verifyMapCoversEveryPath) {
+            failures.append((.verify, "no verify: command — nothing objective for the run to pass"))
+        }
+        failures += separatorFailures(item)
+        switch effectiveSize(item: item, detail: detail) {
+        case nil:
+            failures.append((.size, "no size set — autopilot runs XS/S/M"))
+        case let size? where size.isTooLargeForAutopilot:
+            failures.append((.sizeTooLarge, "size \(size.rawValue) is too large for autopilot — break it down first"))
+        default:
+            break
+        }
+        if detail?.job != nil {
+            failures.append((.jobFlow, "the detail gives a job's `run:` but the line has no `flow:job` — add `flow:job` to the line, or it runs as an agent item"))
+        }
+        return failures
+    }
+
+    /// The detail file and its What, How and Validation sections.
+    private static func groomingFailures(item: BacklogItem, detail: BacklogItemDetail?) -> [(Requirement, String)] {
+        guard let detail else {
+            return isGroomedInline(item) ? []
+                : [(.detail, "no groomed detail file — write backlog/\(item.id).md with What/How/Validation")]
+        }
+        var failures: [(Requirement, String)] = []
+        if isBlank(detail.what) { failures.append((.what, "detail file has no What section")) }
+        if isBlank(detail.approach) { failures.append((.how, "detail file has no How section")) }
+        if !detail.acceptanceCriteria.contains(where: { !isBlank($0) }) {
+            failures.append((.validation, "detail file has no Validation criteria"))
+        }
+        return failures
+    }
+
+    /// The clauses a `flow:job` item is groomed against: a detail file whose
+    /// frontmatter has the `run:` command. Nothing else — no agent reads a How
+    /// or works to a Validation, the exit status is the objective check, a
+    /// `verify:` is run after it when the item has one, and a size measures an
+    /// agent's work, which a job has none of.
+    static func jobFailures(item: BacklogItem, detail: BacklogItemDetail?) -> [(Requirement, String)] {
+        let written: [(Requirement, String)]
+        if detail == nil {
+            written = [(.detail, "no detail file — write backlog/\(item.id).md with `run:` in its frontmatter")]
+        } else if detail?.job == nil {
+            written = [(.jobCommand, "a job item's detail file has no `run:` in its frontmatter — nothing to run")]
+        } else {
+            written = []
+        }
+        return written + separatorFailures(item)
     }
 
     /// The same judgement with the `repos:` clause judged too (ADR-0005):
@@ -288,7 +332,8 @@ package enum DefinitionOfReady {
         if verifyHoldsFieldSeparator(item) {
             failures.append((.verifySeparator,
                  "verify: contains the field separator \"\(fieldSeparator)\" — write the pipe "
-                 + "unspaced (`a|b`), or the line splits there and a shorter command runs"))
+                 + "unspaced (`a|b`), or the line splits there and a shorter command runs"
+                 + " — inside quotes (a regex alternative, say) write it as `[|]`"))
         }
         if titleHoldsFieldSeparator(item) {
             failures.append((.titleSeparator,
@@ -351,6 +396,37 @@ package enum DefinitionOfReady {
     /// because the parser has none — it splits on the literal — but the same
     /// three characters, and changing either without the other is the bug.
     package static let fieldSeparator = " | "
+
+    /// `command` with every spaced shell pipe outside quotes closed up:
+    /// `a | b` becomes `a|b`, which the shell runs the same and the backlog
+    /// line can hold. A `" | "` inside single or double quotes is left alone —
+    /// there the spaces are part of the argument (a regex alternative, say) —
+    /// and `spacedPipeAdvice` says what to do about it.
+    package static func closingSpacedPipes(_ command: String) -> String {
+        var out = ""
+        var quote: Character?
+        var index = command.startIndex
+        while index < command.endIndex {
+            let char = command[index]
+            if quote == nil, command[index...].hasPrefix(fieldSeparator) {
+                out.append("|")
+                index = command.index(index, offsetBy: fieldSeparator.count)
+                continue
+            }
+            if char == "'" || char == "\"" {
+                if quote == nil { quote = char } else if quote == char { quote = nil }
+            }
+            out.append(char)
+            index = command.index(after: index)
+        }
+        return out
+    }
+
+    /// What to do about a `" | "` that `closingSpacedPipes` could not close —
+    /// one inside quotes.
+    package static let spacedPipeAdvice = "a pipe outside quotes is closed up for you (`a | b` → `a|b`); "
+        + "this one is inside quotes, so write it as `[|]` in a regex, drop the spaces, "
+        + "or move the command into a script"
 
     /// Whether the item line's own `verify:` is written with a spaced shell
     /// pipe, which *is* the field separator.

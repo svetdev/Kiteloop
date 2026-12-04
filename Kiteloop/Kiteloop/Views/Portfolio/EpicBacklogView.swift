@@ -18,6 +18,9 @@ struct EpicBacklogView: View {
     /// This project's autopilot, for the actions the detail view offers: run,
     /// cancel, and the approval gate. Optional for the same reason.
     var autopilot: BacklogAutopilot?
+    /// This project's job runner, for a `flow:job` item's strip: its run,
+    /// its log tail, and Start and Cancel. Optional for the same reason.
+    var jobRunner: JobRunner?
     /// Where a human release of the retry ceiling is written. Defaulted to the
     /// app-wide ledger so tests can point it somewhere disposable.
     var groomingLedger: GroomingLedger = .shared
@@ -684,13 +687,22 @@ struct EpicBacklogView: View {
 
     // MARK: - Item row
 
+    /// A job item's running time, log tail and Start/Cancel, under its row.
+    @ViewBuilder
+    private func jobStrip(_ item: BacklogItem) -> some View {
+        if item.flow == .job, let jobRunner { JobItemStrip(item: item, runner: jobRunner) }
+    }
+
     @ViewBuilder
     private func itemRow(_ item: BacklogItem, isRetired: Bool,
                          neighbours: (previous: String?, next: String?)) -> some View {
         if editingItemID == item.id {
             itemRenameField(item)
         } else {
-            itemRowContent(item, isRetired: isRetired)
+            VStack(alignment: .leading, spacing: 0) {
+                itemRowContent(item, isRetired: isRetired)
+                jobStrip(item)
+            }
                 .contextMenu {
                     Button("Rename Item…") {
                         itemTitleDraft = item.title

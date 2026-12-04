@@ -81,15 +81,22 @@ package actor RunTranscriptStore {
         package let agentID: String
         package let recordedAt: Date
         package let message: Message
+        /// The model that answered, when the runtime said — for a Copilot
+        /// bridge turn, the model its `done` frame named, which an agent on
+        /// plain `copilot` does not choose. Nil in records written before the
+        /// field existed, and whenever no model was reported.
+        package let model: String?
     
         /// The memberwise init, spelled out: a `package` type's synthesised one is
         /// internal to the package, and the app constructs this.
-        package init(executionID: String, role: String, agentID: String, recordedAt: Date, message: Message) {
+        package init(executionID: String, role: String, agentID: String, recordedAt: Date, message: Message,
+                     model: String? = nil) {
             self.executionID = executionID
             self.role = role
             self.agentID = agentID
             self.recordedAt = recordedAt
             self.message = message
+            self.model = model
         }
     }
 
@@ -213,7 +220,8 @@ package actor RunTranscriptStore {
                 role: record.role,
                 agentID: record.agentID,
                 recordedAt: record.recordedAt,
-                message: message
+                message: message,
+                model: record.model
             )
             guard let line = try? encoder.encode(bounded) else { continue }
             payload.append(line)
