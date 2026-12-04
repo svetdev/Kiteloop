@@ -77,7 +77,7 @@ package struct QueueHealth: Sendable, Equatable {
         /// Which clause an unmet Definition-of-Ready requirement belongs to.
         package init(_ requirement: DefinitionOfReady.Requirement) {
             switch requirement {
-            case .detail, .what, .how, .validation, .jobCommand: self = .notGroomed
+            case .detail, .what, .how, .validation, .jobCommand, .jobFlow: self = .notGroomed
             case .verify: self = .noVerify
             case .verifySeparator, .titleSeparator: self = .malformedLine
             case .size: self = .unsized

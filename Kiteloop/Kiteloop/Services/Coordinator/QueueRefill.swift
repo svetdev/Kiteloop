@@ -896,13 +896,20 @@ enum QueueRefill {
 
         /// The drafter's JSON. Anything missing a field the Definition-of-Ready
         /// needs is dropped here rather than filed and refused later — a
-        /// half-drafted item is a bad draft, not a backlog entry.
+        /// half-drafted item is a bad draft, not a backlog entry. What each
+        /// dropped one lacked is `parseAll`'s to say.
         static func parse(_ text: String) -> [Draft] {
+            parseAll(text).filter(\.problems.isEmpty).map(\.draft)
+        }
+
+        /// Every draft in the drafter's JSON, each with what keeps it from
+        /// being written down (`problems`) — empty for a writable one.
+        static func parseAll(_ text: String) -> [(draft: Draft, problems: [String])] {
             guard let json = RunQualityJudge.firstJSONObject(in: text),
                   let data = json.data(using: .utf8),
                   let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let raw = obj["items"] as? [Any] else { return [] }
-            return raw.compactMap { ($0 as? [String: Any]).map(draft(from:)) }.filter(isWritable)
+            return raw.compactMap { ($0 as? [String: Any]).map(draft(from:)) }.map { ($0, problems($0)) }
         }
 
         private static func draft(from entry: [String: Any]) -> Draft {
@@ -914,8 +921,10 @@ enum QueueRefill {
                     ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
                 }.filter { !$0.isEmpty }
             }
+            // A spaced pipe outside quotes is closed up: the shell runs it the
+            // same, and the line's field separator is `" | "`.
             var draft = Draft(id: slug(string("id")), title: string("title"), size: string("size"),
-                              verify: string("verify"), what: string("what"),
+                              verify: DefinitionOfReady.closingSpacedPipes(string("verify")), what: string("what"),
                               how: string("how"), validation: list("validation"),
                               outOfScope: list("outOfScope"),
                               epic: string("epic").isEmpty ? nil : string("epic"),
@@ -935,15 +944,28 @@ enum QueueRefill {
         ///
         /// A job draft asks only for its What and its `run:`: no agent reads a
         /// How or works to a Validation, and a size measures an agent's work.
-        static func isWritable(_ draft: Draft) -> Bool {
-            guard !draft.id.isEmpty, !draft.title.isEmpty,
-                  !draft.title.contains(where: \.isNewline),
-                  !draft.verify.contains(where: \.isNewline),
-                  !draft.what.isEmpty else { return false }
-            if draft.job != nil { return true }
-            guard !draft.verify.isEmpty, !draft.how.isEmpty, !draft.validation.isEmpty,
-                  let size = ItemSize(rawValue: draft.size.uppercased()) else { return false }
-            return !size.isTooLargeForAutopilot
+        static func isWritable(_ draft: Draft) -> Bool { problems(draft).isEmpty }
+
+        /// What keeps `draft` from being written down, one phrase each — "no
+        /// How section", "no Validation criteria" — so a refusal names the
+        /// section instead of dropping the draft without a word.
+        static func problems(_ draft: Draft) -> [String] {
+            let line: [(Bool, String)] = [
+                (draft.id.isEmpty, "no id"),
+                (draft.title.isEmpty, "no title"),
+                (draft.title.contains(where: \.isNewline), "a title spanning lines"),
+                (draft.verify.contains(where: \.isNewline), "a verify spanning lines"),
+                (draft.what.isEmpty, "no What section")
+            ]
+            let size = ItemSize(rawValue: draft.size.uppercased())
+            let agent: [(Bool, String)] = draft.job != nil ? [] : [
+                (draft.verify.isEmpty, "no verify"),
+                (draft.how.isEmpty, "no How section"),
+                (draft.validation.isEmpty, "no Validation criteria"),
+                (size == nil, "no size (XS, S or M)"),
+                (size?.isTooLargeForAutopilot == true, "a size too large for one run — split it")
+            ]
+            return (line + agent).filter(\.0).map(\.1)
         }
 
         /// The draft's `job` object as a `JobSpec`, or nil without a `run`.

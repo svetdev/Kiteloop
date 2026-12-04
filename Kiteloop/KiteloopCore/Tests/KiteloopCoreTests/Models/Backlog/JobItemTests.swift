@@ -112,8 +112,9 @@ final class JobItemTests: XCTestCase {
     func testAStandardItemIsStillHeldToHowValidationVerifyAndSize() {
         let item = BacklogItem(id: "a", title: "A", status: .ready, type: .local)
         let detail = BacklogParser.parseDetail("---\nrun: make pass\n---\n## What\nX\n", fallbackID: "a")
+        // …and told its `run:` needs `flow:job`, or it would run as an agent item.
         XCTAssertEqual(DefinitionOfReady.evaluate(item: item, detail: detail).unmet,
-                       [.how, .validation, .verify, .size])
+                       [.how, .validation, .verify, .size, .jobFlow])
     }
 
     func testAMissingRunCommandReadsAsUngroomed() {

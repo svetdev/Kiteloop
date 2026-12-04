@@ -55,6 +55,33 @@ final class JobSupervisionTests: XCTestCase {
         XCTAssertEqual(note, "job failed 01:02:05Z after 1h 02m (3725s), exit 2 — exited 2\n\n```\nlast line\n```")
     }
 
+    func testAFailedJobNamesTheOutputsItLeftUncommitted() {
+        let start = Date(timeIntervalSince1970: 0)
+        var ended = state(startedAt: start)
+        ended.commitPaths = ["out/data.csv", "out/summary.md"]
+        ended.phase = .failed
+        ended.reason = "verify failed"
+        let note = JobSupervision.endedNote(ended, logTail: [], now: start.addingTimeInterval(5))
+        XCTAssertTrue(note.contains("NOT committed"), note)
+        XCTAssertTrue(note.contains("out/data.csv, out/summary.md"), note)
+
+        ended.phase = .succeeded
+        XCTAssertFalse(JobSupervision.endedNote(ended, logTail: [], now: start).contains("NOT committed"))
+    }
+
+    func testAJobWhoseLastRunFailedIsNotStartedAgainUnchanged() {
+        var last = state(startedAt: Date(timeIntervalSince1970: 0))
+        XCTAssertTrue(JobSupervision.mayStartOnItsOwn(lastRun: nil, command: last.command))
+        for phase in [JobState.Phase.failed, .timedOut, .lost, .cancelled] {
+            last.phase = phase
+            XCTAssertFalse(JobSupervision.mayStartOnItsOwn(lastRun: last, command: last.command), "\(phase)")
+            XCTAssertTrue(JobSupervision.mayStartOnItsOwn(lastRun: last, command: last.command + " --fixed"),
+                          "a changed command is a new job")
+        }
+        last.phase = .succeeded
+        XCTAssertTrue(JobSupervision.mayStartOnItsOwn(lastRun: last, command: last.command))
+    }
+
     func testDurations() {
         XCTAssertEqual(JobSupervision.duration(12), "12s")
         XCTAssertEqual(JobSupervision.duration(245), "4m 05s")

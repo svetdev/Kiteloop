@@ -105,6 +105,7 @@ final class JobRunner {
         busy = true
         defer { busy = false }
         reloadStates()
+        reblockFinishedFailures()
         for state in runningJobs where landings[state.itemID] == nil {
             await check(state)
         }
@@ -139,6 +140,17 @@ final class JobRunner {
 
     private func startsOnItsOwn(_ item: BacklogItem) -> Bool {
         item.status == .ready && readiness(item).isReady && occupant(for: item) == nil
+            && JobSupervision.mayStartOnItsOwn(lastRun: states[item.id], command: backlog?.loadDetail(for: item)?.job?.run)
+    }
+
+    /// A job that ended without succeeding leaves its item blocked. One found
+    /// `active` again — a write that did not stick, or a relaunch's
+    /// reconciliation — is blocked again, so it never reads as runnable.
+    private func reblockFinishedFailures() {
+        for state in states.values where state.phase.isFinished && state.phase != .succeeded
+            && backlog?.item(withID: state.itemID)?.status == .active {
+            backlog?.block(itemID: state.itemID, reason: "job \(state.phase.rawValue): \(state.reason ?? "no reason recorded")")
+        }
     }
 
     /// The job items in the order a run would walk them.
@@ -203,8 +215,28 @@ final class JobRunner {
         switch prepared {
         case .failure(let refusal): return .failure(refusal)
         case .success(let spec):
+            if let refusal = await verifyRefusal(itemID: itemID, detail: detail, by: who) { return .failure(refusal) }
             return launch(itemID: itemID, spec: spec, by: who)
         }
+    }
+
+    /// The verify the job will be judged by, read before it runs
+    /// (`VerifyPreflight`): one that cannot pass is found now, not after the
+    /// hours the job takes. An automatic start blocks the item with the
+    /// reason, so the next look does not try again; a person's start is
+    /// refused with it.
+    private func verifyRefusal(itemID: String, detail: URL, by who: String) async -> JobRepository.Refusal? {
+        let fallback = backlog?.item(withID: itemID)?.verify
+        let root = projectRoot
+        let problem = await Task.detached { () -> String? in
+            var commands = JobRepository.committedVerify(detail: detail)
+            if commands.isEmpty, let fallback, !fallback.isEmpty { commands = [fallback] }
+            return VerifyPreflight.problem(commands: commands, root: root)
+        }.value
+        guard let problem else { return nil }
+        let reason = "not started — \(problem)"
+        if who == "autopilot" { backlog?.block(itemID: itemID, reason: reason) }
+        return .init(reason)
     }
 
     /// The item's detail file, when the item may start: a ready job item, its

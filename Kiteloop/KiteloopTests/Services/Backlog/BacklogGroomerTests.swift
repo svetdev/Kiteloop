@@ -139,7 +139,7 @@ final class BacklogGroomerTests: XCTestCase {
     }
 
     @MainActor
-    func testAReplyMissingWhatTheDefinitionOfReadyNeedsThrowsNoDraft() async {
+    func testAReplyMissingWhatTheDefinitionOfReadyThrowsNamingWhatIsMissing() async {
         let missingValidation = """
             {"items": [{"id": "a", "title": "t", "size": "s", "verify": "make",
               "what": "w", "how": "h", "validation": []}]}
@@ -150,7 +150,8 @@ final class BacklogGroomerTests: XCTestCase {
                 runOneShot: { _ in missingValidation })
             XCTFail("a draft missing Validation is not usable")
         } catch let error as BacklogGroomer.GroomError {
-            XCTAssertEqual(error, .noDraft)
+            XCTAssertEqual(error, .incompleteDraft("no Validation criteria"),
+                           "the refusal says what the draft lacks, not only that there is none")
         } catch {
             XCTFail("wrong error: \(error)")
         }

@@ -462,11 +462,11 @@ final class BacklogItemDetailViewModel: Identifiable {
     /// serializer would otherwise put the previous line back over it. Nil when
     /// the line can hold it.
     static func groomVerifyRefusal(_ verify: String) -> String? {
-        let trimmed = verify.trimmingCharacters(in: .whitespaces)
+        let trimmed = DefinitionOfReady.closingSpacedPipes(verify.trimmingCharacters(in: .whitespaces))
         if trimmed.isEmpty { return "a verify can't be empty" }
         guard trimmed.contains(DefinitionOfReady.fieldSeparator) else { return nil }
         return "a verify can't contain “\(DefinitionOfReady.fieldSeparator)”, the backlog line's field separator — "
-            + "write the pipe without spaces"
+            + DefinitionOfReady.spacedPipeAdvice
     }
 
     func discardGroom() {

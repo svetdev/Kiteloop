@@ -17,10 +17,23 @@ entry — see the changelog convention in `CLAUDE.md`.
 - Every agent, whatever its tool list, can call `list_outcomes` and `set_outcome`; `set_outcome` proposes an outcome's new status from inside an autopilot run; the run's reviewer sees the proposal, a run the review gate lands approves it, and a blocked or cancelled run rejects it. A test case whose only unpassed cells are blocked now reads `blocked`, a metric is `regressed` when it falls back from its best reading, `blockedBy` refuses a cycle, and `GET /v1/outcomes` says which outcomes are blocked and on what.
 - A project can keep outcomes above its backlog — hypotheses, deliverables, test cases and metrics — over the control API (`/v1/outcomes`): backlog items roll up into them, evidence is posted against them, a test case's and a metric's status is worked out from that evidence, and a hypothesis or deliverable moves only when a person approves a proposal; kept in the project's `.kiteloop/outcomes.json`, with every change in `.kiteloop/outcomes-history.jsonl`.
 - Each turn the Copilot bridge answers is recorded with the model that answered — in the spend ledger as a Copilot request with no dollar figure, in the run's transcript, and on the autopilot run's record with how many requests it took — and `GET /v1/spend` counts Copilot requests beside the dollars, per row and in total.
+- A project can name files that always wait for a person: `approvalPaths` in `PUT /v1/autopilot` (default `["**/PREREG*.md"]`). A run that changes one stays at awaiting approval even when its review passed and the project approves its own runs, and its Notes say `touches a protected path: <file>`.
+- A job's verify is checked before the job starts: a shell syntax error, or a `--flag` an argparse script's `--help` does not list, refuses the start with the reason instead of failing hours later.
+- An item that blocks twice in a row for the same stated reason, or whose run says it needs an owner's decision, is parked after that attempt instead of using up three, with the reason in its Notes.
+- The groomer now asks for long-running work to be split into a script item, a `flow:job` item that runs it and a write-up, instead of an agent item that runs it inside its run.
+- `GET /v1/coordinator/scheduling` reports `rearms`: how often the scheduler's watchdog rebuilt a loop that had stopped looking.
 
 ### Fixes
 - An autopilot reviewer on Copilot or Ollama, which cannot open files or run commands, is now given the run's diff, the item's detail file, the files its verify and Validation name, and the verify result in its prompt, and is told that is all it has — before, it was told to read the branch itself and passed work it had never seen.
 - A run whose reviewer was removed from the team while the worker was still going now ends at the review saying so, instead of waiting twenty minutes for the stall watchdog.
+- Autonomous scheduling no longer goes quiet after a relaunch until it is switched off and on: a watchdog rebuilds its loop when it has not looked for two check intervals with nothing of its own running.
+- An item refused because an item it `needs:` was not done is looked at again as soon as that item lands, instead of staying refused until its own text changed.
+- A job whose run, verify or commit fails ends `blocked` with the reason and is never started again on its own while its `run:` is unchanged; one left `active` is blocked again. Blocked-item triage leaves jobs to a person. A failed job's Notes name the `commit:` paths it left uncommitted.
+- A blocked reason that quotes a command with a spaced pipe or several lines no longer leaves the item at its old stage.
+- Kiteloop's own uncommitted run notes in `BACKLOG.md` and `backlog/<item>.md` no longer stop a merge that changes the same file: they are set aside for the merge and merged back after it.
+- A `verify:` with a spaced pipe outside quotes is closed up (`a | b` → `a|b`) instead of refused; one inside quotes is refused with advice to write `[|]`.
+- A groomed draft missing a section now says which ("no How section, no Validation criteria") instead of being dropped without a word.
+- An item whose detail gives a job's `run:` gets `flow:job` on its line when it is promoted to ready, and the Definition of Ready refuses one without it instead of running it as an agent item.
 
 ## 0.7.3 — 2026-11-28
 

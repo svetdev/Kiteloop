@@ -1731,6 +1731,7 @@ curl -s -H "$H" "$B/autopilot?project=kiteloop"
   "approvalGate": "propose",
   "maxRetries": 3,
   "shortJobMaxMinutes": 30,
+  "approvalPaths": ["**/PREREG*.md"],
   "stallTimeoutMinutes": 20,
   "budgetUSD": 25,
   "autoMergeOnApproval": false,
@@ -2130,6 +2131,7 @@ autopilot config, exactly as if set in the Autopilot UI.
 | `useWorktree` | bool | **Retired, ignored** — worktree isolation is not a setting: a project whose root is a git repository always runs its items in a worktree, and a plain directory runs in the live tree, saying why in the run log. Tolerated, whatever it holds, so old callers keep working, and absent from `GET`. A config file that still holds the key loads as before and ignores it. Model: [`worktree-isolation.md`](worktree-isolation.md) |
 | `maxRetries` | int | Worker/reviewer rounds one item gets in a run — the Autopilot tab's **Review rounds** stepper, clamped to `1…10` (default `3`). A reviewer still sending the work back after the last round ends the run rather than looping. Not the across-runs retry ceiling on items that produce nothing |
 | `shortJobMaxMinutes` | int | The longest `timeout:` a `flow:job` item may have and still be **short**, clamped to `0…1440` (default `30`). A project runs at most one long job and one short job at a time; `0` turns the short slot off — one job at a time, whatever its timeout. A running job keeps the slot it started in. See [Jobs: the model](#jobs-the-model) |
+| `approvalPaths` | array of strings | Repo-relative globs — `**` spans `/`, `*` and `?` do not, anchored at both ends — whose change **always waits for a person** at the approval gate, even at `approvalGate: "land"` with the review passed. The run stays at `awaiting-approval` and its log and Notes say `touches a protected path: <file>`; a diff that can't be read waits too. For files locked by agreement rather than by a check: a pre-registration, a study's rules, vendored gate scripts. Default `["**/PREREG*.md"]`; `[]` protects nothing. A blank or absolute glob is a `400` and the body changes nothing. Not the retired `protectedPaths`, which refused a run outright |
 | `stallTimeoutMinutes` | int | **Deprecated, ignored** — no longer a setting; tolerated so old callers keep working, and answered with the derived value. See [The two timeouts are derived, not set](#the-two-timeouts-are-derived-not-set) |
 | `refuteRoundEnabled` | bool | **Retired, ignored** — the refute round was removed, and a rejecting review goes straight back to the worker; tolerated, whatever it holds, so old callers keep working, and absent from `GET`. A config file that still holds the key loads as before and ignores it |
 | `budgetUSD` | number \| null | **This project's one budget** — most it may spend in one local day, and the hard stop that pauses autopilot for the rest of a sitting once spent ([`GET`](#get-v1autopilot) reports the spend). Must be positive, or `null` to clear it (400 otherwise). Not the portfolio ceiling — that is [`PUT /v1/coordinator/scheduling`](#put-v1coordinatorscheduling). See [The one budget](#the-one-budget) |
@@ -2176,6 +2178,7 @@ The response echoes the **full** resulting configuration:
   "approvalGate": "propose",
   "maxRetries": 3,
   "shortJobMaxMinutes": 30,
+  "approvalPaths": ["**/PREREG*.md"],
   "stallTimeoutMinutes": 20,
   "budgetUSD": 25,
   "autoMergeOnApproval": false,
@@ -2223,6 +2226,7 @@ Reset to:
 | `autonomy` | `off` (`autonomousWorkEnabled` clear, `approvalGate` at `propose`) |
 | `maxRetries` | `3` |
 | `shortJobMaxMinutes` | `30` |
+| `approvalPaths` | `["**/PREREG*.md"]` |
 | `budgetUSD` | `null` (no ceiling of its own) |
 | `worktreeSetupCommand` | `null` |
 | `baseBranch` | `null` (the checkout's own `HEAD`) |
@@ -2247,6 +2251,7 @@ The response echoes the **full** resulting configuration, same shape as `GET`/`P
   "approvalGate": "propose",
   "maxRetries": 3,
   "shortJobMaxMinutes": 30,
+  "approvalPaths": ["**/PREREG*.md"],
   "stallTimeoutMinutes": 20,
   "budgetUSD": null,
   "autoMergeOnApproval": false,
@@ -3544,6 +3549,23 @@ its wrapper shell wrote. A job whose process is gone with no exit recorded is
 picked up this way, each back in the slot its state file records (a state file
 written before there were two slots reads as long). A second copy is never
 started while a state file says one runs.
+
+**A failed job is not started again on its own.** Whatever ended it — a failed
+verify or commit, a non-zero exit, a timeout, a lost process, a cancel — the
+autopilot does not start the item again while its `run:` is the command that
+failed; `POST /v1/jobs/start` still does, and a changed `run:` is a new job. An
+item found `active` after its job failed is blocked again, and blocked-item
+triage leaves jobs to a person. A job that did not succeed never commits its
+`commit:` paths; its Notes line names them as left in the working tree for a
+person to check and commit or discard.
+
+**The verify is checked before the job starts.** The shell must parse it
+(`bash -n`), and a Python script that reads its options with `argparse` must
+list, in its own `--help`, every `--flag` the verify passes it. A verify that
+fails either is refused at the start — the autopilot blocks the item with
+`not started — …`, `POST /v1/jobs/start` answers with it — instead of failing
+after the hours the job takes. A verify the check cannot read (a script not yet
+written, a `cd` to a computed directory, any other program) is not judged.
 
 ---
 
@@ -5621,6 +5643,7 @@ curl -s -H "$H" $B/coordinator/scheduling
   "startInFlight": false,
   "startsInFlight": 0,
   "maxConcurrentRuns": 1,
+  "rearms": 0,
   "breaker": {
     "open": false,
     "reason": null,
@@ -5659,6 +5682,7 @@ curl -s -H "$H" $B/coordinator/scheduling
 | `startInFlight` | Whether an autonomous run is executing right now |
 | `startsInFlight` | How many autonomous runs are executing right now, across projects |
 | `maxConcurrentRuns` | How many the fleet may have in flight at once, `1…8` — each project still runs one at a time. `1` is the shipped default and how the fleet always ran: the scheduler awaits the run it starts before it looks again. Higher, and a look may proceed while another project's run is still being awaited, so two projects advance together. Every run is a worker and a reviewer session plus that project's builds |
+| `rearms` | How many times since launch the watchdog rebuilt a scheduling loop that had stopped looking: switched on, no look for two check intervals, and no run of its own really running. It frees any slot no run backs and starts the loop again — what switching scheduling off and on used to be needed for after a relaunch. Zero on a healthy app; each rebuild also writes an error line to the unified log |
 | `breaker` | The autonomous **holds**, one per project — the same objects [`/health`](#get-health) lists. `open` is whether there are any and `reason` joins theirs. Keyed `breaker` because `resetBreaker` is still what clears them; it is no longer a fleet-wide latch, and a hold ends by itself when the queue it was about changes |
 | `budget` | The **portfolio-wide** daily ceiling and today's spend across every project — the same pair the autopilot's `DailyBudget` gate reads, and what this endpoint's `PUT` sets. An exhausted day refuses **autonomous** starts only; a human start still runs. A project's own ceiling is separate, and on [`GET /v1/autopilot`](#get-v1autopilot) |
 | `lastDecision` | What the last look decided — `start`, or a hold (`disabled`, `unwired`, `projectHeld`, `budgetExhausted`, `noEligibleProject`, `noProjectOptedIn`, `allBusy`, `nothingRunnable`, `itemsRefused`, `quiesced`, `gateFull`, `usageLimit`). The scheduler never proposes: advisory mode retired, so a decision is a start or a hold |

@@ -85,6 +85,9 @@ class BacklogAutopilot {
         /// 30 minutes (`JobSlots`): a job with a `timeout:` at or under it runs
         /// beside the project's one long job instead of waiting for it.
         static let shortJobMaxMinutes = JobSlots.defaultShortJobMaxMinutes
+        /// Pre-registrations: a run that changes one waits for a person even
+        /// when its review passed (`ApprovalPaths`).
+        static let approvalPaths = ApprovalPaths.defaults
     }
 
     typealias RunPhase = AutopilotRunPhase
@@ -345,6 +348,15 @@ class BacklogAutopilot {
         didSet {
             let clamped = JobSlots.clamp(shortJobMaxMinutes)
             if clamped != shortJobMaxMinutes { shortJobMaxMinutes = clamped; return }
+            if !isLoadingConfig { saveConfig() }
+        }
+    }
+    /// Repo-relative globs whose change always waits at the approval gate,
+    /// even when `approveReviewPassedRuns` would clear it (`ApprovalPaths`).
+    /// Empty is allowed: nothing needs a person.
+    var approvalPaths: [String] = Defaults.approvalPaths {
+        didSet {
+            guard approvalPaths != oldValue else { return }
             if !isLoadingConfig { saveConfig() }
         }
     }
@@ -3307,11 +3319,12 @@ class BacklogAutopilot {
                 //
                 // `mergeRefusal` is still fed to the real resolution below, so a
                 // merge that was attempted and refused cannot be stamped Done.
+                let gateClearsItself = await gateMayClearItself(item: item, result: itemResult)
                 if Self.shouldAutoMerge(outcome: itemResult.outcome,
                                         hasBranch: itemResult.branch != nil,
                                         autoMergeOnApproval: autoMergeOnApproval,
                                         reviewPassed: reviewPassed,
-                                        autoApproveReviewPassed: approveReviewPassedRuns) {
+                                        autoApproveReviewPassed: gateClearsItself) {
                     // The rail says `merge` for as long as the gate verifies,
                     // not only once it has answered — a gate is a step a person
                     // can watch, and the line below names what it decided.
@@ -3480,7 +3493,7 @@ class BacklogAutopilot {
                 // publishing changes shape because the gate cleared itself.
                 switch Self.gateResolution(outcome: itemResult.outcome,
                                            reviewPassed: reviewPassed,
-                                           autoApproveReviewPassed: approveReviewPassedRuns,
+                                           autoApproveReviewPassed: gateClearsItself,
                                            mergeRefusal: mergeRefusal) {
                 case .automatic:
                     // Said in three places on purpose: the log for whoever
@@ -5640,6 +5653,28 @@ class BacklogAutopilot {
         case human
     }
 
+    /// Whether this project's setting may clear the gate for this run: the
+    /// setting is on, and the run's diff changes none of `approvalPaths`. A run
+    /// that changes one waits for a person whatever its review said, and says
+    /// why in the log and the item's Notes. A diff that cannot be read counts
+    /// as one that might: an unread change to a locked file is the case this
+    /// exists for.
+    private func gateMayClearItself(item: BacklogItem, result: ItemResult) async -> Bool {
+        guard approveReviewPassedRuns, case .awaitingApproval = result.outcome else { return approveReviewPassedRuns }
+        guard !approvalPaths.isEmpty, let branch = result.branch, let projectRoot else { return true }
+        let changed = await RunWorkEvidence.changedFiles(projectRoot: projectRoot, branch: branch)
+        let reason: String
+        if let changed {
+            guard let path = ApprovalPaths.firstProtected(changed, globs: approvalPaths) else { return true }
+            reason = ApprovalPaths.reason(path)
+        } else {
+            reason = "its diff could not be read to check the protected paths"
+        }
+        appendLog("\(item.id): waits for approval — \(reason)")
+        backlogViewModel?.appendNote(itemID: item.id, "waits for approval although review passed — \(reason)")
+        return false
+    }
+
     /// The whole rule for `approveReviewPassedRuns`, in one place so it can be
     /// read and tested without a run.
     ///
@@ -6675,6 +6710,7 @@ class BacklogAutopilot {
         var autonomousWorkEnabled: Bool?
         var approvalGate: ApprovalGate?
         var shortJobMaxMinutes: Int?
+        var approvalPaths: [String]?
     }
 
     /// Put the tunable run settings — the cost caps, the cost margin and the
@@ -6695,6 +6731,7 @@ class BacklogAutopilot {
             && approvalGate == Defaults.approvalGate
             && autonomousWorkEnabled == Defaults.autonomousWorkEnabled
             && shortJobMaxMinutes == Defaults.shortJobMaxMinutes
+            && approvalPaths == Defaults.approvalPaths
     }
 
     /// Whether a reset is offerable right now. Mirrors the control API's guard
@@ -6707,6 +6744,7 @@ class BacklogAutopilot {
         isLoadingConfig = true
         maxRetries = Defaults.maxRetries
         shortJobMaxMinutes = Defaults.shortJobMaxMinutes
+        approvalPaths = Defaults.approvalPaths
         // This project's own ceiling only. The portfolio's lives in the global
         // config and is deliberately not something a per-project reset can
         // clear.
@@ -6775,6 +6813,7 @@ class BacklogAutopilot {
     private func applyLoadedRunSettings(_ config: AutopilotConfig) {
         if let r = config.maxRetries { maxRetries = r }
         if let minutes = config.shortJobMaxMinutes { shortJobMaxMinutes = minutes }
+        if let paths = config.approvalPaths { approvalPaths = paths }
     }
 
     /// What a run is allowed to spend: the project's one budget. The per-item
@@ -6879,7 +6918,8 @@ class BacklogAutopilot {
             approveReviewPassedRuns: nil,
             autonomousWorkEnabled: autonomousWorkEnabled,
             approvalGate: approvalGate,
-            shortJobMaxMinutes: shortJobMaxMinutes
+            shortJobMaxMinutes: shortJobMaxMinutes,
+            approvalPaths: approvalPaths
         )
     }
 

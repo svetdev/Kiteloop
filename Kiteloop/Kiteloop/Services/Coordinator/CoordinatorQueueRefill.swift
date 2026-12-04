@@ -1592,6 +1592,9 @@ final class CoordinatorQueueRefill {
         // the id the drafter wrote can be pointed at where that item actually
         // landed rather than at the item it collided with.
         var renamed: [String: String] = [:]
+        // A draft the drafter left incomplete is not filed, and says why: a
+        // pass that filed nothing used to give no reason at all.
+        Self.logDroppedDrafts(in: response, project: target.project)
         for var candidate in QueueRefill.Draft.parse(response).prefix(target.count) {
             // The refusal that matters: a gap already filled for this project is
             // not filled again, however the drafter has reworded it.
@@ -1837,6 +1840,16 @@ final class CoordinatorQueueRefill {
         guard let orchestrator = project.flatMap({ registry?.entry(forProject: $0)?.session.orchestrator })
             ?? registry?.openProjects.first?.session.orchestrator else { return }
         orchestrator.publishEvent(KiteloopEvent(source: "Coordinator", type: .custom, payload: payload))
+    }
+
+    /// Logs each draft in `response` that is not filed, with what it lacked —
+    /// at error level, so the unified log keeps it. A pass that filed nothing
+    /// used to give no reason at all.
+    private static func logDroppedDrafts(in response: String, project: String) {
+        for dropped in QueueRefill.Draft.parseAll(response) where !dropped.problems.isEmpty {
+            let name = dropped.draft.id.isEmpty ? dropped.draft.title : dropped.draft.id
+            refillLog.error("Queue refill: dropped draft \(name, privacy: .public) for \(project, privacy: .public) — \(dropped.problems.joined(separator: ", "), privacy: .public)")
+        }
     }
 
     // MARK: - Prompt

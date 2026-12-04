@@ -605,3 +605,31 @@ Entry format:
 **Why:** About 440 production references key a project by its path and about 60 rebuild one from a path. A distinct real path keeps every ledger, the Portfolio and the control API apart with no change, and a site that was missed sees an empty folder rather than the other project's state; a `path#name` id threaded through every service would have leaked silently wherever it was missed.
 **Evidence:** `docs/adr/0006-several-projects-in-one-folder.md`; `ProjectFolder` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Foundation/ProjectFolder.swift`); `ProjectFolderTests`; `KiteloopControlServerProjectsOpenTests.testANameOpensASecondProjectOverTheSameFolder`.
 **Status:** holds
+
+## [2026-12-01] Files locked by agreement wait for a person through `approvalPaths`, not the retired `protectedPaths`
+**Kind:** decision
+**What:** A project's `approvalPaths` (default `["**/PREREG*.md"]`) are globs whose change keeps a review-passed run at the approval gate even when the project approves its own runs; nothing is refused. A new key rather than the retired `protectedPaths`, which refused runs unless an item claimed the path with `touches:`.
+**Why:** With `approveReviewPassedRuns` on, two edits to locked pre-registrations merged with nobody involved. A reviewer can pass such an edit on its merits and still be wrong to. Reusing the old key would let a stored empty list from the old setting switch the new default off.
+**Evidence:** `ApprovalPaths` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Autopilot/ApprovalPaths.swift`); `BacklogAutopilot.gateMayClearItself`; `ApprovalPathsTests`.
+**Status:** holds
+
+## [2026-12-01] Kiteloop's run notes are set aside around a merge, not committed
+**Kind:** decision
+**What:** When a merge's branch changes a backlog file that holds Kiteloop's own uncommitted edits, and only backlog files are in the way, the edits are kept, the files restored to `HEAD`, the merge run, and the edits merged back three ways (a union for a detail file). Anything else dirty in the way still refuses the merge.
+**Why:** The refusal ("working tree not clean") was cleared by hand, again and again over a three-day unattended run, by exactly this sequence. Committing the notes instead moved the problem to a merge conflict, because the branch edits the same detail file.
+**Evidence:** `BacklogNotesAside` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Git/BacklogNotesAside.swift`); `WorktreeManager.setAsideBacklogNotes`; `BacklogNotesAsideTests`.
+**Status:** holds
+
+## [2026-12-01] A job whose last run failed is never started again automatically with the same command
+**Kind:** rule
+**What:** The autopilot does not start a job whose last run failed, timed out, was lost or was cancelled while its `run:` is the command that ran; a person may, and a changed command is a new job. Blocked-item triage skips jobs, and a failed job's item found `active` is blocked again.
+**Why:** A 1.4-hour job whose verify failed was started again on a project reload and had to be cancelled; the same command fails the same way, and its cost is hours, not a retry.
+**Evidence:** `JobSupervision.mayStartOnItsOwn`; `JobRunner.reblockFinishedFailures`; `CoordinatorBlockedTriage.signals`; `JobSupervisionTests`.
+**Status:** holds
+
+## [2026-12-01] The scheduler's loop is rebuilt by a watchdog, not trusted to stay alive
+**Kind:** finding
+**What:** After relaunches the run scheduler was seen switched on with ready items and no new decision until scheduling was switched off and on. The cause was not found: the scheduler's info lines are not kept by the unified log. A watchdog now rebuilds the loop when it has not looked for two check intervals with no run of its own really running, frees slots no run backs, logs at error level and counts it in `rearms`.
+**Why:** Switching off and on did nothing but rebuild the loop, so rebuilding it is the fix that is known to work; the error line and the count are what will find the cause next time.
+**Evidence:** `SchedulerWatchdog`; `CoordinatorRunScheduler.rearmIfDeaf`; `~/.kiteloop/coordinator-starts.jsonl` shows a 34-minute gap after the 2026-11-30 07:52Z launch.
+**Status:** holds

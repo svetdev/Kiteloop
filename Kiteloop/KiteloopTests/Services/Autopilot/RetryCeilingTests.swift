@@ -268,6 +268,21 @@ final class RetryCeilingTests: XCTestCase {
         XCTAssertEqual(verdict([empty(0), empty(60), empty(120)]).noWorkAttempts, 3)
     }
 
+    /// The same stated block twice, or an owner's decision once, parks the item
+    /// before the third attempt (`RepeatedBlock`).
+    func testAStatedBlockTwiceOrAnOwnersDecisionParksTheItemEarly() {
+        let twice = verdict([record(outcome: "blocked:the input file is not committed", at: 0),
+                             record(outcome: "blocked:the input file is not committed", at: 60)])
+        XCTAssertTrue(twice.isRetired)
+        XCTAssertEqual(twice.noWorkAttempts, 2)
+        XCTAssertTrue(twice.summary.hasPrefix("parked: blocked 2 times"), twice.summary)
+        XCTAssertTrue(twice.note.contains(RetryCeiling.noteMarker), "the note is still written once")
+
+        let owner = verdict([record(outcome: "blocked:which cut-off to use is an owner decision", at: 0)])
+        XCTAssertTrue(owner.isRetired)
+        XCTAssertFalse(verdict([empty(0), empty(60)]).isRetired, "the empty-run reason is the ceiling's to count")
+    }
+
     // MARK: - Runs nobody measured
 
     /// A stall that left no branch and no changed files is the same failure the

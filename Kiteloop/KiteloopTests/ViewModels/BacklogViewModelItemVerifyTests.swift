@@ -66,13 +66,21 @@ final class BacklogViewModelItemVerifyTests: XCTestCase {
                       viewModel.operationMessage ?? "no message")
     }
 
-    func testAVerifyHoldingTheFieldSeparatorIsRefused() throws {
+    /// A spaced pipe outside quotes is closed up rather than refused: the shell
+    /// runs `a|b` the same, and the line can hold it.
+    func testASpacedPipeOutsideQuotesIsClosedUp() throws {
+        XCTAssertEqual(viewModel.setItemVerify(itemID: "a-one", to: "make test | tee log"), .applied)
+        XCTAssertEqual(viewModel.item(withID: "a-one")?.verify, "make test|tee log")
+    }
+
+    func testAVerifyHoldingTheFieldSeparatorInsideQuotesIsRefused() throws {
         let before = try String(contentsOf: backlogURL, encoding: .utf8)
-        XCTAssertEqual(viewModel.setItemVerify(itemID: "a-one", to: "make test | tee log"), .holdsFieldSeparator)
+        XCTAssertEqual(viewModel.setItemVerify(itemID: "a-one", to: "grep -E 'a | b' log"), .holdsFieldSeparator)
         XCTAssertEqual(try String(contentsOf: backlogURL, encoding: .utf8), before, "BACKLOG.md is untouched")
         XCTAssertEqual(viewModel.item(withID: "a-one")?.verify, "make check")
         XCTAssertTrue(viewModel.operationMessage?.contains("field separator") == true,
                       viewModel.operationMessage ?? "no message")
+        XCTAssertTrue(viewModel.operationMessage?.contains("[|]") == true, viewModel.operationMessage ?? "no message")
     }
 
     func testAVerifyForAnItemTheBacklogDoesNotHaveIsRefused() throws {

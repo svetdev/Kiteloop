@@ -532,6 +532,13 @@ class BacklogViewModel {
                 // The serializer writes a reason only for `blocked`, so one left
                 // behind fails its round-trip and the old blocked line stays.
                 if newStatus != .blocked { file.sections[sIdx].items[iIdx].blockedReason = nil }
+                // A detail giving a job's `run:` makes the item a job: promoted as
+                // anything else it would run as an agent item. Agent-filed job drafts
+                // reached `ready` that way.
+                if newStatus == .ready, file.sections[sIdx].items[iIdx].flow == .standard,
+                   loadDetail(for: file.sections[sIdx].items[iIdx])?.job != nil {
+                    file.sections[sIdx].items[iIdx].flow = .job
+                }
                 backlogFile = file
                 writeBack()
                 return
@@ -541,12 +548,15 @@ class BacklogViewModel {
 
     /// Blocks an item and says why on its line — the `blocked:` reason the
     /// board and the next look read. `updateItemStatus` moves the stage alone.
+    /// The reason is made line-safe first (`BacklogItem.lineSafeReason`): one
+    /// that would not read back makes the serializer keep the old line, and
+    /// the item silently stays at its old stage.
     func block(itemID: String, reason: String) {
         updateItemStatus(itemID: itemID, newStatus: .blocked)
         guard var file = backlogFile else { return }
         for sIdx in file.sections.indices {
             guard let iIdx = file.sections[sIdx].items.firstIndex(where: { $0.id == itemID }) else { continue }
-            file.sections[sIdx].items[iIdx].blockedReason = reason
+            file.sections[sIdx].items[iIdx].blockedReason = BacklogItem.lineSafeReason(reason)
             backlogFile = file
             writeBack()
             return
@@ -682,7 +692,7 @@ class BacklogViewModel {
 
     @discardableResult
     func setItemVerify(itemID: String, to newVerify: String) -> ItemVerifyOutcome {
-        let trimmed = newVerify.trimmingCharacters(in: .whitespaces)
+        let trimmed = DefinitionOfReady.closingSpacedPipes(newVerify.trimmingCharacters(in: .whitespaces))
         guard backlogFile != nil else { return .noBacklogOpen }
         guard let current = item(withID: itemID) else {
             operationMessage = "Couldn't change \(itemID)'s verify: no item in the backlog has that id"
@@ -695,7 +705,7 @@ class BacklogViewModel {
         guard !trimmed.contains(DefinitionOfReady.fieldSeparator) else {
             operationMessage = "Couldn't change \(itemID)'s verify: a verify can't contain "
                 + "“\(DefinitionOfReady.fieldSeparator)”, the backlog line's field separator — "
-                + "write the pipe without spaces"
+                + DefinitionOfReady.spacedPipeAdvice
             return .holdsFieldSeparator
         }
         guard trimmed != current.verify else { return .applied }
@@ -1258,7 +1268,8 @@ class BacklogViewModel {
             if let refusal = await WorktreeManager.emptyBranchRefusal(
                 isolationExpected: isolationExpected,
                 branchExists: manager.branchExists(for: itemID),
-                modified: manager.modifiedPaths()
+                // Kiteloop's own run notes are not the item's work.
+                modified: manager.modifiedPaths().filter { !BacklogNotesAside.isBacklogFile($0) }
             ) {
                 recordMergeOutcome(itemID: itemID, merged: false, reason: refusal)
                 return .workNotOnBranch(refusal)
@@ -1735,7 +1746,7 @@ class BacklogViewModel {
             ? overwriteDetail(for: item, content: content)
             : createDetail(for: item, content: content)
         guard outcome.didFile else { return outcome.refusalReason ?? "the detail file couldn't be written" }
-        updateItem(itemID: item.id, title: nil, verify: proposal.draft.verify)
+        updateItem(itemID: item.id, title: nil, verify: DefinitionOfReady.closingSpacedPipes(proposal.draft.verify))
         if let size = ItemSize(rawValue: proposal.draft.size.uppercased()) {
             updateItemSize(itemID: item.id, size: size)
         }

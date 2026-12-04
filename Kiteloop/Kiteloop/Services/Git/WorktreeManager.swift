@@ -1249,11 +1249,28 @@ actor WorktreeManager: WorktreeManaging {
             await mergeGate.acquire(root)
             await onGateWait?(.acquired)
         }
+        let aside = setAsideBacklogNotes(branch: branch, root: root)
         let result = mergeOnceWithRetry(branch: branch, message: message, verify: verify, timeout: timeout,
                                         base: base, setup: GateSetup(command: setupCommand, companions: companions),
                                         root: root)
+        for line in BacklogNotesAside.restore(aside, root: root) {
+            Logger(subsystem: "ai.kasatkin.kiteloop", category: "worktree").error("Run notes after merge: \(line, privacy: .public)")
+        }
         await mergeGate.release(root)
         return result
+    }
+
+    /// Kiteloop's own uncommitted notes in the files the branch also changes,
+    /// moved out of the merge's way (`BacklogNotesAside`) — what used to refuse
+    /// the merge as "working tree not clean" until a person did it by hand.
+    /// Only when every such file is a backlog file: anything else dirty there
+    /// is a person's, and the merge still refuses for it.
+    private func setAsideBacklogNotes(branch: String, root: String) -> [BacklogNotesAside.Entry] {
+        let tree = Self.classify(porcelain: runGit(["-C", root, "status", "--porcelain"]).output)
+        guard !tree.unreadable, let incoming = incomingPaths(from: branch) else { return [] }
+        let colliding = tree.modified.filter { Self.collides($0, with: incoming) }
+        guard !colliding.isEmpty, colliding.allSatisfy(BacklogNotesAside.isBacklogFile) else { return [] }
+        return BacklogNotesAside.setAside(colliding, root: root) ?? []
     }
 
     /// What one gate's scratch tree is made ready with, beyond the merge

@@ -528,6 +528,13 @@ still names it is accepted and the key ignored. The repository's own guards —
 the verify map, the diff rules, stray-work detection — are where path rules
 live now.
 
+**Files that wait for a person** are a different, current setting:
+`approvalPaths` ([`PUT /v1/autopilot`](control-api.md#put-v1autopilot), default
+`["**/PREREG*.md"]`). A run whose diff changes a matching file refuses nothing — its
+work stands — but its approval gate never clears itself, even when the review
+passed and the project approves its own runs; its Notes say
+`touches a protected path: <file>`.
+
 `touches:` is still read and written on the backlog line, and the Planner still
 may not file a draft carrying one `ready`: it lands as `draft` with the claim in
 its Notes and the refusal recorded as `protected-path-claim`.

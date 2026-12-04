@@ -44,8 +44,26 @@ package enum JobSupervision {
         let exit = state.exitCode.map { "exit \($0)" } ?? "no exit recorded"
         var line = "job \(state.phase.rawValue) \(clock(now)) after \(duration(seconds)) (\(seconds)s), \(exit)"
         if let reason = state.reason, !reason.isEmpty { line += " — \(reason)" }
+        // A job that did not succeed never commits its outputs, even when only a
+        // cross-check failed and the data is fine. Saying which paths were left
+        // is what lets a person decide whether to commit them by hand.
+        if state.phase != .succeeded, let paths = state.commitPaths, !paths.isEmpty {
+            line += " — its commit: paths were NOT committed and are left in the working tree"
+                + " for a person to check and commit or discard: \(paths.joined(separator: ", "))"
+        }
         guard !logTail.isEmpty else { return line }
         return line + "\n\n```\n" + logTail.joined(separator: "\n") + "\n```"
+    }
+
+    /// Whether the autopilot may start a job on its own, given its last run.
+    /// Not when that run failed, timed out, was lost or was cancelled and the
+    /// `run:` is the command it ran: the same command fails the same way, and a
+    /// job may be hours long — one that failed its verify was started again
+    /// on a reload and had to be cancelled. A person may still start it, and a
+    /// changed command is a new job.
+    package static func mayStartOnItsOwn(lastRun: JobState?, command: String?) -> Bool {
+        guard let lastRun, lastRun.phase.isFinished, lastRun.phase != .succeeded else { return true }
+        return lastRun.command != command
     }
 
     /// `3h 12m`, `4m 05s`, `12s`.

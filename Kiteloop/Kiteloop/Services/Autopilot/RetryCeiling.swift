@@ -123,9 +123,12 @@ enum RetryCeiling {
         /// What was discounted, and why. Nil when nothing was — which is every
         /// item that has never been released or rewritten.
         var release: Release?
+        /// Why the item is parked before reaching the ceiling (`RepeatedBlock`):
+        /// the same block twice in a row, or an owner's decision it needs.
+        var parkedBecause: String?
 
         /// Whether autopilot refuses to start the item.
-        var isRetired: Bool { noWorkAttempts >= limit }
+        var isRetired: Bool { noWorkAttempts >= limit || parkedBecause != nil }
 
         /// The whole verdict on one line — what the skip log quotes and what the
         /// control API hands back as the 422 body.
@@ -136,7 +139,8 @@ enum RetryCeiling {
         /// counting here, so every attempt this counts is one that actually ran
         /// and still came back empty.
         var summary: String {
-            "retired: \(noWorkAttempts) attempt\(noWorkAttempts == 1 ? "" : "s") started and produced no work"
+            if let parkedBecause { return "parked: \(parkedBecause) — re-groom it or release it before it runs again" }
+            return             "retired: \(noWorkAttempts) attempt\(noWorkAttempts == 1 ? "" : "s") started and produced no work"
                 + " (ceiling \(limit)) — re-groom it or release it before it runs again"
         }
 
@@ -150,7 +154,12 @@ enum RetryCeiling {
         /// Contains `noteMarker`, which is how the note is written once rather
         /// than on every pickup.
         var note: String {
-            "\(RetryCeiling.noteMarker) — \(noWorkAttempts) attempts in a row started and produced no work"
+            if let parkedBecause {
+                return "\(RetryCeiling.noteMarker) early — \(parkedBecause). Autopilot will not start it again"
+                    + " until it is re-groomed (edit its What / How / Validation) or released (\"Release for"
+                    + " Autopilot\" in the item's ⋯ menu, or `POST /v1/backlog/release`)."
+            }
+            return             "\(RetryCeiling.noteMarker) — \(noWorkAttempts) attempts in a row started and produced no work"
                 + " (ceiling \(limit)). Autopilot will not start it again until it is released,"
                 + " and there are two ways to release it. **Re-groom it**: edit this item's"
                 + " What / How / Validation, and the attempts made against the old wording stop"
@@ -236,8 +245,8 @@ enum RetryCeiling {
                          releasedAt: Date? = nil,
                          specFingerprint: String? = nil) -> Verdict {
         let canonical = projectPath.map(KiteloopProject.canonicalPath)
-        var streak = 0
         var release = Release()
+        var noWorkOutcomes: [String] = []   // the streak, as what each attempt came to
         for record in records {
             guard record.itemID == itemID else { continue }
             if let canonical, KiteloopProject.canonicalPath(record.projectPath) != canonical { continue }
@@ -263,15 +272,15 @@ enum RetryCeiling {
             }
 
             switch record.workEvidence {
-            case .produced: streak = 0
-            case .empty, .unknown: streak += 1
+            case .produced: noWorkOutcomes = []
+            case .empty, .unknown: noWorkOutcomes.append(record.outcome)
             }
         }
         // Reported only when it actually bought the item an attempt back. A
         // release that discounted nothing — released while already runnable,
         // rewritten after a run that delivered — is not why the item runs.
-        return Verdict(noWorkAttempts: streak, limit: limit,
-                       release: release.discountedAttempts > 0 ? release : nil)
+        return Verdict(noWorkAttempts: noWorkOutcomes.count, limit: limit, release: release.discountedAttempts > 0 ? release : nil,
+                       parkedBecause: RepeatedBlock.parkReason(noWorkOutcomes: noWorkOutcomes))
     }
 
     /// No-work attempts since the item last produced something.

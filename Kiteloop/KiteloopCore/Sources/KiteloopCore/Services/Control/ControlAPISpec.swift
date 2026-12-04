@@ -2331,6 +2331,7 @@ package enum ControlAPISpec {
                 "useWorktree": described(bool, "Deprecated and ignored; accepted so callers written against it keep working. Not a setting: a project whose root is a git repository always runs its items in a worktree, and one that is not runs in the live tree."),
                 "maxRetries": described(integer, "Worker/reviewer rounds one item gets in a run, clamped to 1…10."),
                 "shortJobMaxMinutes": described(integer, "A flow:job item whose timeout: is at or under this many minutes is short, and runs beside the one long job a project may run; clamped to 0…1440, default 30. 0 is one job at a time."),
+                "approvalPaths": described(array(of: string), "Repo-relative globs (** spans /) whose change always waits for a person at the approval gate, even at approvalGate land with the review passed; the run says \"touches a protected path: <file>\". Default [\"**/PREREG*.md\"]; [] protects nothing. A blank or absolute glob is a 400 and changes nothing."),
                 "stallTimeoutMinutes": described(integer, "Deprecated and ignored; accepted so callers written against it keep working. No longer a setting: the worker/reviewer node's deadline is this project's own p95 worker-phase duration plus half again, floored at 15 minutes and capped at 60, and the reply answers with that derived value."),
                 "refuteRoundEnabled": described(bool, "Retired and ignored; accepted so callers written against the removed refute round keep working."),
                 "budgetUSD": described(nullable(number), "This project's one budget — a daily ceiling that also bounds a sitting; positive, or null to clear it. Not the portfolio's — that is PUT /v1/coordinator/scheduling. Replaces perItemCostCapUSD, sessionCostCapUSD, costCapMargin and dailyBudgetUSD: the per-item ceiling is no longer a setting, it is the ledger's own prediction for the item's size once there is enough evidence for one."),
@@ -3568,6 +3569,7 @@ package enum ControlAPISpec {
             "approvalGate": described(enumOf(["propose", "land"]), "What happens to a run the reviewer passed: propose waits for a person, land approves and merges it."),
             "maxRetries": described(integer, "How many worker/reviewer rounds one item gets in a single run; a reviewer still sending the work back past the last one fails the run rather than looping."),
             "shortJobMaxMinutes": described(integer, "The longest timeout: a flow:job item may have and still be short. A project runs at most one long job and one short job at a time; 0 is one job at a time, whatever its timeout."),
+            "approvalPaths": described(array(of: string), "The globs whose change always waits for a person at the approval gate, even when the review passed and approvalGate is land."),
             "stallTimeoutMinutes": described(integer, "Read-only. How long a worker/reviewer node may make no progress before the run watchdog ends the item: this project's p95 worker-phase duration plus half again, floored at 15 minutes and capped at 60, or 20 until five of its runs carry a worker-phase duration. See runTimeoutSource.worker."),
             "budgetUSD": described(nullable(number), "This project's one budget — a daily ceiling that also bounds a sitting; null means it has none of its own and the portfolio's governs it alone. Replaces perItemCostCapUSD, sessionCostCapUSD, costCapMargin and dailyBudgetUSD."),
             "autoMergeOnApproval": described(bool, "Deprecated — read off approvalGate: true only at land. GET still reports it for one release."),
@@ -3580,7 +3582,7 @@ package enum ControlAPISpec {
             "openPullRequest": described(bool, "Whether a run reaching the approval gate has its branch pushed, a pull request opened for it, and that pull request's checks followed until they are green."),
             "approveReviewPassedRuns": described(bool, "Deprecated — read off approvalGate: true only at land. GET still reports it for one release. Whether a run the reviewer passed clears its approval gate itself rather than waiting for a person. Off by default; every automatic approval is recorded as one."),
             "autonomousWorkEnabled": described(bool, "Deprecated — folded into autonomy, which GET reports beside it. Whether the project has consented to unattended work. Off by default; only with it on do the fleet scheduler and the grooming loop pick the project up on their own.")
-        ], required: ["project", "worker", "reviewer", "autonomy", "approvalGate", "maxRetries", "shortJobMaxMinutes",
+        ], required: ["project", "worker", "reviewer", "autonomy", "approvalGate", "maxRetries", "shortJobMaxMinutes", "approvalPaths",
                       "stallTimeoutMinutes",
                       "budgetUSD",
                       "autoMergeOnApproval", "autoMergeVerifyTimeoutMinutes",
@@ -3793,6 +3795,7 @@ package enum ControlAPISpec {
             "startInFlight": bool,
             "startsInFlight": described(integer, "How many autonomous runs are executing right now, across projects."),
             "maxConcurrentRuns": described(integer, "How many the fleet may have in flight at once, 1…8; each project still runs one at a time. Persisted."),
+            "rearms": described(integer, "How many times since launch the watchdog rebuilt a scheduling loop that had stopped looking for two check intervals with no run in flight. Zero on a healthy app."),
             "breaker": described(object([
                 "open": described(bool, "Whether any project is being withheld."),
                 "reason": described(nullable(string), "Every active hold's reason, joined; null when nothing is held."),
@@ -3809,7 +3812,7 @@ package enum ControlAPISpec {
             "historyLimit": described(integer, "How many starts are kept in memory at most."),
             "count": described(integer, "Starts in this response."),
             "starts": array(of: ref("SchedulerStart"))
-        ], required: ["enabled", "checkIntervalSeconds", "startInFlight", "startsInFlight", "maxConcurrentRuns", "breaker", "budget",
+        ], required: ["enabled", "checkIntervalSeconds", "startInFlight", "startsInFlight", "maxConcurrentRuns", "rearms", "breaker", "budget",
                       "lastDecision", "historyLimit", "count", "starts"]),
 
         "TemplateVariable": object([

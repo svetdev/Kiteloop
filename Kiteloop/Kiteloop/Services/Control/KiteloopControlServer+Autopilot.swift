@@ -178,6 +178,8 @@ extension KiteloopControlServer {
         AutopilotConfigField(name: "maxRetries") { $0.autopilot.maxRetries },
         // How a project's `flow:job` items share it: one long, one short.
         AutopilotConfigField(name: "shortJobMaxMinutes") { $0.autopilot.shortJobMaxMinutes },
+        // What always waits for a person, even when review passed.
+        AutopilotConfigField(name: "approvalPaths") { $0.autopilot.approvalPaths },
         // Read-only, and derived: the worker node's clock is this project's own
         // p95 worker phase plus half again, the gate's the same over its own
         // phase, each counting only that phase's runs (`RunTimeouts`). Both are
@@ -433,6 +435,7 @@ extension KiteloopControlServer {
     private static func applyAutopilotSettings(_ json: [String: Any],
                                                flags: [String: Bool],
                                                to autopilot: BacklogAutopilot) -> HTTPServer.Response? {
+        if let refusal = applyApprovalPaths(json, to: autopilot) { return refusal }
         applyAutopilotRunFlags(json, to: autopilot)
         if let refusal = applyAutopilotBudget(json, to: autopilot) { return refusal }
         applyAutopilotLandingFlags(json, flags: flags, to: autopilot)
@@ -464,6 +467,19 @@ extension KiteloopControlServer {
     /// one is told what it will actually run under rather than handed a 400.
     /// `autoMergeVerifyCommand` is ignored the same way: the merge gate runs
     /// the verify map's rules, and a rule matching every path is the setting.
+    /// The globs whose change always waits for a person (`ApprovalPaths`).
+    /// Read first and refused whole, so a bad list changes nothing else.
+    private static func applyApprovalPaths(_ json: [String: Any],
+                                           to autopilot: BacklogAutopilot) -> HTTPServer.Response? {
+        guard let raw = json["approvalPaths"] else { return nil }
+        guard let globs = raw as? [String] else {
+            return .error("\"approvalPaths\" must be an array of repo-relative glob strings", status: 400)
+        }
+        if let problem = ApprovalPaths.problem(with: globs) { return .error(problem, status: 400) }
+        autopilot.approvalPaths = globs
+        return nil
+    }
+
     private static func applyAutopilotRunFlags(_ json: [String: Any], to autopilot: BacklogAutopilot) {
         if let rounds = json["maxRetries"] as? Int { autopilot.maxRetries = rounds }
         if let minutes = json["shortJobMaxMinutes"] as? Int { autopilot.shortJobMaxMinutes = minutes }

@@ -202,6 +202,31 @@ package struct BacklogItem: Identifiable, Codable, Sendable, Equatable {
     }
 }
 
+extension BacklogItem {
+    /// The longest `blocked:` reason written onto a backlog line; the whole
+    /// reason belongs in the item's Notes.
+    package static let maxLineReasonLength = 240
+
+    /// `reason` as it can sit on the item's line and read back unchanged: one
+    /// line, no `" | "` field separator, no trailing detail link, and short.
+    /// Nil when nothing is left.
+    ///
+    /// A reason that does not read back makes the serializer keep the item's
+    /// old line, so the item stays where it was. A job whose verify failed
+    /// was blocked with a reason quoting that verify — a spaced pipe, a
+    /// multi-line message — and so stayed `active`, and a relaunch started
+    /// it again.
+    package static func lineSafeReason(_ reason: String) -> String? {
+        var text = reason.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        text = text.replacingOccurrences(of: " | ", with: " / ")
+        text = text.replacingOccurrences(of: "→ [detail](", with: "→ detail (")
+        if text.count > maxLineReasonLength {
+            text = String(text.prefix(maxLineReasonLength - 1)).trimmingCharacters(in: .whitespaces) + "…"
+        }
+        return text.isEmpty ? nil : text
+    }
+}
+
 package struct BacklogItemDetail: Codable, Sendable {
     package var id: String
     package var title: String

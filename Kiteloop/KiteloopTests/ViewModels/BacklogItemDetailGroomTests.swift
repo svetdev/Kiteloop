@@ -99,7 +99,8 @@ final class BacklogItemDetailGroomTests: XCTestCase {
 
     /// A proposed verify holding the line's field separator is refused before
     /// anything is written: the serializer would put the old line back, so
-    /// "Groomed" would sit over a verify and size that never changed.
+    /// "Groomed" would sit over a verify and size that never changed. Only a
+    /// separator inside quotes: an unquoted one is closed up, not refused.
     func testAProposedVerifyHoldingTheFieldSeparatorIsRefusedAndNothingIsWritten() async throws {
         let backlog = try makeBacklog()
         let detailURL = tempDir.appending(path: "backlog/task-2.md")
@@ -107,7 +108,7 @@ final class BacklogItemDetailGroomTests: XCTestCase {
         let lineBefore = try XCTUnwrap(backlog.item(withID: "task-2"))
         let model = try await reviewedModel(
             itemID: "task-2", backlog: backlog,
-            proposal: proposal.replacingOccurrences(of: "/bin/echo groomed", with: "ls | wc -l"))
+            proposal: proposal.replacingOccurrences(of: "/bin/echo groomed", with: "/bin/echo 'ok | done'"))
 
         model.applyGroom()
 
@@ -159,6 +160,8 @@ final class BacklogItemDetailGroomTests: XCTestCase {
         let refusal = try XCTUnwrap(BacklogItemDetailViewModel.groomVerifyRefusal("   "))
         XCTAssertTrue(refusal.contains("empty"), refusal)
         XCTAssertNil(BacklogItemDetailViewModel.groomVerifyRefusal("ls|wc -l"))
+        XCTAssertNil(BacklogItemDetailViewModel.groomVerifyRefusal("ls | wc -l"), "closed up when written")
+        XCTAssertNotNil(BacklogItemDetailViewModel.groomVerifyRefusal("grep 'a | b' f"))
     }
 
     /// A first grooming whose detail file cannot be created says so, and the

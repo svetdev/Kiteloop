@@ -83,6 +83,11 @@ package enum DefinitionOfReady {
         case dependency
         /// A `flow:job` item whose detail frontmatter has no `run:` command.
         case jobCommand
+        /// A detail whose frontmatter gives a job's `run:` on a line with no
+        /// `flow:job`: it would run as an agent item, the worker asked to do
+        /// by hand what the command was meant to — an agent-filed job draft
+        /// came out this way.
+        case jobFlow
     }
 
     /// The rest of the backlog, as the dependency clause has to see it.
@@ -251,6 +256,9 @@ package enum DefinitionOfReady {
         default:
             break
         }
+        if detail?.job != nil {
+            failures.append((.jobFlow, "the detail gives a job's `run:` but the line has no `flow:job` — add `flow:job` to the line, or it runs as an agent item"))
+        }
         return failures
     }
 
@@ -324,7 +332,8 @@ package enum DefinitionOfReady {
         if verifyHoldsFieldSeparator(item) {
             failures.append((.verifySeparator,
                  "verify: contains the field separator \"\(fieldSeparator)\" — write the pipe "
-                 + "unspaced (`a|b`), or the line splits there and a shorter command runs"))
+                 + "unspaced (`a|b`), or the line splits there and a shorter command runs"
+                 + " — inside quotes (a regex alternative, say) write it as `[|]`"))
         }
         if titleHoldsFieldSeparator(item) {
             failures.append((.titleSeparator,
@@ -387,6 +396,37 @@ package enum DefinitionOfReady {
     /// because the parser has none — it splits on the literal — but the same
     /// three characters, and changing either without the other is the bug.
     package static let fieldSeparator = " | "
+
+    /// `command` with every spaced shell pipe outside quotes closed up:
+    /// `a | b` becomes `a|b`, which the shell runs the same and the backlog
+    /// line can hold. A `" | "` inside single or double quotes is left alone —
+    /// there the spaces are part of the argument (a regex alternative, say) —
+    /// and `spacedPipeAdvice` says what to do about it.
+    package static func closingSpacedPipes(_ command: String) -> String {
+        var out = ""
+        var quote: Character?
+        var index = command.startIndex
+        while index < command.endIndex {
+            let char = command[index]
+            if quote == nil, command[index...].hasPrefix(fieldSeparator) {
+                out.append("|")
+                index = command.index(index, offsetBy: fieldSeparator.count)
+                continue
+            }
+            if char == "'" || char == "\"" {
+                if quote == nil { quote = char } else if quote == char { quote = nil }
+            }
+            out.append(char)
+            index = command.index(after: index)
+        }
+        return out
+    }
+
+    /// What to do about a `" | "` that `closingSpacedPipes` could not close —
+    /// one inside quotes.
+    package static let spacedPipeAdvice = "a pipe outside quotes is closed up for you (`a | b` → `a|b`); "
+        + "this one is inside quotes, so write it as `[|]` in a regex, drop the spaces, "
+        + "or move the command into a script"
 
     /// Whether the item line's own `verify:` is written with a spaced shell
     /// pipe, which *is* the field separator.
