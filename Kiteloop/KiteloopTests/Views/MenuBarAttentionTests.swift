@@ -172,11 +172,56 @@ final class MenuBarAttentionTests: XCTestCase {
 
     /// The point of the glyph: the bar differs between the two states without
     /// being clicked.
+    @MainActor
     func testLabelGlyphDiffersBetweenWaitingAndNot() {
-        XCTAssertEqual(MenuBarAttention.labelSymbol(waiting: false), "building.2")
-        XCTAssertEqual(MenuBarAttention.labelSymbol(waiting: true), "building.2.fill")
-        XCTAssertNotEqual(MenuBarAttention.labelSymbol(waiting: true),
-                          MenuBarAttention.labelSymbol(waiting: false))
+        let outline = MenuBarIcon.nsImage(filled: false, frame: 0)
+        let filled = MenuBarIcon.nsImage(filled: true, frame: 0)
+        XCTAssertTrue(outline.isTemplate, "the bar tints it for light and dark")
+        XCTAssertNotEqual(outline.tiffRepresentation, filled.tiffRepresentation)
+    }
+
+    /// Each turn of the loop is a different drawing on the same canvas, so
+    /// the kite turns without the bar item changing width.
+    @MainActor
+    func testEveryTurnIsItsOwnDrawingOnOneCanvas() {
+        let turns = (0..<MenuBarSpin.frameCount).map { MenuBarIcon.nsImage(filled: false, frame: $0) }
+        XCTAssertEqual(Set(turns.map(\.size.width)), [MenuBarIcon.side])
+        XCTAssertNotEqual(turns[0].tiffRepresentation, turns[3].tiffRepresentation)
+        XCTAssertTrue(turns[0] === MenuBarIcon.nsImage(filled: false, frame: MenuBarSpin.frameCount),
+                      "drawn once and kept")
+    }
+
+    // MARK: - The turning icon
+
+    /// The icon turns for any work — a run or job in flight, or an agent
+    /// mid-turn — and is still only when there is none.
+    func testTheIconTurnsForAnyWorkAndIsStillForNone() {
+        XCTAssertFalse(MenuBarAttention.isBusy(inFlight: 0, agentsWorking: false))
+        XCTAssertTrue(MenuBarAttention.isBusy(inFlight: 1, agentsWorking: false))
+        XCTAssertTrue(MenuBarAttention.isBusy(inFlight: 0, agentsWorking: true))
+    }
+
+    /// One full clockwise turn: the frames wrap, and the last stops short of
+    /// where the first began.
+    func testATurnWrapsAndGoesClockwise() {
+        XCTAssertEqual(MenuBarSpin.next(MenuBarSpin.frameCount - 1), 0)
+        XCTAssertEqual(MenuBarSpin.angle(0), 0)
+        XCTAssertLessThan(MenuBarSpin.angle(1), 0, "negative is clockwise in AppKit")
+        XCTAssertEqual(MenuBarSpin.angle(MenuBarSpin.frameCount), 0)
+    }
+
+    /// The tracker turns the icon while work is in flight and puts it back at
+    /// rest — frame 0 — when the work ends.
+    @MainActor
+    func testTheTrackerTurnsWhileWorkIsInFlightAndRestsAfter() async throws {
+        try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion keeps the icon still")
+        let tracker = ActiveOrchestratorTracker()
+        XCTAssertEqual(tracker.spinFrame, 0)
+        tracker.inFlightItems = [.init(id: "a", title: "A", projectPath: "/tmp/p")]
+        try await eventually("the icon turns") { @MainActor in tracker.spinFrame != 0 }
+        tracker.inFlightItems = []
+        XCTAssertEqual(tracker.spinFrame, 0)
+        XCTAssertFalse(tracker.isBusy)
     }
 
     // MARK: - An agent's state
@@ -206,8 +251,6 @@ final class MenuBarAttentionTests: XCTestCase {
         let tracker = ActiveOrchestratorTracker()
         XCTAssertTrue(tracker.waiting.isEmpty)
         XCTAssertNil(MenuBarAttention.headline(waiting: tracker.waiting.rows.count))
-        XCTAssertEqual(MenuBarAttention.labelSymbol(waiting: !tracker.waiting.isEmpty),
-                       "building.2")
     }
 
     /// The counting the menu bar does is `WaitingOnYou`'s, across every open
@@ -229,8 +272,7 @@ final class MenuBarAttentionTests: XCTestCase {
         XCTAssertEqual(MenuBarAttention.headline(waiting: tracker.waiting.rows.count),
                        "3 things waiting on you")
         XCTAssertEqual(tracker.waiting.summary, "2 approvals · 1 question")
-        XCTAssertEqual(MenuBarAttention.labelSymbol(waiting: !tracker.waiting.isEmpty),
-                       "building.2.fill")
+        XCTAssertFalse(tracker.waiting.isEmpty, "the kite is drawn filled")
     }
 
     /// A gate cleared between two ticks leaves the menu bar on the next one: the
@@ -252,7 +294,5 @@ final class MenuBarAttentionTests: XCTestCase {
         ])
         XCTAssertTrue(tracker.waiting.isEmpty)
         XCTAssertNil(MenuBarAttention.headline(waiting: tracker.waiting.rows.count))
-        XCTAssertEqual(MenuBarAttention.labelSymbol(waiting: !tracker.waiting.isEmpty),
-                       "building.2")
     }
 }

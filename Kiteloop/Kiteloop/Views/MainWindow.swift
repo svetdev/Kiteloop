@@ -1956,6 +1956,7 @@ struct MainWindow: View {
         for (id, session) in sessions where session.orchestrator.isStreaming {
             nowStreaming.insert(id)
         }
+        activeOrchestratorTracker.agentsWorking = !nowStreaming.isEmpty
         let justFinished = previouslyStreaming.subtracting(nowStreaming)
         for id in justFinished where id != activeProjectID {
             unreadProjects.insert(id)

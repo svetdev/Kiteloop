@@ -412,9 +412,10 @@ struct KiteloopApp: App {
         } label: {
             // The bar itself reads differently while something is waiting on a
             // person, so the fleet stalling is visible without the popover being
-            // opened at all.
-            Image(systemName: MenuBarAttention.labelSymbol(
-                waiting: !activeOrchestratorTracker.waiting.isEmpty))
+            // opened at all. It turns while anything is working, and is still
+            // when nothing is.
+            MenuBarIcon.image(filled: !activeOrchestratorTracker.waiting.isEmpty,
+                              frame: activeOrchestratorTracker.spinFrame)
         }
 
         Settings {

@@ -13,7 +13,40 @@ final class ActiveOrchestratorTracker {
     /// for the same reason `waiting` below is cross-project. Refreshed on the
     /// same cadence the project tabs' spinners are — see
     /// `MainWindow.refreshRunningProjects()`.
-    var inFlightItems: [InFlightItem] = []
+    var inFlightItems: [InFlightItem] = [] { didSet { syncSpin() } }
+
+    /// Whether an agent in any open project is mid-turn — a person's chat as
+    /// much as a run. Set from `MainWindow.checkForUnreadCompletions()`.
+    var agentsWorking = false { didSet { syncSpin() } }
+
+    /// Which of `MenuBarSpin.frameCount` turns the menu bar icon is drawn at.
+    /// Advances only while something is working; zero, still, otherwise.
+    private(set) var spinFrame = 0
+    private var spinTask: Task<Void, Never>?
+
+    /// Anything working, in any open project.
+    var isBusy: Bool { MenuBarAttention.isBusy(inFlight: inFlightItems.count, agentsWorking: agentsWorking) }
+
+    /// Starts the icon turning when work begins and stops it — back at rest —
+    /// when the last of it ends. No timer runs while nothing is working, and
+    /// none at all with Reduce Motion on.
+    private func syncSpin() {
+        let spins = isBusy && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        guard spins != (spinTask != nil) else { return }
+        guard spins else {
+            spinTask?.cancel()
+            spinTask = nil
+            spinFrame = 0
+            return
+        }
+        spinTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: MenuBarSpin.frameInterval)
+                guard let self, !Task.isCancelled else { return }
+                spinFrame = MenuBarSpin.next(spinFrame)
+            }
+        }
+    }
 
     /// What only a person can clear, across *every* open project — not the
     /// active one alone, unlike everything else in this scene. The menu bar is
@@ -150,10 +183,10 @@ enum MenuBarAttention {
         var id: String { item.projectPath }
     }
 
-    /// The menu bar extra's own glyph: the filled mark while anything waits, the
-    /// plain one otherwise.
-    static func labelSymbol(waiting: Bool) -> String {
-        waiting ? "building.2.fill" : "building.2"
+    /// Whether the menu bar icon turns: a run or job in flight in any open
+    /// project, or an agent mid-turn. Still when nothing is working.
+    static func isBusy(inFlight: Int, agentsWorking: Bool) -> Bool {
+        inFlight > 0 || agentsWorking
     }
 
     /// The word an agent row wears for its state — plain English, not the enum
@@ -170,6 +203,82 @@ enum MenuBarAttention {
     }
 }
 
+/// The menu bar icon's turn: a full clockwise turn in `frameCount` steps,
+/// one every `frameInterval` — 1.2 seconds a turn.
+enum MenuBarSpin {
+    static let frameCount = 12
+    static let frameInterval: Duration = .milliseconds(100)
+
+    /// The frame after `frame`, wrapping to 0 after the last.
+    static func next(_ frame: Int) -> Int { (frame + 1) % frameCount }
+
+    /// The angle `frame` is drawn at, in radians — negative, so it turns
+    /// clockwise in AppKit's upward-y coordinates.
+    static func angle(_ frame: Int) -> CGFloat {
+        -2 * .pi * CGFloat(frame % frameCount) / CGFloat(frameCount)
+    }
+}
+
+/// The menu bar extra's image: a kite, which loops — a kiteloop — while
+/// anything is working and hangs still when nothing is. Filled while
+/// something waits on you, an outline otherwise.
+///
+/// A menu bar label does not run SwiftUI animations, so each turn of
+/// `MenuBarSpin` is its own image, drawn once and kept. Template images, so
+/// the bar tints them for light, dark and a highlighted item.
+@MainActor
+enum MenuBarIcon {
+    private static var frames: [Bool: [NSImage]] = [:]
+
+    /// The icon at `frame` of its loop.
+    static func image(filled: Bool, frame: Int) -> Image {
+        Image(nsImage: nsImage(filled: filled, frame: frame))
+    }
+
+    static func nsImage(filled: Bool, frame: Int) -> NSImage {
+        let drawn = frames[filled] ?? (0..<MenuBarSpin.frameCount).map { kite(filled: filled, turn: $0) }
+        frames[filled] = drawn
+        return drawn[frame % drawn.count]
+    }
+
+    /// The canvas, in points — square, and wide enough that the kite turning
+    /// about its middle never clips or shifts the bar.
+    static let side: CGFloat = 18
+
+    /// A diamond kite with its two spars, turned `turn` steps of its loop.
+    private static func kite(filled: Bool, turn: Int) -> NSImage {
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            let loop = NSAffineTransform()
+            loop.translateX(by: rect.midX, yBy: rect.midY)
+            loop.rotate(byRadians: MenuBarSpin.angle(turn))
+            loop.concat()
+            // Points about the middle: a short top, a long bottom.
+            let top = NSPoint(x: 0, y: 7), bottom = NSPoint(x: 0, y: -8)
+            let left = NSPoint(x: -5.5, y: 2), right = NSPoint(x: 5.5, y: 2)
+            let sail = NSBezierPath()
+            sail.move(to: top); sail.line(to: right); sail.line(to: bottom); sail.line(to: left); sail.close()
+            sail.lineJoinStyle = .round
+            sail.lineWidth = 1.5
+            let spars = NSBezierPath()
+            spars.move(to: top); spars.line(to: bottom)
+            spars.move(to: left); spars.line(to: right)
+            spars.lineWidth = 1.1
+            NSColor.black.set()
+            sail.stroke()
+            if filled {
+                sail.fill()
+                // The spars cut out of the fill, so a filled kite is still a kite.
+                NSGraphicsContext.current?.compositingOperation = .destinationOut
+            }
+            spars.stroke()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Kiteloop"
+        return image
+    }
+}
+
 struct MenuBarView: View {
     let tracker: ActiveOrchestratorTracker
 
@@ -180,7 +289,7 @@ struct MenuBarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Image(systemName: "building.2")
+                MenuBarIcon.image(filled: false, frame: 0)
                 Text("Kiteloop")
                     .font(.headline)
             }
