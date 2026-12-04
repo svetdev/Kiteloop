@@ -48,11 +48,11 @@ final class ToollessReviewEvidenceTests: XCTestCase {
 
     func testPathsAreReadOffVerifyCommandsAndValidationInOrderOnce() {
         let paths = ToollessReviewEvidence.namedPaths(in: [
-            "/venv/bin/python tools/check.py sitebuilder/results/rescore.json --keys a,b --md sitebuilder/RESULTS.md",
-            "`sitebuilder/RESULTS.md` states the verdict, and PREREG-rescore.md is locked.",
+            "/venv/bin/python tools/check.py study/results/rescore.json --keys a,b --md study/RESULTS.md",
+            "`study/RESULTS.md` states the verdict, and PREREG-rescore.md is locked.",
         ])
-        XCTAssertEqual(paths, ["tools/check.py", "sitebuilder/results/rescore.json",
-                               "sitebuilder/RESULTS.md", "PREREG-rescore.md"])
+        XCTAssertEqual(paths, ["tools/check.py", "study/results/rescore.json",
+                               "study/RESULTS.md", "PREREG-rescore.md"])
     }
 
     func testOptionsUrlsAbsolutePathsGlobsAndClimbingPathsAreNotFilesOfTheRun() {
