@@ -27,6 +27,7 @@ entry — see the changelog convention in `CLAUDE.md`.
 ### Fixes
 - An autopilot reviewer on Copilot or Ollama, which cannot open files or run commands, is now given the run's diff, the item's detail file, the files its verify and Validation name, and the verify result in its prompt, and is told that is all it has — before, it was told to read the branch itself and passed work it had never seen.
 - A run whose reviewer was removed from the team while the worker was still going now ends at the review saying so, instead of waiting twenty minutes for the stall watchdog.
+- Kiteloop no longer holds a CPU core while an agent streams in a chat that shows a long prompt, such as an autopilot run's. A prompt longer than 40 lines shows its first lines and **… N lines — show all**, and a prompt is no longer compared character by character every time the chat redraws.
 - Autonomous scheduling no longer goes quiet after a relaunch until it is switched off and on: a watchdog rebuilds its loop when it has not looked for two check intervals with nothing of its own running.
 - An item refused because an item it `needs:` was not done is looked at again as soon as that item lands, instead of staying refused until its own text changed.
 - A job whose run, verify or commit fails ends `blocked` with the reason and is never started again on its own while its `run:` is unchanged; one left `active` is blocked again. Blocked-item triage leaves jobs to a person. A failed job's Notes name the `commit:` paths it left uncommitted.
