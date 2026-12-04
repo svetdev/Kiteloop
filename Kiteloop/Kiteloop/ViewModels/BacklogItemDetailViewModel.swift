@@ -127,7 +127,7 @@ final class BacklogItemDetailViewModel: Identifiable {
         self.groomingLedger = groomingLedger
         self.runRecords = runRecords
         self.aiEditor = aiEditor
-        self.git = .unreadable(branch: WorktreeSession.branchName(for: item.id))
+        self.git = .unreadable(branch: WorktreeSession.branchName(for: item.id, projectRoot: URL(fileURLWithPath: projectPath)))
     }
 
     /// Builds the model from an item *id*, for the surfaces that name an item

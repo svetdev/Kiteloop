@@ -34,9 +34,7 @@ class BacklogAutopilot {
         }
     ) -> BranchLink? {
         guard let branch, !branch.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-        let shortName = branch.hasPrefix("kiteloop/")
-            ? String(branch.dropFirst("kiteloop/".count))
-            : branch
+        let shortName = WorktreeSession.itemKey(ofBranch: branch, projectRoot: projectRoot)
         var path: URL?
         if let projectRoot, !shortName.isEmpty {
             let candidate = WorktreeSession.worktreeDirectory(for: shortName, projectRoot: projectRoot)
@@ -577,7 +575,7 @@ class BacklogAutopilot {
     var useWorktree: Bool {
         guard let projectRoot else { return false }
         return FileManager.default.fileExists(
-            atPath: projectRoot.appendingPathComponent(".git").path)
+            atPath: ProjectFolder.working(projectRoot).appendingPathComponent(".git").path)
     }
     /// Readable so the Autopilot panel's approval gate can merge against the
     /// same repository the run used; only this class sets it.
@@ -7203,7 +7201,7 @@ class BacklogAutopilot {
         guard useWorktree else { return nil }
         let evidence = await RunWorkEvidence.leftBehind(
             projectRoot: projectRoot,
-            branch: WorktreeSession.branchName(for: item.id),
+            branch: WorktreeSession.branchName(for: item.id, projectRoot: projectRoot),
             isolated: true
         )
         return evidence.hasWork ? evidence : nil
@@ -7635,7 +7633,7 @@ class BacklogAutopilot {
     private func runEligibleGateRefresh(
         item: BacklogItem, detail: BacklogItemDetail?, manager: WorktreeManager
     ) async -> GateRefreshRequestOutcome {
-        let branch = WorktreeSession.branchName(for: item.id)
+        let branch = WorktreeSession.branchName(for: item.id, projectRoot: projectRoot)
         appendLog("\(item.id): stale at the gate — starting a refresh round")
         switch await runGateRefreshRound(item: item, branch: branch, manager: manager) {
         case .fresh:
@@ -8258,7 +8256,7 @@ class BacklogAutopilot {
     private func tidyMergedBranch(itemID: String) async {
         guard let projectRoot else { return }
         let manager = WorktreeManager(projectRoot: projectRoot)
-        let branch = WorktreeSession.branchName(for: itemID)
+        let branch = WorktreeSession.branchName(for: itemID, projectRoot: projectRoot)
         if let kept = await manager.removeMergedBranch(for: itemID, base: baseBranch) {
             appendLog("Kept branch \(branch) after the merge: \(kept)")
         } else {
@@ -8330,7 +8328,7 @@ extension BacklogAutopilot {
         let rules = map.isEmpty ? effectiveMergeVerify.command.map { [MergeVerifyPlan.catchAll($0)] } ?? []
                                 : (stored.map { [MergeVerifyPlan.catchAll($0)] } ?? []) + map.rules
         let own = await RunWorkEvidence.changedFiles(
-            projectRoot: projectRoot, branch: WorktreeSession.branchName(for: item.id))
+            projectRoot: projectRoot, branch: WorktreeSession.branchName(for: item.id, projectRoot: projectRoot))
         // A companion's changed files reach the verify map by the path the
         // merged tree holds them at, so a rule can name `.kiteloop/repos/<name>/**`.
         // A diff git could not read in either stays unread — every rule runs.
@@ -8649,7 +8647,7 @@ extension BacklogAutopilot {
         let manager = WorktreeManager(projectRoot: projectRoot)
         let rescueKey = "\(item.id)-rescue"
         let rescueWorktree = try await manager.prepareRescueWorktree(
-            key: rescueKey, branch: WorktreeSession.branchName(for: item.id), base: baseBranch)
+            key: rescueKey, branch: WorktreeSession.branchName(for: item.id, projectRoot: projectRoot), base: baseBranch)
 
         let outcome = await runRescueWorkflow(item: item, exclusionReason: exclusionReason,
                                               worktree: rescueWorktree, worker: worker, reviewer: reviewer,
@@ -9137,7 +9135,7 @@ extension BacklogAutopilot {
     /// The comment pass as a run reaches it, behind green checks.
     func addressPullRequestCommentsForTesting(item: BacklogItem, url: String,
                                               alreadySpentUSD: Double) async -> PullRequestComments.Outcome {
-        await addressPullRequestComments(item: item, detail: nil, branch: "kiteloop/\(item.id)", url: url,
+        await addressPullRequestComments(item: item, detail: nil, branch: WorktreeSession.branchName(for: item.id, projectRoot: projectRoot), url: url,
                                          executionID: "test-execution",
                                          alreadySpentUSD: alreadySpentUSD).outcome
     }

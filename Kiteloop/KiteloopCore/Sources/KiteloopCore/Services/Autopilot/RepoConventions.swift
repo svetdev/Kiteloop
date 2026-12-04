@@ -99,7 +99,7 @@ package enum RepoConventions {
     /// otherwise. The `.gitignore` at the root is read for the generator rule.
     package static func setupCommand(projectRoot: URL) -> Derived {
         let files = listing(of: projectRoot)
-        let ignore = (try? Data(contentsOf: projectRoot.appending(path: ".gitignore")))
+        let ignore = (try? Data(contentsOf: ProjectFolder.working(projectRoot).appending(path: ".gitignore")))
             .map { String(decoding: $0, as: UTF8.self) } ?? ""
         return setupCommand(files: files, gitignore: ignore)
     }

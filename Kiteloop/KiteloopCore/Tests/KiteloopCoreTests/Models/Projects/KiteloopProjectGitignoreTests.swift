@@ -10,8 +10,9 @@ import XCTest
 /// behaviour of `ensureDirectoryExists()`.
 final class KiteloopProjectGitignoreTests: XCTestCase {
 
-    /// The outcome store's two files, forced after the three older directories.
-    private let outcomeEntries = ".kiteloop/outcomes.json\n.kiteloop/outcomes-history.jsonl\n"
+    /// The outcome store's two files and the named projects' directory
+    /// (ADR-0006), forced after the three older directories.
+    private let outcomeEntries = ".kiteloop/outcomes.json\n.kiteloop/outcomes-history.jsonl\n.kiteloop/projects/\n"
 
     // MARK: - Projects with no Kiteloop entries
 
@@ -101,7 +102,7 @@ final class KiteloopProjectGitignoreTests: XCTestCase {
     }
 
     func testRequiredEntriesMatchRegardlessOfSlashStyle() {
-        let contents = ".kiteloop/logs/\n/.kiteloop/worktrees\n.kiteloop/web/*\n/.kiteloop/backlog-tree/\n/.kiteloop/outcomes.json\n.kiteloop/outcomes-history.jsonl\n"
+        let contents = ".kiteloop/logs/\n/.kiteloop/worktrees\n.kiteloop/web/*\n/.kiteloop/backlog-tree/\n/.kiteloop/outcomes.json\n.kiteloop/outcomes-history.jsonl\n.kiteloop/projects\n"
         XCTAssertNil(KiteloopProject.gitignoreAddition(for: contents))
     }
 

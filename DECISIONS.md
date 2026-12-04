@@ -584,3 +584,10 @@ Entry format:
 **Why:** A project that already lets the gate merge code without a person has made that call for the work; a status claim about the same work is no larger a step, and leaving it pending would let the outcome lag the code it describes. Where a person approves runs, they approve the claims too. A proposal from a run that failed rests on work that did not land.
 **Evidence:** `OutcomeRunSettlement`, `OutcomeBook.settle`, `OutcomeAgentTools.reviewBlock` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Outcomes/`); `BacklogAutopilot.settleOutcomeProposals`; `OutcomeRunToolsTests`.
 **Status:** holds
+
+## [2026-11-30] A named project's root is a state folder inside the folder it works in
+**Kind:** decision
+**What:** A second project over a folder lives at `<folder>/.kiteloop/projects/<name>`; that path is its identity and holds its whole state, and `ProjectFolder.working` maps exactly that path to the folder at every child-process start (the subprocess seam, the agent CLI, jobs, the verify shell) and for the folder's own files. Its branches and refs are `kiteloop-<name>/…`.
+**Why:** About 440 production references key a project by its path and about 60 rebuild one from a path. A distinct real path keeps every ledger, the Portfolio and the control API apart with no change, and a site that was missed sees an empty folder rather than the other project's state; a `path#name` id threaded through every service would have leaked silently wherever it was missed.
+**Evidence:** `docs/adr/0006-several-projects-in-one-folder.md`; `ProjectFolder` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Models/Foundation/ProjectFolder.swift`); `ProjectFolderTests`; `KiteloopControlServerProjectsOpenTests.testANameOpensASecondProjectOverTheSameFolder`.
+**Status:** holds

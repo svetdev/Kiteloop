@@ -136,7 +136,7 @@ class BacklogViewModel {
         let manager = WorktreeManager(projectRoot: projectRoot)
         var updated: [String: WorktreeManager.BranchFreshness] = [:]
         for item in gateItems {
-            updated[item.id] = await manager.checkFreshness(branch: WorktreeSession.branchName(for: item.id),
+            updated[item.id] = await manager.checkFreshness(branch: WorktreeSession.branchName(for: item.id, projectRoot: projectRoot),
                                                             against: base.map { "refs/heads/\($0)" } ?? "HEAD")
         }
         freshnessByItemID = updated
@@ -1215,7 +1215,7 @@ class BacklogViewModel {
             return .rejected
         }
         let manager = WorktreeManager(projectRoot: projectRoot)
-        let branch = WorktreeSession.branchName(for: itemID)
+        let branch = WorktreeSession.branchName(for: itemID, projectRoot: projectRoot)
 
         // An item whose only work is in a companion repository (ADR-0005) has
         // an empty branch here and everything to land there.
@@ -1315,7 +1315,7 @@ class BacklogViewModel {
             return .nothingToLand("nothing to land — the branch is already in \(base ?? "the checkout's branch")")
         }
         let outcome = await mergeAndRecordOutcome(
-            itemID: itemID, branch: WorktreeSession.branchName(for: itemID), manager: manager,
+            itemID: itemID, branch: WorktreeSession.branchName(for: itemID, projectRoot: projectRoot), manager: manager,
             message: "autopilot: merge \(itemID)", verify: verify, projectRoot: projectRoot, base: base,
             setupCommand: setupCommand, timeout: timeout, closure: nil)
         switch outcome {
@@ -1323,7 +1323,7 @@ class BacklogViewModel {
         case .mergeFailed(let why, let verifyOutput):
             // The item reads Done either way, so its Notes are the only place
             // a reader of the backlog learns the work is still not in the base.
-            appendNote(itemID: itemID, Self.landRefusedNote(branch: WorktreeSession.branchName(for: itemID), reason: why))
+            appendNote(itemID: itemID, Self.landRefusedNote(branch: WorktreeSession.branchName(for: itemID, projectRoot: projectRoot), reason: why))
             return .refused(why, verifyOutput: verifyOutput)
         case .approvedWithoutMerge, .workNotOnBranch, .rejected:
             return .nothingToLand("nothing to land")

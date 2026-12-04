@@ -960,6 +960,14 @@ struct MainWindow: View {
             }
             .keyboardShortcut("o", modifiers: [.command])
 
+            // A second project over the front tab's folder (ADR-0006): its own
+            // team, backlog and routines, working in the same files.
+            if let folder = namedProjectFolder {
+                Button("New Project in \(folder.lastPathComponent)…") {
+                    openNamedProject(in: folder)
+                }
+            }
+
             // `~/.kiteloop/home` is a hidden directory, so once it stopped being
             // pinned open there was no way back to it through the file picker.
             if homeWorkspaceExists, !isHomeWorkspaceOpen {
@@ -1663,6 +1671,61 @@ struct MainWindow: View {
             await openProjectAt(url)
             saveAllBookmarks()
         }
+    }
+
+    /// The folder the front tab works in, when a named project can be made over
+    /// it: any tab but the home workspace. From a named project's tab it is the
+    /// same folder — named projects are siblings, never nested.
+    private var namedProjectFolder: URL? {
+        guard let id = activeProjectID, let project = openProjects.first(where: { $0.id == id }),
+              !project.isHomeWorkspace else { return nil }
+        return project.workingURL
+    }
+
+    /// Asks for a name and opens the named project of that name over `folder`,
+    /// making it when it is not there yet (ADR-0006).
+    private func openNamedProject(in folder: URL) {
+        guard let name = askForProjectName(in: folder),
+              let root = Self.makeNamedProject(name, in: folder, report: { errorMessage = $0 }) else { return }
+        Task {
+            await openProjectAt(root)
+            saveAllBookmarks()
+        }
+    }
+
+    /// The named project's root over `folder`, made when it is not there yet —
+    /// or nil, with what stopped it handed to `report`.
+    static func makeNamedProject(_ name: String, in folder: URL, report: (String) -> Void) -> URL? {
+        guard ProjectFolder.isValidName(name) else {
+            report("“\(name)” can't name a project: use lowercase letters, digits and dashes.")
+            return nil
+        }
+        let root = ProjectFolder.root(folder: folder, name: name)
+        do {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            return root
+        } catch {
+            report("Couldn't make the project \(name): \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    /// The name typed into the New Project sheet, or nil when it was cancelled.
+    private func askForProjectName(in folder: URL) -> String? {
+        let alert = NSAlert()
+        alert.messageText = "New project in \(folder.lastPathComponent)"
+        alert.informativeText = """
+            A second project over the same folder, with its own team, backlog, autopilot and \
+            routines. Its agents work in \(folder.lastPathComponent). An existing name opens that project.
+            """
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.placeholderString = "assistant"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Open")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        return field.stringValue.trimmingCharacters(in: .whitespaces)
     }
 
     private func openRecentProject(_ recent: RecentProject) {

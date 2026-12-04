@@ -153,8 +153,8 @@ enum StrandedWorkSweep {
     /// backlog endpoint was paying the whole sweep, 15 seconds on a project
     /// with 345 item branches, on every poll. Nil when git could not answer,
     /// which is never cached.
-    static func fingerprint(git: Git) -> String? {
-        let refs = git(["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/", "refs/kiteloop/"])
+    static func fingerprint(git: Git, projectRoot: URL? = nil) -> String? {
+        let refs = git(["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/", ProjectFolder.refNamespace(projectRoot: projectRoot) + "/"])
         let head = git(["rev-parse", "HEAD"])
         guard refs.status == 0, head.status == 0 else { return nil }
         return refs.output + "\n" + head.output
@@ -181,12 +181,14 @@ enum StrandedWorkSweep {
     /// the ones it was last taken over. An unreadable fingerprint, or an
     /// unreadable sweep, is never kept: nothing is more expensive than a
     /// wrong answer served for as long as the refs stand still.
-    static func cachedSweep(project: String, doneItemIDs: [String], git: Git) async -> StrandedWorkReport {
-        guard let fingerprint = fingerprint(git: git) else { return sweep(doneItemIDs: doneItemIDs, git: git) }
+    static func cachedSweep(project: String, doneItemIDs: [String], projectRoot: URL? = nil, git: Git) async -> StrandedWorkReport {
+        guard let fingerprint = fingerprint(git: git, projectRoot: projectRoot) else {
+            return sweep(doneItemIDs: doneItemIDs, projectRoot: projectRoot, git: git)
+        }
         if let cached = await cache.lookup(project: project, fingerprint: fingerprint, doneItemIDs: doneItemIDs) {
             return cached
         }
-        let report = sweep(doneItemIDs: doneItemIDs, git: git)
+        let report = sweep(doneItemIDs: doneItemIDs, projectRoot: projectRoot, git: git)
         if !report.unreadable {
             await cache.store(project: project, fingerprint: fingerprint, doneItemIDs: doneItemIDs, report: report)
         }
@@ -200,7 +202,7 @@ enum StrandedWorkSweep {
     /// The sweep itself, over a git it is handed.
     ///
     /// - Parameter doneItemIDs: every item the backlog marks done, in file order.
-    static func sweep(doneItemIDs: [String], git: Git) -> StrandedWorkReport {
+    static func sweep(doneItemIDs: [String], projectRoot: URL? = nil, git: Git) -> StrandedWorkReport {
         // Nothing done is nothing to strand, and the listing is not worth
         // spawning for it.
         guard !doneItemIDs.isEmpty else { return .clean(doneItemsConsidered: 0) }
@@ -209,20 +211,18 @@ enum StrandedWorkSweep {
         // every local branch whose tip HEAD cannot reach. Anything absent from
         // it is either merged or not there, and either way not stranded.
         let listing = git(["branch", "--list", "--no-merged", "HEAD", "--format=%(refname:short)"])
-        guard listing.status == 0 else {
-            return .unreadable(doneItemsConsidered: doneItemIDs.count)
-        }
+        guard listing.status == 0 else { return .unreadable(doneItemsConsidered: doneItemIDs.count) }
         let unmerged = Set(listing.output
             .split(separator: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty })
 
-        let candidates = doneItemIDs.filter { unmerged.contains(WorktreeSession.branchName(for: $0)) }
+        let candidates = doneItemIDs.filter { unmerged.contains(WorktreeSession.branchName(for: $0, projectRoot: projectRoot)) }
         let examined = candidates.prefix(branchBudget)
 
         var stranded: [StrandedItem] = []
         for itemID in examined {
-            let branch = WorktreeSession.branchName(for: itemID)
+            let branch = WorktreeSession.branchName(for: itemID, projectRoot: projectRoot)
             let counted = git(["rev-list", "--count", branch, "^HEAD"])
             // A count that could not be read stays nil, which `detect` reads as
             // nothing ahead — an unanswered question is not a finding.
@@ -243,25 +243,16 @@ enum StrandedWorkSweep {
         // had their branch tidied away, which is the ordinary end of an item —
         // but a teardown that dropped a branch over unmerged commits leaves the
         // same absence, and only the ref read tells the two apart.
-        let absentees = doneItemIDs.filter { !unmerged.contains(WorktreeSession.branchName(for: $0)) }
+        let absentees = doneItemIDs.filter { !unmerged.contains(WorktreeSession.branchName(for: $0, projectRoot: projectRoot)) }
         let asked = absentees.prefix(danglingBudget)
-        var withoutABranch: [String] = []
-        for itemID in asked {
-            let resolve = git(["rev-parse", "--verify", "--quiet",
-                               "refs/heads/\(WorktreeSession.branchName(for: itemID))"])
-            // 1 = git answered and there is no such ref. 0 = the branch is there
-            // and merged, which is what done is supposed to mean; anything else
-            // (128: not a repository) means the question could not be asked, and
-            // an unanswered question is not a finding.
-            if resolve.status == 1 { withoutABranch.append(itemID) }
-        }
+        let withoutABranch = branchless(asked, projectRoot: projectRoot, git: git)
 
         // The backup refs first — a cheap ref read each — then the object
         // walk for whatever they did not account for.
-        let backedUp = backedUpFindings(for: withoutABranch, git: git)
+        let backedUp = backedUpFindings(for: withoutABranch, projectRoot: projectRoot, git: git)
         let keptElsewhere = Set(backedUp.map(\.itemID))
         stranded += backedUp
-        stranded += danglingFindings(for: withoutABranch.filter { !keptElsewhere.contains($0) }, git: git)
+        stranded += danglingFindings(for: withoutABranch.filter { !keptElsewhere.contains($0) }, projectRoot: projectRoot, git: git)
 
         return StrandedWorkReport(stranded: stranded, unreadable: false,
                                   doneItemsConsidered: doneItemIDs.count,
@@ -271,14 +262,26 @@ enum StrandedWorkSweep {
                                   danglingCandidatesNotExamined: absentees.count - asked.count)
     }
 
+    /// The items among `itemIDs` git says have no branch at all. 1 = git
+    /// answered and there is no such ref. 0 = the branch is there and merged,
+    /// which is what done is supposed to mean; anything else (128: not a
+    /// repository) means the question could not be asked, and an unanswered
+    /// question is not a finding.
+    private static func branchless(_ itemIDs: ArraySlice<String>, projectRoot: URL?, git: Git) -> [String] {
+        itemIDs.filter { itemID in
+            git(["rev-parse", "--verify", "--quiet",
+                 "refs/heads/\(WorktreeSession.branchName(for: itemID, projectRoot: projectRoot))"]).status == 1
+        }
+    }
+
     /// The done items among `itemIDs` whose branch `WorktreeManager
     /// .removeWorktree` took over unmerged commits: the tip is under
     /// `refs/kiteloop/backup/<id>/`, reachable, so the object walk would
     /// never see it and the finding names the ref instead.
-    private static func backedUpFindings(for itemIDs: [String], git: Git) -> [StrandedItem] {
+    private static func backedUpFindings(for itemIDs: [String], projectRoot: URL?, git: Git) -> [StrandedItem] {
         itemIDs.compactMap { itemID in
-            guard let ref = backupRef(for: itemID, git: git) else { return nil }
-            let branch = WorktreeSession.branchName(for: itemID)
+            guard let ref = backupRef(for: itemID, projectRoot: projectRoot, git: git) else { return nil }
+            let branch = WorktreeSession.branchName(for: itemID, projectRoot: projectRoot)
             return StrandedItem(itemID: itemID, branch: branch, commitsAhead: 0,
                                 ledgerSays: "the item is Done",
                                 gitSays: "there is no branch \(branch) — its tip is kept at \(ref)")
@@ -289,12 +292,12 @@ enum StrandedWorkSweep {
     /// object store with nothing pointing at it. One object walk for the whole
     /// sweep, and only once something is actually missing a branch to look
     /// for — a project whose done items all still have theirs never pays for it.
-    private static func danglingFindings(for itemIDs: [String], git: Git) -> [StrandedItem] {
+    private static func danglingFindings(for itemIDs: [String], projectRoot: URL?, git: Git) -> [StrandedItem] {
         guard !itemIDs.isEmpty else { return [] }
         let dangling = danglingSubjects(git: git)
         return itemIDs.compactMap { itemID in
             guard dangling.contains(RunWorkEvidence.teardownSubject(for: itemID)) else { return nil }
-            let branch = WorktreeSession.branchName(for: itemID)
+            let branch = WorktreeSession.branchName(for: itemID, projectRoot: projectRoot)
             let truth = ItemGitTruth(branch: branch, presence: .absent, merged: nil,
                                      commitsAhead: nil, changedFiles: nil,
                                      worktreePath: nil, orphanedCommits: true)
@@ -339,9 +342,9 @@ enum StrandedWorkSweep {
     /// one project-wide question of the project root.
     /// The newest backup ref kept for `itemID`, or nil when none is — the
     /// refs `WorktreeManager.backUpUnmergedTip` writes, one per tip.
-    static func backupRef(for itemID: String, git: Git) -> String? {
+    static func backupRef(for itemID: String, projectRoot: URL? = nil, git: Git) -> String? {
         let listed = git(["for-each-ref", "--sort=-committerdate", "--format=%(refname)",
-                          "refs/kiteloop/backup/\(itemID)/"])
+                          "\(ProjectFolder.refNamespace(projectRoot: projectRoot))/backup/\(itemID)/"])
         guard listed.status == 0 else { return nil }
         return listed.output.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -373,6 +376,7 @@ enum StrandedWorkSweep {
         worktrees: [(itemID: String, path: String)],
         statusByItemID: [String: BacklogItemStatus],
         inFlightItemID: String?,
+        projectRoot: URL? = nil,
         git: WorktreeGit
     ) -> [StrandedItem] {
         var stranded: [StrandedItem] = []
@@ -389,7 +393,7 @@ enum StrandedWorkSweep {
             let ledgerStatus = statusByItemID[itemID]?.displayName ?? "not in the backlog"
             stranded.append(StrandedItem(
                 itemID: itemID,
-                branch: WorktreeSession.branchName(for: itemID),
+                branch: WorktreeSession.branchName(for: itemID, projectRoot: projectRoot),
                 commitsAhead: 0,
                 ledgerSays: "the item is \(ledgerStatus)",
                 gitSays: "the worktree at \(path) holds \(files.count) uncommitted "
@@ -423,7 +427,7 @@ enum StrandedWorkSweep {
         let worktreesDir = projectRoot.appending(path: ".kiteloop/worktrees")
         let worktreesPath = worktreesDir.path(percentEncoded: false)
         return await Task.detached(priority: .userInitiated) {
-            let report = await cachedSweep(project: root, doneItemIDs: doneItemIDs) { SubprocessOutput.git(["-C", root] + $0) }
+            let report = await cachedSweep(project: root, doneItemIDs: doneItemIDs, projectRoot: projectRoot) { SubprocessOutput.git(["-C", root] + $0) }
 
             let fm = FileManager.default
             let entries = ((try? fm.contentsOfDirectory(atPath: worktreesPath)) ?? []).sorted()
@@ -435,7 +439,8 @@ enum StrandedWorkSweep {
                 return (itemID, path)
             }
             let dirty = dirtyOpenWorktrees(
-                worktrees: worktrees, statusByItemID: statusByItemID, inFlightItemID: inFlightItemID
+                worktrees: worktrees, statusByItemID: statusByItemID, inFlightItemID: inFlightItemID,
+                projectRoot: projectRoot
             ) { path, args in SubprocessOutput.git(["-C", path] + args) }
             guard !dirty.isEmpty else { return report }
 

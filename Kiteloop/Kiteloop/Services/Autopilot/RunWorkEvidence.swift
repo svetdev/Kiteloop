@@ -718,14 +718,15 @@ enum RunWorkEvidence {
     /// one autopilot made — a human's branch carries no item id, and a commit
     /// subject matched against a guess at one would be a coincidence.
     ///
-    /// Read back through `WorktreeSession.branchName(for:)` rather than by
-    /// splitting on the prefix a second time, so the naming stays defined in the
-    /// one place that builds it.
+    /// The prefix is the folder project's `kiteloop` or a named project's
+    /// `kiteloop-<name>` (`ProjectFolder.branchPrefix`, ADR-0006).
     static func itemID(fromBranch branch: String) -> String? {
         guard let slash = branch.lastIndex(of: "/") else { return nil }
         let candidate = String(branch[branch.index(after: slash)...])
-        guard !candidate.isEmpty,
-              WorktreeSession.branchName(for: candidate) == branch else { return nil }
+        let prefix = String(branch[..<slash])
+        let namedPrefix = prefix.hasPrefix("kiteloop-")
+            && ProjectFolder.isValidName(String(prefix.dropFirst("kiteloop-".count)))
+        guard !candidate.isEmpty, prefix == "kiteloop" || namedPrefix else { return nil }
         return candidate
     }
 
@@ -765,7 +766,7 @@ enum RunWorkEvidence {
     nonisolated static func orphanedCommitExists(root: String, itemID: String) -> Bool {
         // A tip `WorktreeManager.backUpUnmergedTip` kept is this item's work
         // with no branch — the same answer, without the scan.
-        let backups = SubprocessOutput.git(["-C", root, "for-each-ref", "refs/kiteloop/backup/\(itemID)/"])
+        let backups = SubprocessOutput.git(["-C", root, "for-each-ref", "\(ProjectFolder.refNamespace(projectRoot: URL(fileURLWithPath: root)))/backup/\(itemID)/"])
         if backups.status == 0, !backups.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return true
         }

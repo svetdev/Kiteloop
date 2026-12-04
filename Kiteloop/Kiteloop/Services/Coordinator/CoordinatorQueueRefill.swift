@@ -1498,7 +1498,7 @@ final class CoordinatorQueueRefill {
         )
         let persona = CoordinatorAdvisor.composeSystemPrompt(
             agent: nil,  // built-in persona — the picker retired
-            projectPersona: CoordinatorAdvisor.loadKiteloopFile(projectPath: grant.projectPath,
+            projectPersona: CoordinatorAdvisor.loadKiteloopFile(projectPath: entry.session.project.id,
                                                                 name: "coordinator-persona.md")
         ) + "\n\n" + RepoRead.contract(for: grant)
 

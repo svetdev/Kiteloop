@@ -34,8 +34,11 @@ package struct BacklogParser {
             return nil
         }
         let folders = contents.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+        // A named project (ADR-0006) sits inside its folder, so every backlog
+        // naming that folder would name it too: it is found by its own name only.
+        let isNamed = ProjectFolder.split(repoPath) != nil
         let found = registeredBacklog(vaultURL: vaultURL, repoPath: repoPath)
-            ?? backlogNamingRepo(repoPath, in: folders)
+            ?? (isNamed ? nil : backlogNamingRepo(repoPath, in: folders))
             ?? backlogInFolderNamedLike(repoPath, in: folders)
         if found == nil { backlogLog.info("No backlog found for repo: \(repoPath) in vault Projects/") }
         return found
@@ -1128,7 +1131,12 @@ package struct BacklogParser {
 /// force-resolved. Semantic merge and a cross-machine claim on items are the
 /// documented next steps, not silent behaviors.
 package enum BacklogBranch {
+    /// The folder project's backlog branch; a named project's is
+    /// `kiteloop-<name>/backlog` (ADR-0006) — see `branchName(projectRoot:)`.
     package static let branchName = "kiteloop/backlog"
+    package static func branchName(projectRoot: URL) -> String {
+        ProjectFolder.branchPrefix(projectRoot: projectRoot) + "backlog"
+    }
     package static let checkoutComponent = ".kiteloop/backlog-tree"
     private static let log = Logger(subsystem: "ai.kasatkin.kiteloop", category: "backlog-branch")
 
@@ -1176,7 +1184,8 @@ package enum BacklogBranch {
     }
 
     package static func availability(projectRoot: URL) -> Availability {
-        queue.sync {
+        let branchName = Self.branchName(projectRoot: projectRoot)
+        return queue.sync {
             if FileManager.default.fileExists(atPath: backlogFileURL(projectRoot: projectRoot).path(percentEncoded: false)) {
                 return .checkedOut
             }
@@ -1195,7 +1204,8 @@ package enum BacklogBranch {
     /// would any other backlog location.
     @discardableResult
     package static func adopt(projectRoot: URL) -> URL? {
-        queue.sync {
+        let branchName = Self.branchName(projectRoot: projectRoot)
+        return queue.sync {
             let fileURL = backlogFileURL(projectRoot: projectRoot)
             let filePath = fileURL.path(percentEncoded: false)
             if FileManager.default.fileExists(atPath: filePath) { return fileURL }
@@ -1224,7 +1234,8 @@ package enum BacklogBranch {
     /// tree is untouched throughout.
     @discardableResult
     package static func createShared(projectRoot: URL, projectName: String) -> URL? {
-        queue.sync {
+        let branchName = Self.branchName(projectRoot: projectRoot)
+        return queue.sync {
             let checkout = checkoutURL(projectRoot: projectRoot).path(percentEncoded: false)
             let made = git(["worktree", "add", "--orphan", "-b", branchName, checkout], cwd: projectRoot)
             guard made.status == 0 else {
@@ -1258,7 +1269,8 @@ package enum BacklogBranch {
     /// Called after every backlog write on a branch-backed project — cheap when
     /// nothing changed (the status check short-circuits).
     package static func commitChanges(projectRoot: URL, message: String) {
-        queue.sync {
+        let branchName = Self.branchName(projectRoot: projectRoot)
+        return queue.sync {
             let checkout = checkoutURL(projectRoot: projectRoot)
             let dirty = git(["status", "--porcelain"], cwd: checkout)
             guard dirty.status == 0, !dirty.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -1282,7 +1294,8 @@ package enum BacklogBranch {
     /// semantic merge, and a wrong automatic resolution of a team's backlog is
     /// strictly worse than a loud manual one.
     package static func sync(projectRoot: URL) {
-        queue.sync {
+        let branchName = Self.branchName(projectRoot: projectRoot)
+        return queue.sync {
             let checkout = checkoutURL(projectRoot: projectRoot)
             guard FileManager.default.fileExists(atPath: checkout.path(percentEncoded: false)) else { return }
             _ = git(["fetch", "origin", branchName], cwd: checkout)

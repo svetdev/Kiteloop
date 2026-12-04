@@ -824,15 +824,40 @@ address it. Idempotent — opening an already-open project returns its entry, an
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `path` | string | yes | Absolute path; `~` is expanded |
+| `name` | string | no | Open the **named project** of this name over the folder at `path` instead of the folder's own — lowercase letters, digits and dashes |
 
 ```bash
 curl -s -H "$H" -d '{"path":"~/code/kiteloop"}' $B/projects/open
 ```
 
 ```json
-{ "id": "/Users/me/code/kiteloop", "name": "kiteloop", "autopilotReady": false,
-  "alreadyOpen": false, "reloaded": false }
+{ "id": "/Users/me/code/kiteloop", "name": "kiteloop", "folder": "/Users/me/code/kiteloop/",
+  "autopilotReady": false, "alreadyOpen": false, "reloaded": false }
 ```
+
+**Several projects in one folder.** With `name`, the call opens a second project
+over the same folder, made the first time it is asked for
+([ADR-0006](adr/0006-several-projects-in-one-folder.md)):
+
+```bash
+curl -s -H "$H" -d '{"path":"~/notes","name":"assistant"}' $B/projects/open
+```
+
+```json
+{ "id": "/Users/me/notes/.kiteloop/projects/assistant", "name": "assistant",
+  "folder": "/Users/me/notes/", "autopilotReady": false, "alreadyOpen": false, "reloaded": false }
+```
+
+A named project's root is `<folder>/.kiteloop/projects/<name>`, and everything
+Kiteloop keeps for it lives there: its team, its backlog (`BACKLOG.md` in that
+root), autopilot settings, the pin, transcripts and worktrees. Every other route
+knows it as `name`, the way a folder's own project is known by the folder's
+name. Its work happens in `folder`: agents, jobs, verify commands and git run
+there, and the folder's own `CLAUDE.md`, `.claude/` settings and hooks,
+`kiteloop-verify.json`, a routine's watched folder and the files the phone reads
+are the folder's. Its item branches are `kiteloop-<name>/<item>` rather than
+`kiteloop/<item>`, so two projects in one repository never share one. The app's
+**+** menu offers the same as **New Project in &lt;folder&gt;…**.
 
 `alreadyOpen`/`reloaded` say which of the two happened: **201** with both false
 means a session was booted, **200** with both true means the project was already
@@ -845,8 +870,10 @@ The app also watches the backlog file and picks up external edits on its own
 call is a way to force the read, not the only way to get one.
 
 **Status:** 201 (opened) · 200 (already open, reloaded) · 400
-(missing/unparseable `path`, or no project could be opened there) · 401 · 503
-(the app window isn't running, so there is nothing to open the project into).
+(missing/unparseable `path`, `name` is not a project name, a `name` with no
+folder at `path` or over a named project, or no project could be opened there) ·
+401 · 500 (the named project's folder could not be made) · 503 (the app window
+isn't running, so there is nothing to open the project into).
 
 ---
 

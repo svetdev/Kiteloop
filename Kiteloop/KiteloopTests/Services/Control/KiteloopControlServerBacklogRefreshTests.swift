@@ -228,7 +228,7 @@ final class KiteloopControlServerBacklogRefreshTests: XCTestCase {
         git(["config", "user.name", "Test"], in: root)
         git(["add", "."], in: root)
         git(["commit", "-m", "init"], in: root)
-        git(["checkout", "-b", WorktreeSession.branchName(for: itemID)], in: root)
+        git(["checkout", "-b", WorktreeSession.branchName(for: itemID, projectRoot: nil)], in: root)
         try "feature".write(to: root.appending(path: "feature.txt"), atomically: true, encoding: .utf8)
         git(["add", "."], in: root)
         git(["commit", "-m", "the item's own work"], in: root)

@@ -393,7 +393,7 @@ extension KiteloopControlServer {
         }
         let rootURL = entry.session.project.rootURL
         let root = rootURL.path(percentEncoded: false)
-        let branch = WorktreeSession.branchName(for: itemId)
+        let branch = WorktreeSession.branchName(for: itemId, projectRoot: entry.session.project.rootURL)
         let companions = entry.session.backlogViewModel.companions(forItemID: itemId, projectRoot: rootURL)
         let (result, companionDiffs) = await Task.detached(priority: .userInitiated) {
             (Self.runDiffGit(branch: branch, root: root),

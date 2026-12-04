@@ -1073,7 +1073,7 @@ struct AutopilotView: View {
                             // Name the branch being approved: approving is a
                             // judgement about a change, and it was being asked
                             // for with the change nowhere on screen.
-                            Text(WorktreeSession.branchName(for: item.id))
+                            Text(WorktreeSession.branchName(for: item.id, projectRoot: autopilot.projectRoot))
                                 .font(.system(size: 9, design: .monospaced))
                                 .foregroundStyle(.secondary)
                         }

@@ -63,7 +63,7 @@ final class GateRefreshTests: XCTestCase {
     @discardableResult
     private func makeStaleBranch(itemID: String, in repo: URL) -> String {
         let base = git(["rev-parse", "--abbrev-ref", "HEAD"], in: repo)
-        git(["checkout", "-b", WorktreeSession.branchName(for: itemID)], in: repo)
+        git(["checkout", "-b", WorktreeSession.branchName(for: itemID, projectRoot: nil)], in: repo)
         try? "feature".write(to: repo.appending(path: "feature.txt"), atomically: true, encoding: .utf8)
         git(["add", "."], in: repo)
         git(["commit", "-m", "the item's own work"], in: repo)
@@ -400,7 +400,7 @@ final class GateRefreshTests: XCTestCase {
     func testBaseMovingIntoAConflictFailsTheRoundAndAbortsTheMerge() async throws {
         let repo = try makeRepository()
         let base = makeStaleBranch(itemID: "gate-item", in: repo)
-        let branch = WorktreeSession.branchName(for: "gate-item")
+        let branch = WorktreeSession.branchName(for: "gate-item", projectRoot: nil)
 
         let tempDir = try makeTemporaryDirectory(prefix: "gate-refresh-vm")
         let backlogViewModel = try makeBacklogViewModel(itemID: "gate-item", verify: nil, tempDir: tempDir)
@@ -433,7 +433,7 @@ final class GateRefreshTests: XCTestCase {
         let base = makeStaleBranch(itemID: "gate-item", in: repo)
         let manager = WorktreeManager(projectRoot: repo)
         let worktree = try await manager.reopen(
-            for: "gate-item", branch: WorktreeSession.branchName(for: "gate-item"))
+            for: "gate-item", branch: WorktreeSession.branchName(for: "gate-item", projectRoot: nil))
         let rootHeadBefore = git(["rev-parse", "HEAD"], in: repo)
 
         let cleanMerge = await manager.mergeBaseCleanly(for: "gate-item", base: base)
@@ -466,7 +466,7 @@ final class GateRefreshTests: XCTestCase {
         let repo = try makeRepository()
         let base = makeStaleBranch(itemID: "gate-item", in: repo)
         try makeBaseMoveOnEveryMerge(in: repo)
-        let branch = WorktreeSession.branchName(for: "gate-item")
+        let branch = WorktreeSession.branchName(for: "gate-item", projectRoot: nil)
 
         let tempDir = try makeTemporaryDirectory(prefix: "gate-refresh-vm")
         let backlogViewModel = try makeBacklogViewModel(itemID: "gate-item", verify: nil, tempDir: tempDir)
@@ -531,7 +531,7 @@ final class GateRefreshTests: XCTestCase {
     func testAlreadyFreshAnswersNothingToRefresh() async throws {
         let repo = try makeRepository()
         // A branch that forked off the tip is fresh by construction.
-        git(["checkout", "-b", WorktreeSession.branchName(for: "gate-item")], in: repo)
+        git(["checkout", "-b", WorktreeSession.branchName(for: "gate-item", projectRoot: nil)], in: repo)
         git(["checkout", "-"], in: repo)
 
         let tempDir = try makeTemporaryDirectory(prefix: "gate-refresh-vm")

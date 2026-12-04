@@ -839,8 +839,8 @@ actor MemoryManager: MemoryManaging {
             paths.append(home.appending(path: ".claude/CLAUDE.md"))
         }
 
-        paths.append(projectRoot.appending(path: "CLAUDE.md"))
-        paths.append(projectRoot.appending(path: ".claude/CLAUDE.md"))
+        paths.append(ProjectFolder.working(projectRoot).appending(path: "CLAUDE.md"))
+        paths.append(ProjectFolder.working(projectRoot).appending(path: ".claude/CLAUDE.md"))
 
         var sections: [String] = []
         var seen = Set<String>()

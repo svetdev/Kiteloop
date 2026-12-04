@@ -252,7 +252,7 @@ final class CoordinatorBlockedTriage {
     static func branchHasCommits(root: URL, itemID: String) async -> Bool? {
         let verdict = await RunWorkEvidence.inspect(
             projectRoot: root,
-            branch: WorktreeSession.branchName(for: itemID),
+            branch: WorktreeSession.branchName(for: itemID, projectRoot: root),
             isolated: true
         )
         switch verdict {

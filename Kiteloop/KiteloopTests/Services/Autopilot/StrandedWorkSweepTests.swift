@@ -107,14 +107,14 @@ final class StrandedWorkSweepTests: XCTestCase {
     /// tip is under a backup ref — and the sweep says where, without paying for
     /// the object walk.
     func testADoneItemWhoseDroppedBranchWasBackedUpIsReportedWithTheRef() async throws {
-        let branch = WorktreeSession.branchName(for: "kept-item")
+        let branch = WorktreeSession.branchName(for: "kept-item", projectRoot: nil)
         git("checkout", "-q", "-b", branch)
         try write("kept.swift", "let x = 1\n")
         git("add", "-A")
         git("commit", "-qm", "work")
         let tip = git("rev-parse", "HEAD").trimmingCharacters(in: .whitespacesAndNewlines)
         git("checkout", "-q", "main")
-        git("update-ref", WorktreeManager.backupRef(for: "kept-item", tip: tip), tip)
+        git("update-ref", WorktreeManager.backupRef(for: "kept-item", tip: tip, projectRoot: nil), tip)
         git("branch", "-D", branch)
 
         let report = await StrandedWorkSweep.read(projectRoot: root, doneItemIDs: ["kept-item"])
@@ -507,7 +507,7 @@ final class StrandedWorkSweepTests: XCTestCase {
 
     /// A clean worktree is not reported, whatever its item's state.
     func testACleanWorktreeIsNotReportedWhateverItsStatus() async throws {
-        let branch = WorktreeSession.branchName(for: "clean-item")
+        let branch = WorktreeSession.branchName(for: "clean-item", projectRoot: nil)
         let worktreePath = root.appending(path: ".kiteloop/worktrees/clean-item")
         git("worktree", "add", "-q", "-b", branch, worktreePath.path(percentEncoded: false), "main")
 
@@ -578,7 +578,7 @@ final class StrandedWorkSweepTests: XCTestCase {
     /// files. Returns the worktree's path.
     @discardableResult
     private func dirtyWorktree(itemID: String, fileCount: Int = 1) throws -> String {
-        let branch = WorktreeSession.branchName(for: itemID)
+        let branch = WorktreeSession.branchName(for: itemID, projectRoot: nil)
         let worktreePath = root.appending(path: ".kiteloop/worktrees/\(itemID)")
         git("worktree", "add", "-q", "-b", branch, worktreePath.path(percentEncoded: false), "main")
         for index in 0..<fileCount {
@@ -611,7 +611,7 @@ final class StrandedWorkSweepTests: XCTestCase {
     /// deletes it — the commit stays in the object store with nothing pointing
     /// at it. `subject` defaults to the message teardown writes for the item.
     private func droppedBranchWithWork(itemID: String, subject: String? = nil) throws {
-        let branch = WorktreeSession.branchName(for: itemID)
+        let branch = WorktreeSession.branchName(for: itemID, projectRoot: nil)
         git("checkout", "-q", "main")
         git("checkout", "-q", "-b", branch)
         try write("\(itemID).swift", "let x = 1\n")

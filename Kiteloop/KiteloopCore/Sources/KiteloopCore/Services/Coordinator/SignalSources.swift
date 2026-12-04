@@ -55,6 +55,7 @@ package enum SignalSources {
     ///   - projectPath: which project's reopens count — passed straight through
     ///     to `EscapedDefectReader.read(_:projectPath:)`.
     package static func gather(repoRoot: URL, approvalsLedgerURL: URL, projectPath: String) -> [SignalFinding] {
+        let repoRoot = ProjectFolder.working(repoRoot)
         let environment = childEnvironment()
         return flakeFindings(repoRoot: repoRoot, environment: environment)
             + redSuiteFindings(repoRoot: repoRoot, environment: environment)

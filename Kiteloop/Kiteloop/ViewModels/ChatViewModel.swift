@@ -4378,7 +4378,7 @@ class ChatViewModel {
         if let existingPath = resolved.agent.mcpConfigPath {
             mcpPath = existingPath
         } else {
-            let agentPackageURL = projectURL.appendingPathComponent("knowledge/agents/\(agentID)")
+            let agentPackageURL = ProjectFolder.working(projectURL).appendingPathComponent("knowledge/agents/\(agentID)")
             try? FileManager.default.createDirectory(at: agentPackageURL, withIntermediateDirectories: true)
             mcpPath = agentPackageURL.appendingPathComponent("mcp.json").path
         }
@@ -5109,7 +5109,7 @@ class ChatViewModel {
         let configExists = fm.fileExists(atPath: project.configURL.path(percentEncoded: false))
         lines.append("- Kiteloop config: \(configExists ? "found" : "not created yet")")
 
-        let claudeMDExists = fm.fileExists(atPath: projectURL.appending(path: "CLAUDE.md").path(percentEncoded: false))
+        let claudeMDExists = fm.fileExists(atPath: ProjectFolder.working(projectURL).appending(path: "CLAUDE.md").path(percentEncoded: false))
         lines.append("- CLAUDE.md: \(claudeMDExists ? "found" : "none")")
 
         return lines.joined(separator: "\n")

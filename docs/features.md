@@ -209,6 +209,7 @@ Legend: `[x]` = implemented + tested, `[~]` = implemented, no test, `[ ]` = plan
 | [~] | Agent catalog UI | `Views/Settings/AgentCatalogView.swift` | — |
 | [~] | Template editor UI | `Views/Settings/AgentCatalogView.swift` | — |
 | [x] | Multi-project support (recent projects, switching) | `Services/Projects/ProjectStore.swift` | `Services/Projects/ProjectStoreTests.swift` |
+| [x] | Several projects in one folder (a named project's root is `<folder>/.kiteloop/projects/<name>`, holding its own team, backlog, autopilot, routines and pin; its child processes, git and the folder's own files are the folder's; its branches and refs are `kiteloop-<name>/…`; the + menu's New Project in &lt;folder&gt;… and `POST /v1/projects/open` with `name` — ADR-0006) | `Models/Foundation/ProjectFolder.swift`, `Services/Foundation/SubprocessOutput.swift` | `Models/Foundation/ProjectFolderTests.swift`, `Services/Control/KiteloopControlServerProjectsOpenTests.swift` |
 | [~] | Per-agent effort level | `Models/Agents/Agent.swift` | — |
 | [~] | Per-agent max budget USD | `Models/Agents/Agent.swift` | — |
 

@@ -1051,13 +1051,22 @@ package enum ControlAPISpec {
         return Detail(
             id: "openProject",
             summary: "Open a project in the app",
-            description: "201 when a session was created; 200 when the project was already open and has been re-read from disk.",
-            requestBody: object(["path": described(string, "Filesystem path to the project root. A leading ~ is expanded.")],
-                                required: ["path"]),
+            description: """
+            201 when a session was created; 200 when the project was already open and has been \
+            re-read from disk. With `name`, the named project of that name over the folder at \
+            `path` (made when it is not there yet): its own team, backlog, autopilot, routines \
+            and pin, working in the folder.
+            """,
+            requestBody: object([
+                "path": described(string, "Filesystem path to the project root. A leading ~ is expanded."),
+                "name": described(string, "Open the named project of this name over the folder at `path` instead "
+                                  + "of the folder's own: lowercase letters, digits and dashes.")
+            ], required: ["path"]),
             responses: [
                 Status(code: 200, description: "Already open — reloaded from disk.", schema: ref("OpenedProject")),
                 Status(code: 201, description: "Opened.", schema: ref("OpenedProject")),
-                errorStatus(400, "Body wasn't `{ \"path\": … }`, or no project could be opened there."),
+                errorStatus(400, "Body wasn't `{ \"path\": … }`, `name` is not a project name, or no project could be opened there."),
+                errorStatus(500, "The named project's folder could not be made."),
                 errorStatus(503, "The app window isn't running, so nothing can open a project.")
             ]
         )
@@ -3414,10 +3423,11 @@ package enum ControlAPISpec {
         "OpenedProject": object([
             "id": string,
             "name": string,
+            "folder": described(string, "The folder the project works in: its root, or for a named project the folder it was opened over."),
             "autopilotReady": bool,
             "alreadyOpen": described(bool, "True when the project was open already; the same value as `reloaded`."),
             "reloaded": described(bool, "True when the session was re-read from disk rather than created.")
-        ], required: ["id", "name", "autopilotReady", "alreadyOpen", "reloaded"]),
+        ], required: ["id", "name", "folder", "autopilotReady", "alreadyOpen", "reloaded"]),
 
         "ProjectAnswer": object([
             "project": described(string, "The project actually read, as the app names it — never the string that was asked for, which may have been a path."),

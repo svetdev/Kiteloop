@@ -176,6 +176,6 @@ final class GateRejectionTests: XCTestCase {
     // MARK: - The ref name itself
 
     func testRefLivesOutsideRefsHeadsSoBranchDeletionNeverTouchesIt() {
-        XCTAssertEqual(GateRejection.ref(itemID: "abc"), "refs/kiteloop/rejected/abc")
+        XCTAssertEqual(GateRejection.ref(itemID: "abc", projectRoot: nil), "refs/kiteloop/rejected/abc")
     }
 }
