@@ -2771,6 +2771,7 @@ class ChatViewModel {
     private func handleCustomTool(name: String, input: String) async -> String? {
         if let result = await handleTeamTool(name: name, input: input) { return result }
         if let result = await handleWorkspaceTool(name: name, input: input) { return result }
+        if let result = await handleOutcomeTool(name: name, input: input) { return result }
         if let result = await handleLoopTool(name: name, input: input) { return result }
         if let result = await handleWebActionTool(name: name, input: input) { return result }
         return await handleWebReadTool(name: name)
@@ -2816,6 +2817,23 @@ class ChatViewModel {
         case "follow_up": return followUpSetter?(input) ?? Self.noFollowUpHere
         default: return nil
         }
+    }
+
+    /// The project's outcomes: `set_outcome` files a proposal tagged with the
+    /// autopilot run this turn belongs to — its execution and backlog item —
+    /// and `list_outcomes` reads them. The rules are `OutcomeAgentTools`'.
+    private func handleOutcomeTool(name: String, input: String) async -> String? {
+        guard name == "set_outcome" || name == "list_outcomes" else { return nil }
+        let root = spendProject.map { URL(fileURLWithPath: $0) } ?? projectURL
+        let store = OutcomeStore(projectRoot: root)
+        guard name == "set_outcome" else { return OutcomeAgentTools.listOutcomes(store: store) }
+        let execution = await orchestrator.activeWorkflowExecution(for: agentID)
+        var item: String?
+        if let execution {
+            item = await orchestrator.workflowEngine.execution(id: execution.executionID)?.state["itemID"]?.stringValue
+        }
+        return OutcomeAgentTools.setOutcome(input: input, store: store, run: execution?.executionID, item: item,
+                                            by: agentName)
     }
 
     /// Tools that start a run of their own. What comes back is an acknowledgement

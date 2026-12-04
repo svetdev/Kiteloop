@@ -46,6 +46,9 @@ package enum ControlRoute: Equatable {
     /// Setting a team and its project up: sessions, chats, project settings,
     /// backlog edits, memory, knowledge and the app's settings.
     case manage(ManagementRoute)
+    /// What a project exists to deliver, the evidence for it, and the
+    /// proposals that move a judged status.
+    case outcomes(OutcomeRoute)
 
     // Backlog + history
     case listBacklog
@@ -249,6 +252,8 @@ package enum ControlRoute: Equatable {
         case .answerAgentPermission, .answerAgentPlan, .answerAgentQuestion, .answerAgentChoices,
              .setAgentMode, .approveMemoryProposal, .rejectMemoryProposal:
             return true
+        case .outcomes(let outcome):
+            return outcome.answersForThePerson
         default: return false
         }
     }
@@ -296,6 +301,8 @@ package enum ControlRoute: Equatable {
             return .configure
         case .manage(let managed):
             return managed.scope
+        case .outcomes(let outcome):
+            return outcome.scope
         }
     }
 
@@ -339,7 +346,10 @@ package enum ControlRoute: Equatable {
              .answerAgentPlan, .answerAgentQuestion, .answerAgentPermission, .answerAgentChoices,
              .setAgentMode, .approveMemoryProposal, .rejectMemoryProposal,
              // Tokens and webhooks: the control token's alone, refused likewise.
-             .listTokens, .mintToken, .revokeToken, .mintHook, .revokeHook:
+             .listTokens, .mintToken, .revokeToken, .mintHook, .revokeHook,
+             // Outcomes are everyday work, as backlog items are; answering a
+             // proposal is a human gate, refused rather than held.
+             .outcomes:
             return false
         case .manage(let managed):
             return managed.changesConfiguration
@@ -501,6 +511,17 @@ package enum ControlRouter {
         Row("GET",  "/v1/memory/proposals")             { _ in .listMemoryProposals },
         Row("POST", "/v1/memory/proposals/approve")     { _ in .approveMemoryProposal },
         Row("POST", "/v1/memory/proposals/reject")      { _ in .rejectMemoryProposal },
+
+        Row("GET",  "/v1/outcomes")                     { _ in .outcomes(.listOutcomes) },
+        Row("POST", "/v1/outcomes")                     { _ in .outcomes(.createOutcome) },
+        Row("PATCH", "/v1/outcomes")                    { _ in .outcomes(.updateOutcome) },
+        Row("DELETE", "/v1/outcomes")                   { _ in .outcomes(.deleteOutcome) },
+        Row("POST", "/v1/outcomes/evidence")            { _ in .outcomes(.addOutcomeEvidence) },
+        Row("GET",  "/v1/outcomes/history")             { _ in .outcomes(.outcomeHistory) },
+        Row("GET",  "/v1/outcomes/proposals")           { _ in .outcomes(.listOutcomeProposals) },
+        Row("POST", "/v1/outcomes/proposals")           { _ in .outcomes(.fileOutcomeProposal) },
+        Row("POST", "/v1/outcomes/proposals/approve")   { _ in .outcomes(.approveOutcomeProposal) },
+        Row("POST", "/v1/outcomes/proposals/reject")    { _ in .outcomes(.rejectOutcomeProposal) },
 
         Row("GET",  "/v1/coordinator/refill")   { _ in .getCoordinatorRefill },
         Row("PUT",  "/v1/coordinator/refill")   { _ in .setCoordinatorRefill },

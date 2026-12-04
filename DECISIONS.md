@@ -570,3 +570,17 @@ Entry format:
 **Why:** The ordinary prompt only says where the branch is checked out. A runtime with no tools cannot read it, so its verdict was about a diff it never saw, and under the `land` autonomy that verdict merges. The budget is a constant because the bridge does not report the model's input limit.
 **Evidence:** `copilot-bridge-extension/README.md` (Limits); `BacklogAutopilot.toollessReviewerNodePrompt`, `ToollessReviewEvidence`.
 **Status:** holds
+
+## [2026-11-29] An outcome's judged status moves only by a person's approval; a computed one is read off its evidence
+**Kind:** decision
+**What:** A hypothesis's or deliverable's status changes only through `POST /v1/outcomes/proposals` and an approval, which is a human gate; `PATCH /v1/outcomes` naming `status` is 409. A test case's and a metric's status is computed on every read and never stored. A metric is `stalled` after 3 equal readings in a row, `regressed` when its latest reading is worse than the best one before it, `start` included, and a guard is only ever `onTrack` or `regressed`. A hypothesis's `positiveWhen` is fixed once it leaves `open`.
+**Why:** An agent that could set "supported" or "shipped" would be grading its own work; a number that is only ever written can only be read one way. A three-reading window is the smallest that tells holding from noise; measuring a fall from the best reading rather than the last one keeps a metric that gave back half its gain from reading as on track.
+**Evidence:** `OutcomeStatus`, `OutcomeShape`, `OutcomeProposals` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Outcomes/`); `OutcomeStatusTests`, `OutcomeBookTests`.
+**Status:** holds
+
+## [2026-11-29] The review gate that lands a run lands its outcome proposals
+**Kind:** decision
+**What:** Outcome proposals an agent files with `set_outcome` carry the run they came from. When that run lands through the review gate on its own — `done` with `approveReviewPassedRuns` on — they are approved, recorded as `by: "review gate"` with the run id; when it is blocked or cancelled they are rejected with the reason; any other ending leaves them for a person. The reviewer is handed them beside the diff and told an unsupported one is blocking.
+**Why:** A project that already lets the gate merge code without a person has made that call for the work; a status claim about the same work is no larger a step, and leaving it pending would let the outcome lag the code it describes. Where a person approves runs, they approve the claims too. A proposal from a run that failed rests on work that did not land.
+**Evidence:** `OutcomeRunSettlement`, `OutcomeBook.settle`, `OutcomeAgentTools.reviewBlock` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Outcomes/`); `BacklogAutopilot.settleOutcomeProposals`; `OutcomeRunToolsTests`.
+**Status:** holds

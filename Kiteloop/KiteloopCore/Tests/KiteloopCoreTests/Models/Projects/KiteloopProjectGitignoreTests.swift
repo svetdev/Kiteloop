@@ -10,6 +10,9 @@ import XCTest
 /// behaviour of `ensureDirectoryExists()`.
 final class KiteloopProjectGitignoreTests: XCTestCase {
 
+    /// The outcome store's two files, forced after the three older directories.
+    private let outcomeEntries = ".kiteloop/outcomes.json\n.kiteloop/outcomes-history.jsonl\n"
+
     // MARK: - Projects with no Kiteloop entries
 
     func testEmptyGitignoreGetsBlanketEntry() {
@@ -46,8 +49,8 @@ final class KiteloopProjectGitignoreTests: XCTestCase {
     }
 
     func testWildcardChildrenEntryNeedsNothing() {
-        // `.kiteloop/*` ignores every child directory, so all three required entries
-        // are covered.
+        // `.kiteloop/*` ignores every child, so every required entry
+        // is covered.
         let contents = ".kiteloop/*\n!.kiteloop/team.json\n"
         XCTAssertNil(KiteloopProject.gitignoreAddition(for: contents))
     }
@@ -60,7 +63,7 @@ final class KiteloopProjectGitignoreTests: XCTestCase {
         let contents = ".kiteloop/logs/\n.kiteloop/sessions/\n"
         XCTAssertEqual(
             KiteloopProject.gitignoreAddition(for: contents),
-            ".kiteloop/worktrees/\n.kiteloop/web/\n.kiteloop/backlog-tree/\n"
+            ".kiteloop/worktrees/\n.kiteloop/web/\n.kiteloop/backlog-tree/\n" + outcomeEntries
         )
     }
 
@@ -68,13 +71,13 @@ final class KiteloopProjectGitignoreTests: XCTestCase {
         let contents = "!.kiteloop/team.json\n"
         XCTAssertEqual(
             KiteloopProject.gitignoreAddition(for: contents),
-            ".kiteloop/worktrees/\n.kiteloop/web/\n.kiteloop/backlog-tree/\n"
+            ".kiteloop/worktrees/\n.kiteloop/web/\n.kiteloop/backlog-tree/\n" + outcomeEntries
         )
     }
 
     func testOnlyTheMissingRequiredEntryIsAdded() {
         let contents = ".kiteloop/logs/\n.kiteloop/worktrees/\n.kiteloop/backlog-tree/\n"
-        XCTAssertEqual(KiteloopProject.gitignoreAddition(for: contents), ".kiteloop/web/\n")
+        XCTAssertEqual(KiteloopProject.gitignoreAddition(for: contents), ".kiteloop/web/\n" + outcomeEntries)
     }
 
     func testBacklogCheckoutIsForcedOnAProjectThatOnlyIgnoredTheOlderTwo() {
@@ -82,16 +85,23 @@ final class KiteloopProjectGitignoreTests: XCTestCase {
         // root: unignored it shows as untracked forever, and auto-merge refuses on a
         // dirty tree. A project seeded before it existed gets it backfilled.
         let contents = ".kiteloop/logs/\n.kiteloop/worktrees/\n.kiteloop/web/\n"
-        XCTAssertEqual(KiteloopProject.gitignoreAddition(for: contents), ".kiteloop/backlog-tree/\n")
+        XCTAssertEqual(KiteloopProject.gitignoreAddition(for: contents), ".kiteloop/backlog-tree/\n" + outcomeEntries)
+    }
+
+    func testOutcomeFilesAreForcedOnAProjectThatIgnoredOnlyTheDirectories() {
+        // Every piece of evidence posted rewrites outcomes.json and appends to its
+        // history, so a project tracking part of .kiteloop/ must not track those.
+        let contents = ".kiteloop/logs/\n.kiteloop/worktrees/\n.kiteloop/web/\n.kiteloop/backlog-tree/\n"
+        XCTAssertEqual(KiteloopProject.gitignoreAddition(for: contents), outcomeEntries)
     }
 
     func testRequiredEntriesPresentNeedNothing() {
-        let contents = ".kiteloop/logs/\n.kiteloop/worktrees/\n.kiteloop/web/\n.kiteloop/backlog-tree/\n"
+        let contents = ".kiteloop/logs/\n.kiteloop/worktrees/\n.kiteloop/web/\n.kiteloop/backlog-tree/\n" + outcomeEntries
         XCTAssertNil(KiteloopProject.gitignoreAddition(for: contents))
     }
 
     func testRequiredEntriesMatchRegardlessOfSlashStyle() {
-        let contents = ".kiteloop/logs/\n/.kiteloop/worktrees\n.kiteloop/web/*\n/.kiteloop/backlog-tree/\n"
+        let contents = ".kiteloop/logs/\n/.kiteloop/worktrees\n.kiteloop/web/*\n/.kiteloop/backlog-tree/\n/.kiteloop/outcomes.json\n.kiteloop/outcomes-history.jsonl\n"
         XCTAssertNil(KiteloopProject.gitignoreAddition(for: contents))
     }
 
@@ -136,7 +146,7 @@ final class KiteloopProjectGitignoreTests: XCTestCase {
 
         XCTAssertEqual(
             try String(contentsOf: gitignore, encoding: .utf8),
-            ".kiteloop/logs/\n.kiteloop/worktrees/\n.kiteloop/web/\n.kiteloop/backlog-tree/\n"
+            ".kiteloop/logs/\n.kiteloop/worktrees/\n.kiteloop/web/\n.kiteloop/backlog-tree/\n" + outcomeEntries
         )
     }
 

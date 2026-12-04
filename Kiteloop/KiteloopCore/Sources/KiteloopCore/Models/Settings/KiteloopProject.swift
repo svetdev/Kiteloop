@@ -129,9 +129,12 @@ package struct KiteloopProject: Identifiable {
     /// `backlog-tree/` is the private checkout of the shared backlog branch
     /// (`BacklogBranch.checkoutComponent`) — a linked worktree living inside the
     /// project root, so an unignored one leaves the tree permanently dirty and
-    /// every auto-merge refusing.
+    /// every auto-merge refusing. `outcomes.json` and `outcomes-history.jsonl`
+    /// change with every piece of evidence posted to an outcome, so a tracked
+    /// copy would leave the tree dirty the same way.
     package static let requiredGitignoreEntries = [
         ".kiteloop/worktrees/", ".kiteloop/web/", ".kiteloop/backlog-tree/",
+        ".kiteloop/outcomes.json", ".kiteloop/outcomes-history.jsonl",
     ]
 
     private func ensureKiteloopGitignored() {

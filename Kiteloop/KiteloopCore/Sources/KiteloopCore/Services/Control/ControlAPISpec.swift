@@ -220,13 +220,14 @@ package enum ControlAPISpec {
              .listWorktrees, .removeWorktree, .pruneWorktrees:
             return loopDetail(for: route)
         case .startRun, .approveRun, .cancelRun, .steerRun,
-             .listRuns, .runStatus, .runResult, .runEvents, .runLog, .manage:
+             .listRuns, .runStatus, .runResult, .runEvents, .runLog, .manage, .outcomes:
             return runOrManagementDetail(for: route)
         }
     }
 
-    /// The last two families: a run, and setting a team up.
+    /// The last families: a run, setting a team up and outcomes.
     private static func runOrManagementDetail(for route: ControlRoute) -> Detail {
+        if case .outcomes(let outcome) = route { return outcomeDetail(for: outcome) }
         guard case .manage(let managed) = route else { return runDetail(for: route) }
         return managementDetail(for: managed)
     }

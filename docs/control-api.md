@@ -67,8 +67,10 @@ its scope, get **403** before the handler runs:
   an always-ask rule stopped), [`POST /v1/agents/plan`](#post-v1agentsplan),
   [`POST /v1/agents/answer`](#post-v1agentsanswer),
   [`POST /v1/agents/choices`](#post-v1agentschoices),
-  [`POST /v1/memory/proposals/approve`](#post-v1memoryproposalsapprove) and
-  [`POST /v1/memory/proposals/reject`](#post-v1memoryproposalsreject). Refusing
+  [`POST /v1/memory/proposals/approve`](#post-v1memoryproposalsapprove),
+  [`POST /v1/memory/proposals/reject`](#post-v1memoryproposalsreject),
+  [`POST /v1/outcomes/proposals/approve`](#post-v1outcomesproposalsapprove) and
+  [`POST /v1/outcomes/proposals/reject`](#post-v1outcomesproposalsreject). Refusing
   is an answer too, so `deny`, `keepPlanning` and `reject` are gated with the
   approvals.
 - Changing an agent's permission mode, which decides whether it asks at all:
@@ -130,6 +132,7 @@ Kiteloop does unattended:
   when it is sent with one of these tokens.
 
 **Everyday work is not held.** `PATCH`/`DELETE /v1/backlog/items`,
+`PATCH`/`DELETE /v1/outcomes`,
 `POST /v1/backlog/templates/stamp`, every write under `/v1/memory` (facts,
 shared context, the Claude memory notes) and `/v1/knowledge`, `DELETE
 /v1/agents/chats`, and `POST /v1/projects/reorder`, `/pin` and `/close` apply
@@ -340,6 +343,16 @@ Status codes used: 200, 201, 202, 400, 401, 403, 404, 409, 413, 422, 500, 503.
 | GET | `/v1/memory/proposals?project=` | List a project's pending memory proposals |
 | POST | `/v1/memory/proposals/approve` | Approve one — applies it to the agent's memory |
 | POST | `/v1/memory/proposals/reject` | Reject one — takes it off the list, writes nothing |
+| GET | `/v1/outcomes?project=` | A project's outcomes — hypotheses, deliverables, test cases, metrics — with their status and the backlog items serving each |
+| POST | `/v1/outcomes` | Create an outcome |
+| PATCH | `/v1/outcomes` | Change an outcome's fields — never its status |
+| DELETE | `/v1/outcomes?project=&outcome=` | Delete an outcome and its pending proposals |
+| POST | `/v1/outcomes/evidence` | Post evidence against an outcome — a test-case cell's result, a metric's reading, or a note |
+| GET | `/v1/outcomes/history?project=&outcome=&limit=` | The outcomes' change feed, newest first |
+| GET | `/v1/outcomes/proposals?project=` | Pending proposals to move a hypothesis's or deliverable's status |
+| POST | `/v1/outcomes/proposals` | Propose a new status for a hypothesis or deliverable |
+| POST | `/v1/outcomes/proposals/approve` | Approve one — moves the outcome — a [human gate](#human-gates) |
+| POST | `/v1/outcomes/proposals/reject` | Reject one — the outcome stays where it is — a [human gate](#human-gates) |
 | GET | `/v1/agents?project=` | List a project's agents — id, name, model, state, and its budget against what it has spent |
 | POST | `/v1/agents` | Hire (summon) an agent into a project |
 | PATCH | `/v1/agents` | Change an agent already on the team — name, model, prompt, tools, rules, its day or month budget |
@@ -3093,6 +3106,305 @@ reason rather than a 200 the next launch would contradict.
 **Status:** 200 · 400 (body missing `project` or `id`) · 401 · 403 (the [operator token](#authentication) or a scoped token: a [human gate](#human-gates)) · 404 (no pending
 proposal with that id) · 409 (project not open) · 422 (the status could not be
 written; the proposal is still pending).
+
+---
+
+### Outcomes: the model
+
+An **outcome** is something a project exists to deliver, above its backlog;
+backlog items roll up into it through `servedBy`. There are four kinds, each
+with its own fields and statuses:
+
+| Kind | Its own fields | Status | How the status moves |
+|---|---|---|---|
+| `hypothesis` | `claim`, `positiveWhen` (both required) | `open`, `measuring`, `supported`, `refuted`, `inconclusive` | Only by an approved [proposal](#post-v1outcomesproposals) |
+| `deliverable` | `definitionOfDone` (required), `steps`, `due` (`YYYY-MM-DD`) | `planned`, `building`, `atRisk`, `shipped` | Only by an approved proposal |
+| `test-case` | `scenario` (required), `axes` (e.g. `{"platform": ["ios", "android"]}`) | `notVerified`, `passing`, `failing`, `blocked`, `partial` | Computed from evidence |
+| `metric` | `unit`, `target`, `direction` (`down` or `up`) — all required — `start`, `guard` | `noData`, `onTrack`, `stalled`, `regressed`, `met` | Computed from evidence |
+
+Every outcome also has `id` (a slug), `title`, `detail`, `servedBy` (backlog
+item ids), `blockedBy` (outcome ids, each one that exists, not itself, and
+never closing a cycle — a `blockedBy` that would is **409**),
+`evidence`, `createdAt` and `updatedAt`. A deliverable's step is `{"title": …}`
+with an optional `state` and an optional `states` per axis value
+(`{"ios": "done", "android": "doing"}`), each one of `todo`, `doing`, `done`,
+`blocked`.
+
+**How a computed status is read.**
+
+- A **test case**'s cells are every combination of its axes' values — one cell,
+  `{}`, with no axes. A cell is whatever the latest evidence for exactly that
+  combination says: `pass` → `passing`, `fail` → `failing`, `blocked` →
+  `blocked`, none at all → `notVerified`. The case is `failing` when any cell
+  fails, `passing` when all pass, `blocked` when every cell that does not
+  pass is blocked, `notVerified` when none has evidence, and `partial`
+  otherwise.
+- A **metric**'s readings are its evidence's `value`s in the order they were
+  posted, checked in this order: no reading → `noData`; a `guard` → `regressed`
+  when the latest reading is past its target on the wrong side (above it for
+  `down`, below it for `up`), else `onTrack` — a guard is never `met` or
+  `stalled`; the latest reading at or past the target → `met`; the latest reading
+  worse than the best one before it — the nearest the target of `start` and
+  every earlier reading → `regressed`; the last **3** readings all equal → `stalled`;
+  otherwise `onTrack` — moving toward the target, or holding for fewer than 3
+  readings.
+
+**A hypothesis's `positiveWhen` locks** once it has left `open`, and while a
+proposal on it is pending: changing it then is **409**, as a pre-registered
+rule should be.
+
+**Blocked.** An outcome is blocked while any outcome in its `blockedBy` has not
+reached its kind's end: a hypothesis `supported`, `refuted` or
+`inconclusive`; a deliverable `shipped`; a test case `passing`; a metric
+`met` — or, for a guard, `onTrack`. `GET` reports `blocked` and `blockedOn`,
+the ids still in the way.
+
+**Where it is kept.** `<project>/.kiteloop/outcomes.json` holds the outcomes and
+the pending proposals; `<project>/.kiteloop/outcomes-history.jsonl` is an
+append-only line per change (`created`, `edited`, `deleted`, `evidenceAdded`,
+`proposalFiled`, `proposalApproved`, `proposalRejected`, and `statusChanged` for
+every status that moved, judged or computed). Both are under `.kiteloop/`, kept
+out of git; a project that tracks parts of `.kiteloop/` has both added to its
+`.gitignore`. No file is no outcomes. A file that does not decode is moved aside
+beside itself and the call answers **500** saying so; the next one starts fresh.
+A change writes its history line first and the file second.
+
+**Who did it.** Evidence and proposals carry `by`, the credential the call came
+with as the access log names it — `control`, `operator`, a scoped token's name
+and scope, a paired phone's name. It is never read from the body. Agents that
+share the operator token are one name here; give each agent that needs its own
+attribution a [scoped token](#post-v1tokens) of its own.
+
+**From inside a run.** An agent's `set_outcome` files a proposal
+from its turn: tagged with the autopilot run it is working in (`run`, the
+workflow execution id) and that run's backlog item (`item`), with the agent's
+name as `by`. `list_outcomes` reads the outcomes with what each judged one may
+be moved to. Both tools are always on: every agent gets them whatever its
+tool list names, since one only files a proposal a person or the review gate
+answers and the other only reads. The run's reviewer is handed an
+*Outcome proposals in this run* block beside the diff. When the run ends:
+
+| The run | Its proposals |
+|---|---|
+| Lands through the review gate (`done`, with `approveReviewPassedRuns` on) | Approved; the history line says `by: "review gate"`, with the `run` and a `reason`. One whose move no longer applies is rejected with why |
+| Is blocked or cancelled | Rejected, with the reason |
+| Anything else — parked at the human gate, an investigation, a usage-limit park | Left pending for a person |
+
+**Scopes.** Reads are `read`. Creating an outcome, posting evidence, filing a
+proposal and answering one are `operate`, as filing a backlog item is; `PATCH`
+and `DELETE` are `configure`, as they are for a backlog item. None is held as a
+[configuration change](#configuration-changes-wait-on-a-person). Answering a
+proposal is a [human gate](#human-gates).
+
+### GET /v1/outcomes
+
+Every outcome in the project, in the order created, each with its `status`,
+its `evidence`, `pendingProposals`, `blocked` and `blockedOn`, and `backlog` — how the items in
+`servedBy` stand: `total`, `counts` by backlog status, and the ids the backlog
+no longer has (`missing`). A hypothesis adds `locked`; a test case adds
+`cells`, each with its `status`, the `evidence` id and `at` that decided it; a
+metric adds `latest`, its last reading.
+
+| Query | Required | Notes |
+|---|---|---|
+| `project` | yes | Path or folder name |
+
+```bash
+curl -s -H "$H" "$B/outcomes?project=video-player"
+```
+
+```json
+{
+  "project": "video-player",
+  "count": 1,
+  "pendingProposals": 0,
+  "outcomes": [
+    {
+      "id": "captions-render",
+      "kind": "test-case",
+      "title": "Captions render",
+      "detail": null,
+      "status": "partial",
+      "scenario": "Turn captions on mid-playback",
+      "axes": {"platform": ["ios", "android"]},
+      "cells": [
+        {"cell": {"platform": "ios"}, "status": "passing", "evidence": "ev-3c1f0a9b2d4e", "at": "2026-11-29T10:02:11Z"},
+        {"cell": {"platform": "android"}, "status": "notVerified", "evidence": null, "at": null}
+      ],
+      "servedBy": ["caption-renderer", "caption-toggle"],
+      "blockedBy": [],
+      "blocked": false,
+      "blockedOn": [],
+      "backlog": {"total": 2, "counts": {"done": 1, "ready": 1}, "missing": []},
+      "pendingProposals": 0,
+      "evidence": ["…"],
+      "createdAt": "2026-11-28T09:00:00Z",
+      "updatedAt": "2026-11-29T10:02:11Z"
+    }
+  ]
+}
+```
+
+**Status:** 200 · 400 (missing `?project=`) · 401 · 409 (project not open) · 500
+(`outcomes.json` could not be read; it was moved aside).
+
+---
+
+### POST /v1/outcomes
+
+Creates an outcome. `project`, `kind` and `title` are required, with the
+kind's own required fields; `id` is slugged from the title when not given. A
+field the kind does not have is **400**. `status` is refused: **409** for a
+hypothesis or deliverable, naming the proposals route; **400** for a test case or
+metric, whose status is computed.
+
+```bash
+curl -s -H "$H" -d '{"project":"video-player","kind":"metric","title":"Startup time",
+  "unit":"ms","start":900,"target":600,"direction":"down","servedBy":["preload-manifest"]}' $B/outcomes
+```
+
+Answers **201** with `{"outcome": {…}}`, the outcome as `GET` reports it.
+
+**Status:** 201 · 400 (a missing or malformed field, or one the kind does not
+have) · 401 · 409 (project not open, the id is taken, or a judged `status`) · 500
+(not written).
+
+---
+
+### PATCH /v1/outcomes
+
+Changes the fields named; `project` and `outcome` (the id) are required, and
+`kind` cannot change. `detail`, `due` and `start` take `null` to clear.
+Answers `{"outcome": {…}, "changed": ["title"]}`.
+
+- `status` on a hypothesis or deliverable is **409** —
+  `A hypothesis's status changes only through an approved proposal: POST /v1/outcomes/proposals`.
+  On a test case or metric it is **400**.
+- `positiveWhen` on a hypothesis that has left `open` is **409**: it is locked.
+
+**Status:** 200 · 400 · 401 · 403 (a scoped token below `configure`) · 404 (no
+such outcome) · 409 · 500.
+
+---
+
+### DELETE /v1/outcomes
+
+Deletes `?outcome=` from `?project=`, with its pending proposals. Refused with
+**409** while another outcome names it in `blockedBy`. Answers
+`{"deleted": "<id>"}`.
+
+**Status:** 200 · 400 · 401 · 403 (a scoped token below `configure`) · 404 · 409 · 500.
+
+---
+
+### POST /v1/outcomes/evidence
+
+Appends one piece of evidence; nothing edits or removes it afterwards.
+
+| Field | Type | Notes |
+|---|---|---|
+| `project`, `outcome` | string | **Required** |
+| `method` | string | **Required**. `automated`, `agent` or `manual` |
+| `source` | string | A run id, a CI URL, a commit |
+| `files` | array of strings | Paths the evidence rests on |
+| `note` | string | |
+| `cell` | object | Test case only, and required there: every axis, each with one of its values |
+| `result` | string | Test case only, and required there: `pass`, `fail` or `blocked` |
+| `value` | number | Metric only, and required there: the reading |
+
+Evidence on a hypothesis or deliverable takes none of the last three and moves
+no status. A field that does not apply to the kind is **400**.
+
+```bash
+curl -s -H "$H" -d '{"project":"video-player","outcome":"captions-render","method":"automated",
+  "cell":{"platform":"android"},"result":"pass","source":"https://ci.example.com/run/88"}' $B/outcomes/evidence
+```
+
+Answers **201** with `{"evidence": {…}, "status": "passing"}` — the outcome's
+status after it. A status that moved also leaves a `statusChanged` line in the
+history.
+
+**Status:** 201 · 400 · 401 · 404 (no such outcome) · 409 (project not open) · 500.
+
+---
+
+### GET /v1/outcomes/history
+
+The change feed, newest first. A proposal answered by a run's ending also
+carries `run` and `reason`.
+
+| Query | Required | Notes |
+|---|---|---|
+| `project` | yes | Path or folder name |
+| `outcome` | no | Narrow to one outcome |
+| `limit` | no | 1…1000; defaults to 100 |
+
+```json
+{
+  "project": "video-player",
+  "count": 2,
+  "history": [
+    {"at": "2026-11-29T10:02:11Z", "outcome": "captions-render", "event": "statusChanged",
+     "by": "control", "from": "notVerified", "to": "partial"},
+    {"at": "2026-11-29T10:02:11Z", "outcome": "captions-render", "event": "evidenceAdded",
+     "by": "control", "evidence": "ev-3c1f0a9b2d4e"}
+  ]
+}
+```
+
+**Status:** 200 · 400 (missing `?project=`, or a `limit` outside 1…1000) · 401 · 409.
+
+---
+
+### GET /v1/outcomes/proposals
+
+The pending proposals, oldest first: `{"project", "count", "proposals": [{"id",
+"outcome", "status", "reason", "files", "run", "item", "by", "at"}]}`. An answered
+proposal leaves the list; what became of it is in the history.
+
+**Status:** 200 · 400 · 401 · 409.
+
+---
+
+### POST /v1/outcomes/proposals
+
+Asks for a hypothesis or deliverable to move to `status`. `project`, `outcome`,
+`status` and `reason` are required; `files` (the evidence it rests on), `run`
+and `item` are optional. A proposal carrying a `run` is answered by that run's
+ending, as [above](#outcomes-the-model). Nothing moves until a person approves it.
+
+```bash
+curl -s -H "$H" -d '{"project":"checkout-study","outcome":"one-page-checkout-converts","status":"supported",
+  "reason":"Two weeks over the threshold","files":["reports/conversion.csv"],"run":"run-41"}' $B/outcomes/proposals
+```
+
+Answers **201** with `{"proposal": {…}}`.
+
+**Status:** 201 · 400 (a missing field, or a status the kind does not have) ·
+401 · 404 (no such outcome) · 409 (project not open, a test case or metric —
+computed, so nothing to propose — or the outcome is already at that status).
+
+---
+
+### POST /v1/outcomes/proposals/approve
+
+Moves the outcome to the proposed status and takes the proposal off the list —
+a [human gate](#human-gates), so it takes the control token or a paired
+phone's. Body: `project` and `id` (the proposal's). Answers
+`{"proposal": {…}, "answer": "approved"}`. A proposal whose move no longer
+makes sense — the outcome is already at that status — is **409** and stays
+pending. Answering the same id twice is **404**.
+
+**Status:** 200 · 400 · 401 · 403 (a [human gate](#human-gates)) · 404 · 409.
+
+---
+
+### POST /v1/outcomes/proposals/reject
+
+Takes the proposal off the list; the outcome does not move. Same body, and
+`"answer": "rejected"`. A [human gate](#human-gates).
+
+**Status:** 200 · 400 · 401 · 403 (a [human gate](#human-gates)) · 404 · 409.
 
 ---
 

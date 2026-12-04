@@ -72,6 +72,27 @@ package enum KiteloopToolSchemas {
         ]
     )
 
+    package static let setOutcome = ToolSchema(
+        name: "set_outcome",
+        description: "Propose a new status for one of the project's outcomes — a hypothesis (open, measuring, supported, refuted, inconclusive) or a deliverable (planned, building, atRisk, shipped). Nothing moves now: inside an autopilot run your reviewer sees the proposal, the review gate approves it if it lands the run, and a blocked or cancelled run rejects it; otherwise a person answers it. Test cases and metrics are computed from evidence and cannot be proposed.",
+        inputSchema: [
+            "type": "object",
+            "properties": [
+                "outcome": ["type": "string", "description": "The outcome's id, as list_outcomes shows it"],
+                "status": ["type": "string", "description": "The status to move it to"],
+                "reason": ["type": "string", "description": "Why the work supports the move"],
+                "files": ["type": "array", "items": ["type": "string"], "description": "Paths of the evidence it rests on"]
+            ],
+            "required": ["outcome", "status", "reason"]
+        ]
+    )
+
+    package static let listOutcomes = ToolSchema(
+        name: "list_outcomes",
+        description: "List the project's outcomes — hypotheses, deliverables, test cases, metrics — with each one's id, status and what set_outcome may propose for it.",
+        inputSchema: ["type": "object", "properties": [:]]
+    )
+
     package static let askHuman = ToolSchema(
         name: "ask_human",
         description: "Ask the human operator a question when you need clarification or a decision",
@@ -440,22 +461,24 @@ package enum KiteloopToolSchemas {
     // MARK: - Schema Sets by Agent Type
 
     package static let commonAgentTools: [ToolSchema] = [
-        messageAgent, broadcastAgents, publishEvent, proposeMemory, askHuman, hireAgent, fireAgent,
+        messageAgent, broadcastAgents, publishEvent, proposeMemory, setOutcome, listOutcomes, askHuman, hireAgent, fireAgent,
         recallKnowledge, saveKnowledge, followUp, taskCreate, taskUpdate, requestMCPServer, startImprovementLoop,
         startCleanCodeLoop, startDebate, webNavigate, webScreenshot, webReadText, webConsole, webInspectHead, webListElements,
         webClick, webType, webScroll
     ]
 
-    package static func schemasForAgent(_ agent: Agent) -> [ToolSchema] {
-        var schemas: [ToolSchema] = []
-        let toolNames = Set(agent.tools)
+    /// Tools every agent gets whatever its tool list says, so an agent hired
+    /// before they existed, or from a template that doesn't name them, can
+    /// still read and propose the project's outcomes. Safe to give everyone:
+    /// `set_outcome` only files a proposal, which a person or the review gate
+    /// answers, and `list_outcomes` only reads.
+    package static let alwaysOnToolNames: Set<String> = [setOutcome.name, listOutcomes.name]
 
-        for schema in commonAgentTools {
-            if toolNames.contains(schema.name) {
-                schemas.append(schema)
-            }
-        }
-        return schemas
+    /// The agent's listed Kiteloop tools plus the always-on ones, in the
+    /// order `commonAgentTools` declares them.
+    package static func schemasForAgent(_ agent: Agent) -> [ToolSchema] {
+        let toolNames = Set(agent.tools).union(alwaysOnToolNames)
+        return commonAgentTools.filter { toolNames.contains($0.name) }
     }
 
     package static func jsonToolDefinitions(for agent: Agent) -> [[String: Any]] {
@@ -469,8 +492,8 @@ package enum KiteloopToolSchemas {
     }
 
     /// The definitions as the one JSON text the tool bridge is handed
-    /// (`KITELOOP_TOOL_DEFS`) and answers `tools/list` with — nil for an agent
-    /// with none of Kiteloop's tools, which gets no bridge. `FirstTurnCost`
+    /// (`KITELOOP_TOOL_DEFS`) and answers `tools/list` with. Every agent has
+    /// at least the always-on tools, so every agent gets a bridge. `FirstTurnCost`
     /// measures this same text.
     package static func toolDefinitionsJSON(for agent: Agent) -> String? {
         let definitions = jsonToolDefinitions(for: agent)

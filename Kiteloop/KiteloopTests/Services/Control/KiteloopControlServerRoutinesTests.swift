@@ -445,8 +445,12 @@ final class KiteloopControlServerRoutinesTests: XCTestCase {
             Agent(name: "Chief", model: "sonnet", systemPrompt: "", tools: tools, denied: [], permissionMode: "default")
         }
 
-        XCTAssertEqual(KiteloopToolSchemas.schemasForAgent(agent(["Read", "follow_up"])).map(\.name), ["follow_up"])
-        XCTAssertEqual(KiteloopToolSchemas.schemasForAgent(agent(["Read", "ask_human"])).map(\.name), ["ask_human"])
+        let alwaysOn = KiteloopToolSchemas.alwaysOnToolNames
+        let offered = { (tools: [String]) in
+            KiteloopToolSchemas.schemasForAgent(agent(tools)).map(\.name).filter { !alwaysOn.contains($0) }
+        }
+        XCTAssertEqual(offered(["Read", "follow_up"]), ["follow_up"])
+        XCTAssertEqual(offered(["Read", "ask_human"]), ["ask_human"])
         XCTAssertEqual(ToolAppearance.icon(for: "follow_up"), "alarm")
     }
 

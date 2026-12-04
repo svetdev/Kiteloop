@@ -1153,6 +1153,8 @@ class BacklogAutopilot {
         rests on a claim the worker itself refuted is a scope failure, and a
         claim marked `held` that the code contradicts is a blocking finding.{{/if}}
 
+        {{#if state.outcomeProposals}}{{state.outcomeProposals}}{{/if}}
+
         {{#if state.reviewerDiffFacts}}{{state.reviewerDiffFacts}}
 
         These facts are read off the diff directly — trust them over your own
@@ -3989,7 +3991,47 @@ class BacklogAutopilot {
             await orchestrator?.workflowEngine.mergeState(executionID: executionID,
                                                           updates: ["reviewerEvidence": .string(evidence)])
         }
+        // What the worker proposed for the project's outcomes, which landing
+        // this run would approve: the reviewer judges those claims too.
+        if let block = await outcomeProposalsBlock(executionID: executionID) {
+            await orchestrator?.workflowEngine.mergeState(executionID: executionID,
+                                                          updates: ["outcomeProposals": .string(block)])
+        }
         return true
+    }
+
+    /// The reviewer's block about the outcome proposals this run filed
+    /// (`OutcomeAgentTools.reviewBlock`), or nil when it filed none or the
+    /// outcomes could not be read.
+    private func outcomeProposalsBlock(executionID: String) async -> String? {
+        guard let projectRoot else { return nil }
+        let store = OutcomeStore(projectRoot: projectRoot)
+        return await Task.detached(priority: .userInitiated) {
+            do {
+                return OutcomeAgentTools.reviewBlock(try store.load(), run: executionID)
+            } catch {
+                autopilotLog.error("Outcome proposals not read for review: \(String(describing: error), privacy: .public)")
+                return nil
+            }
+        }.value
+    }
+
+    /// Answers the outcome proposals a finished run filed, as its ending says
+    /// (`OutcomeRunSettlement`): approved when the review gate landed it,
+    /// rejected when it was blocked or cancelled, left for a person otherwise.
+    private func settleOutcomeProposals(_ result: ItemResult, executionID: String?) {
+        guard let projectRoot, let run = executionID ?? result.executionID else { return }
+        let settlement = OutcomeRunSettlement.of(itemOutcome: Self.outcomeString(result.outcome),
+                                                 landsReviewPassedWork: approveReviewPassedRuns)
+        guard settlement != .leave else { return }
+        let store = OutcomeStore(projectRoot: projectRoot)
+        Task.detached(priority: .utility) {
+            do {
+                _ = try store.update { $0.settle(run: run, settlement, at: Date()) }
+            } catch {
+                autopilotLog.error("Outcome proposals of run \(run, privacy: .public) not settled: \(String(describing: error), privacy: .public)")
+            }
+        }
     }
 
     /// The reviewer the execution's own graph names — the one fixed when the
@@ -6552,6 +6594,7 @@ class BacklogAutopilot {
             mergeCommit: result.mergeCommit
         )
         currentRunRecord?.items.append(record)
+        settleOutcomeProposals(result, executionID: executionID)
     }
 
     /// Files a judged score against the run rows for an item. Matches the *last*

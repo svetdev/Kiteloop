@@ -79,6 +79,7 @@ struct MainWindow: View {
     @State private var showingSetupWizard = false
     @State private var isLoadingProject = false
     private let backlogSidebarID = "__backlog__"
+    private let outcomesSidebarID = "__outcomes__"
     private let memorySidebarID = "__memory__"
     private let autopilotSidebarID = "__autopilot__"
     private let portfolioSidebarID = "__portfolio__"
@@ -1081,32 +1082,24 @@ struct MainWindow: View {
 
     /// Vertical rank of a detail screen, matching sidebar order — drives slide direction.
     private func detailOrderRank(_ id: String?) -> Int {
-        switch id {
-        case backlogSidebarID: return 0
-        case memorySidebarID: return 1
-        case autopilotSidebarID: return 2
-        case routinesSidebarID: return 3
-        case portfolioSidebarID: return 4
-        default:
-            if let id, let idx = currentSession?.orchestrator.agents.firstIndex(where: { $0.id == id }) {
-                return 10 + idx
-            }
-            return 100
-        }
+        guard let id else { return 100 }
+        return projectScreens.firstIndex { $0.id == id }
+            ?? currentSession?.orchestrator.agents.firstIndex { $0.id == id }.map { 10 + $0 }
+            ?? 100
+    }
+
+    /// The screens the sidebar lists above the agents, in its order, by name.
+    private var projectScreens: [(id: String, name: String)] {
+        [(backlogSidebarID, "Backlog"), (outcomesSidebarID, "Outcomes"), (memorySidebarID, "Memory"),
+         (autopilotSidebarID, "Autopilot"), (routinesSidebarID, "Routines"), (portfolioSidebarID, "Portfolio")]
     }
 
     private var detailSelectionKey: String { currentSession?.selectedAgentID ?? "__none__" }
 
     /// Human-readable name for a detail screen id (for the split pane's header).
     private func detailScreenName(for id: String) -> String {
-        switch id {
-        case backlogSidebarID: return "Backlog"
-        case memorySidebarID: return "Memory"
-        case autopilotSidebarID: return "Autopilot"
-        case routinesSidebarID: return "Routines"
-        case portfolioSidebarID: return "Portfolio"
-        default: return currentSession?.orchestrator.agents.first { $0.id == id }?.name ?? "Chat"
-        }
+        projectScreens.first { $0.id == id }?.name
+            ?? currentSession?.orchestrator.agents.first { $0.id == id }?.name ?? "Chat"
     }
 
     private var detailSlideTransition: AnyTransition {
@@ -1467,6 +1460,9 @@ struct MainWindow: View {
                     }
                 )
                 .id("\(projID)-backlog")
+            } else if agentID == outcomesSidebarID {
+                OutcomesView(model: session.outcomesViewModel)
+                    .id("\(projID)-outcomes")
             } else if agentID == memorySidebarID {
                 MemoryBrowserView(
                     viewModel: session.memoryViewModel,

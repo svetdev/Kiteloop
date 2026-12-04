@@ -18,6 +18,8 @@ final class ControlAccessTests: XCTestCase {
         ("POST", "/v1/agents/mode"),
         ("POST", "/v1/memory/proposals/approve"),
         ("POST", "/v1/memory/proposals/reject"),
+        ("POST", "/v1/outcomes/proposals/approve"),
+        ("POST", "/v1/outcomes/proposals/reject"),
     ]
 
     /// The gates there were before those: approving an item or a run, landing a branch.
@@ -71,7 +73,8 @@ final class ControlAccessTests: XCTestCase {
     func testDrivingAnAgentStaysOpenToTheOperatorToken() throws {
         let open = [("POST", "/v1/agents/message"), ("POST", "/v1/agents/interrupt"), ("POST", "/v1/agents/tasks/stop"),
                     ("GET", "/v1/memory/proposals"), ("GET", "/v1/attention"), ("GET", "/v1/agents/transcript"),
-                    ("POST", "/v1/runs/exec-1/cancel"), ("POST", "/v1/backlog/move")]
+                    ("POST", "/v1/runs/exec-1/cancel"), ("POST", "/v1/backlog/move"),
+                    ("GET", "/v1/outcomes"), ("POST", "/v1/outcomes/evidence"), ("POST", "/v1/outcomes/proposals")]
         for (method, path) in open {
             XCTAssertNil(try refusal(.operatorToken, method, path), "\(method) \(path)")
             XCTAssertNil(try refusal(.scoped(.operate), method, path), "\(method) \(path)")
