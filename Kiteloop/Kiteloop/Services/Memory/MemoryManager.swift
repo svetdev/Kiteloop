@@ -62,8 +62,19 @@ actor MemoryManager: MemoryManaging {
     private let knowledgeProvider: (any KnowledgeProviding)?
     private let knowledgeRecallService: KnowledgeRecallService?
 
-    init(project: KiteloopProject, knowledgeProvider: (any KnowledgeProviding)? = nil, knowledgeRecallService: KnowledgeRecallService? = nil) {
+    /// The person's own instructions every Claude session reads, composed in
+    /// ahead of the project's. Nil leaves them out — a test passes nil, so
+    /// what it measures does not depend on the machine it runs on.
+    private let globalInstructions: URL?
+
+    /// `~/.claude/CLAUDE.md`, under the Kiteloop home.
+    static var defaultGlobalInstructions: URL { KiteloopHome.url.appending(path: ".claude/CLAUDE.md") }
+
+    init(project: KiteloopProject, knowledgeProvider: (any KnowledgeProviding)? = nil,
+         knowledgeRecallService: KnowledgeRecallService? = nil,
+         globalInstructions: URL? = MemoryManager.defaultGlobalInstructions) {
         self.project = project
+        self.globalInstructions = globalInstructions
         self.knowledgeProvider = knowledgeProvider
         self.knowledgeRecallService = knowledgeRecallService
         self.encoder = JSONEncoder()
@@ -829,14 +840,13 @@ actor MemoryManager: MemoryManaging {
     }
 
     private func loadClaudeMDChain(projectRoot: URL) -> String {
-        let home = KiteloopHome.url
         var paths: [URL] = []
 
         // Only include global ~/.claude/CLAUDE.md for non-home workspaces
         // Home workspace agents get context from knowledge packages, not personal CLAUDE.md
         let isHome = projectRoot.path(percentEncoded: false) == KiteloopProject.homeWorkspace.rootURL.path(percentEncoded: false)
-        if !isHome {
-            paths.append(home.appending(path: ".claude/CLAUDE.md"))
+        if !isHome, let globalInstructions {
+            paths.append(globalInstructions)
         }
 
         paths.append(ProjectFolder.working(projectRoot).appending(path: "CLAUDE.md"))

@@ -837,7 +837,7 @@ final class KiteloopControlServerHireAgentTests: XCTestCase {
             runtime: MockAgentRuntime(),
             eventBus: eventBus,
             subscriptionEngine: SubscriptionEngine(eventBus: eventBus),
-            memoryManager: MemoryManager(project: project),
+            memoryManager: MemoryManager(project: project, globalInstructions: nil),
             skillRegistry: skillRegistry
         )
         let session = ProjectSession(

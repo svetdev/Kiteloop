@@ -13,7 +13,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testProposeCreatesApendingProposal() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let proposal = try await manager.proposeUpdate(agentID: "coder", content: "Learned: use async/await for concurrency")
 
         XCTAssertEqual(proposal.status, .pending)
@@ -25,7 +25,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testApproveWritesToMemory() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let proposal = try await manager.proposeUpdate(agentID: "coder", content: "Pattern: use actors for shared state")
 
         try await manager.approve(proposalID: proposal.id)
@@ -38,7 +38,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testRejectRemovesFromPending() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let proposal = try await manager.proposeUpdate(agentID: "coder", content: "Something wrong")
 
         try await manager.reject(proposalID: proposal.id)
@@ -51,7 +51,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testEditWritesModifiedContent() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let proposal = try await manager.proposeUpdate(agentID: "coder", content: "Original content")
 
         try await manager.edit(proposalID: proposal.id, newContent: "Edited content")
@@ -62,7 +62,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testEditRecordsBothProposedAndApprovedContentOnDisk() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let proposal = try await manager.proposeUpdate(agentID: "coder", content: "Original content")
 
         try await manager.edit(proposalID: proposal.id, newContent: "Edited content")
@@ -78,7 +78,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testApproveAndRejectLeaveApprovedContentNil() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let approved = try await manager.proposeUpdate(agentID: "coder", content: "Approve me")
         let rejected = try await manager.proposeUpdate(agentID: "coder", content: "Reject me")
 
@@ -120,7 +120,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testMultipleApprovalsAccumulate() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p1 = try await manager.proposeUpdate(agentID: "coder", content: "First learning")
         let p2 = try await manager.proposeUpdate(agentID: "coder", content: "Second learning")
 
@@ -133,7 +133,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testComposeSystemContext() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
 
         try "This is a Swift macOS app.".write(to: project.contextURL, atomically: true, encoding: .utf8)
 
@@ -154,13 +154,13 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testSharedContextEmpty() async {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let context = await manager.sharedContext()
         XCTAssertEqual(context, "")
     }
 
     func testSaveSharedContextWritesTheFile() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
 
         try await manager.saveSharedContext("This is a Swift macOS app.")
 
@@ -175,7 +175,7 @@ final class MemoryManagerTests: XCTestCase {
     /// done.
     func testSaveSharedContextThrowsWhenDirectoryIsMissing() async throws {
         try FileManager.default.removeItem(at: project.kiteloopDirURL)
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
 
         do {
             try await manager.saveSharedContext("Never lands.")
@@ -197,7 +197,7 @@ final class MemoryManagerTests: XCTestCase {
             try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: project.kiteloopDirURL.path(percentEncoded: false))
         }
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         do {
             try await manager.saveSharedContext("The edit that cannot land.")
             XCTFail("expected saveSharedContext to throw when .kiteloop is not writable")
@@ -212,7 +212,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testCurrentMemoryEmpty() async {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let memory = await manager.currentMemory(agentID: "nonexistent")
         XCTAssertEqual(memory, "")
     }
@@ -254,7 +254,7 @@ final class MemoryManagerTests: XCTestCase {
         let registry = SkillRegistry(scanPaths: [skillsDir])
         await registry.reload()
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let agent = Agent(
             id: "coder", name: "Coder", model: "sonnet",
             systemPrompt: "You are a coder.",
@@ -275,7 +275,7 @@ final class MemoryManagerTests: XCTestCase {
         let claudeMDContent = "Always use structured concurrency in this project."
         try claudeMDContent.write(to: tempDir.appending(path: "CLAUDE.md"), atomically: true, encoding: .utf8)
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let agent = Agent(
             id: "coder", name: "Coder", model: "sonnet",
             systemPrompt: "You are a coder.",
@@ -294,7 +294,7 @@ final class MemoryManagerTests: XCTestCase {
         bytes.append(Data(" Never block main.".utf8))
         try bytes.write(to: tempDir.appending(path: "CLAUDE.md"))
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let composed = await manager.composeSystemContext(agent: agent())
         XCTAssertTrue(composed.contains("# Project Instructions"))
         XCTAssertTrue(composed.contains("Use structured concurrency."))
@@ -323,7 +323,7 @@ final class MemoryManagerTests: XCTestCase {
     /// An approved write lands as one index line plus a body carrying the whole
     /// of what was approved.
     func testApproveWritesAnIndexLineAndATopicBody() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let content = "Bedrock tokens expire after eight hours\n\nRe-run `aws sso login` when the runtime reports 403."
         let proposal = try await manager.proposeUpdate(agentID: "coder", content: content)
         try await manager.approve(proposalID: proposal.id)
@@ -345,7 +345,7 @@ final class MemoryManagerTests: XCTestCase {
     /// The point of the split: what rides into the prompt stays bounded however
     /// much has been remembered.
     func testInjectedMemoryIsBoundedByTheIndexBudget() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         // Far past the cap, written straight into the file: a hand-edited index
         // must be bounded on the way in too, not only on the way out.
         let facts = (0..<(AgentMemoryIndex.maxFacts + 30)).map {
@@ -367,7 +367,7 @@ final class MemoryManagerTests: XCTestCase {
     /// Past the cap the write is refused, and the refusal says what would let it
     /// through. Nothing is appended and nothing is evicted.
     func testAWritePastTheCapIsRejectedWithAReason() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         for i in 0..<AgentMemoryIndex.maxFacts {
             let p = try await manager.proposeUpdate(agentID: "coder", content: "fact \(i) about something distinct")
             try await manager.approve(proposalID: p.id)
@@ -395,7 +395,7 @@ final class MemoryManagerTests: XCTestCase {
 
     /// The way past a full index: name the fact being replaced.
     func testSupersedesLetsAWriteThroughAFullIndex() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         for i in 0..<AgentMemoryIndex.maxFacts {
             let p = try await manager.proposeUpdate(agentID: "coder", content: "fact \(i) about something distinct")
             try await manager.approve(proposalID: p.id)
@@ -424,7 +424,7 @@ final class MemoryManagerTests: XCTestCase {
     /// exists to cover: the write used to rebuild the whole file from the facts
     /// alone and silently drop everything else.
     func testApprovedAddKeepsAHumanSectionBelowTheFactList() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let seed = try await manager.proposeUpdate(agentID: "coder", content: "First learning")
         try await manager.approve(proposalID: seed.id)
 
@@ -444,7 +444,7 @@ final class MemoryManagerTests: XCTestCase {
 
     /// The same section survives a merge, which also rewrites the whole index.
     func testApprovedMergeKeepsAHumanSectionBelowTheFactList() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let first = try await manager.proposeUpdate(agentID: "coder", content: "Sessions are spawned through the runtime")
         try await manager.approve(proposalID: first.id)
         let second = try await manager.proposeUpdate(agentID: "coder", content: "The runtime spawns every session")
@@ -469,7 +469,7 @@ final class MemoryManagerTests: XCTestCase {
 
     /// And a deletion, which rewrites the index with one fewer fact.
     func testApprovedDeleteKeepsAHumanSectionBelowTheFactList() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let seed = try await manager.proposeUpdate(agentID: "coder", content: "Fact to be deleted")
         try await manager.approve(proposalID: seed.id)
         let topic = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0].topic
@@ -507,7 +507,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testCurrentAndInjectedMemoryKeepEveryFactAroundABadByte() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         try await seedIndexWithABadByte(manager)
 
         let index = await manager.currentMemory(agentID: "coder")
@@ -521,7 +521,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testApprovedAddKeepsEveryFactAroundABadByte() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         try await seedIndexWithABadByte(manager)
 
         let proposal = try await manager.proposeUpdate(agentID: "coder", content: "Third fact is added")
@@ -534,7 +534,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testApprovedDeleteKeepsTheOtherFactAroundABadByte() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         try await seedIndexWithABadByte(manager)
         let facts = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))
         let first = try XCTUnwrap(facts.first { $0.headline == "First fact survives" })
@@ -560,7 +560,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testSharedContextKeepsEveryLineAroundABadByte() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         try writeWithABadByte("Context line before", "Context line after", to: project.contextURL)
 
         let context = await manager.sharedContext()
@@ -569,7 +569,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testFleetKnowledgeKeepsEveryLineAroundABadByte() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let url = project.kiteloopDirURL.appending(path: CoordinatorKnowledge.fileName)
         try writeWithABadByte("Knowledge line before", "Knowledge line after", to: url)
 
@@ -579,13 +579,13 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testFleetKnowledgeIsEmptyWhenTheFileIsMissing() async {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let knowledge = await manager.fleetKnowledge()
         XCTAssertEqual(knowledge, "")
     }
 
     func testATopicBodyWithABadByteIsListedAndRecalled() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         try writeWithABadByte("Zeppelin body before", "Zeppelin body after", to: topicsURL().appending(path: "zeppelin.md"))
 
         let topics = await manager.memoryTopics(agentID: "coder")
@@ -598,7 +598,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testAnArchivedTopicBodyWithABadByteIsListed() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let url = topicsURL().appending(path: "archive").appending(path: "zeppelin.md")
         try writeWithABadByte("Archived body before", "Archived body after", to: url)
 
@@ -616,7 +616,7 @@ final class MemoryManagerTests: XCTestCase {
         try FileManager.default.createDirectory(at: project.agentDir(for: "coder"), withIntermediateDirectories: true)
         try legacy.write(to: memoryURL(), atomically: true, encoding: .utf8)
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let index = await manager.currentMemory(agentID: "coder")
 
         XCTAssertTrue(AgentMemoryIndex.isIndex(index), index)
@@ -640,7 +640,7 @@ final class MemoryManagerTests: XCTestCase {
         try FileManager.default.createDirectory(at: project.agentDir(for: "coder"), withIntermediateDirectories: true)
         try "Learned: the first thing".write(to: memoryURL(), atomically: true, encoding: .utf8)
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         _ = await manager.currentMemory(agentID: "coder")
         let p = try await manager.proposeUpdate(agentID: "coder", content: "Learned: a second thing")
         try await manager.approve(proposalID: p.id)
@@ -657,7 +657,7 @@ final class MemoryManagerTests: XCTestCase {
         try FileManager.default.createDirectory(at: project.agentDir(for: "coder"), withIntermediateDirectories: true)
         try legacy.write(to: memoryURL(), atomically: true, encoding: .utf8)
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let composed = await manager.composeSystemContext(agent: agent())
         XCTAssertEqual(AgentMemoryIndex.parse(composed).count, AgentMemoryIndex.maxFacts)
         XCTAssertFalse(composed.contains("Learned: thing number 0\n"))
@@ -666,7 +666,7 @@ final class MemoryManagerTests: XCTestCase {
     // MARK: - Recall
 
     func testRecallReadsATopicBodyTheIndexOnlySummarises() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(
             agentID: "coder",
             content: "Bedrock tokens expire\n\nRe-run `aws sso login` when the runtime reports 403."
@@ -681,7 +681,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testRecallFindsATopicByTheSlugTheIndexPrints() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "Prefer actors over locks\n\nBecause the orchestrator is @MainActor.")
         try await manager.approve(proposalID: p.id)
         let topic = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0].topic
@@ -703,7 +703,7 @@ final class MemoryManagerTests: XCTestCase {
             try writeTopicBody("topic-\(i)", "Bedrock tokens expire\n\nbody number \(i)")
         }
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let hit = await manager.recallMemory(agentID: "coder", query: "bedrock tokens")
 
         let shown = (1...8).filter { hit.contains("body number \($0)") }
@@ -717,7 +717,7 @@ final class MemoryManagerTests: XCTestCase {
             try writeTopicBody("topic-\(i)", "Bedrock tokens expire\n\nbody number \(i)")
         }
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let hit = await manager.recallMemory(agentID: "coder", query: "bedrock tokens")
 
         XCTAssertTrue(hit.contains("(1 further topic matched and is not shown here"), hit)
@@ -733,7 +733,7 @@ final class MemoryManagerTests: XCTestCase {
         }
         try writeTopicBody("zzz-exact", "Bedrock tokens expire\n\nbody exact")
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let hit = await manager.recallMemory(agentID: "coder", query: "bedrock tokens")
 
         XCTAssertTrue(hit.contains("body exact"), hit)
@@ -746,7 +746,7 @@ final class MemoryManagerTests: XCTestCase {
         try writeTopicBody("a-note", "Bedrock tokens expire\n\nfirst body")
         try writeTopicBody("b-note", "Bedrock tokens rotate\n\nsecond body")
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let hit = await manager.recallMemory(agentID: "coder", query: "bedrock tokens")
 
         XCTAssertEqual(
@@ -763,7 +763,7 @@ final class MemoryManagerTests: XCTestCase {
             try writeTopicBody("topic-\(i)", "Note number \(i)\n\nbody number \(i) mentions tokens")
         }
 
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let hit = await manager.recallMemory(agentID: "coder", query: "tokens kubernetes")
 
         let shown = (1...9).filter { hit.contains("body number \($0)") }
@@ -777,7 +777,7 @@ final class MemoryManagerTests: XCTestCase {
     /// untouched, and moves the body under `memory/archive/` — the same
     /// destination `archiveBody` uses for a `.archive` proposal.
     func testArchiveFactDropsOnlyThatLineAndKeepsTheBody() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         for content in ["First fact", "Second fact", "Third fact"] {
             let p = try await manager.proposeUpdate(agentID: "coder", content: content)
             try await manager.approve(proposalID: p.id)
@@ -802,7 +802,7 @@ final class MemoryManagerTests: XCTestCase {
     /// takes the index below `maxFacts`, a write that was refused for being
     /// full is accepted without needing `supersedes:`.
     func testArchivingTakesTheIndexBelowTheCapForTheNextApproval() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         for i in 0..<AgentMemoryIndex.maxFacts {
             let p = try await manager.proposeUpdate(agentID: "coder", content: "fact \(i) about something distinct")
             try await manager.approve(proposalID: p.id)
@@ -824,7 +824,7 @@ final class MemoryManagerTests: XCTestCase {
 
     /// A topic naming neither an index line nor a body changes nothing.
     func testArchivingAnUnknownTopicChangesNoFile() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "The only fact")
         try await manager.approve(proposalID: p.id)
         let before = await manager.currentMemory(agentID: "coder")
@@ -847,7 +847,7 @@ final class MemoryManagerTests: XCTestCase {
     /// and into `archivedTopics`, body intact — the surface this item exists
     /// to add, since nothing in the app read `memory/archive/` before it.
     func testArchivingMovesATopicIntoTheArchivedList() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "A fact worth keeping around")
         try await manager.approve(proposalID: p.id)
         let topic = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0].topic
@@ -866,7 +866,7 @@ final class MemoryManagerTests: XCTestCase {
     /// No archive directory at all — nothing has ever been archived — is an
     /// empty list, not an error.
     func testArchivedTopicsIsEmptyWhenNothingHasBeenArchived() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "A fact that stays in the index")
         try await manager.approve(proposalID: p.id)
 
@@ -879,7 +879,7 @@ final class MemoryManagerTests: XCTestCase {
     /// later fact under the same slug collides, and `archiveBody` resolves it
     /// with a `-2` suffix. That suffixed body is listed too.
     func testACollisionSuffixedArchivedBodyIsListed() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let first = try await manager.proposeUpdate(agentID: "coder", content: "Sessions are spawned through the runtime")
         try await manager.approve(proposalID: first.id)
         let topic = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0].topic
@@ -900,7 +900,7 @@ final class MemoryManagerTests: XCTestCase {
     /// the exclusion `archiveBody`'s doc comment promises, unaffected by
     /// `archivedTopics` existing.
     func testArchivedBodiesStayAbsentFromRecallAndInjectedMemory() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "Bedrock tokens expire\n\nRe-run aws sso login.")
         try await manager.approve(proposalID: p.id)
         let topic = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0].topic
@@ -919,7 +919,7 @@ final class MemoryManagerTests: XCTestCase {
     /// Archive then restore: the body is live again, gone from the archive,
     /// and the index carries one line with the original topic and date.
     func testRestoringAnArchivedFactPutsItBackInBothTiers() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "Bedrock tokens expire\n\nRe-run aws sso login.")
         try await manager.approve(proposalID: p.id)
         let original = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0]
@@ -941,7 +941,7 @@ final class MemoryManagerTests: XCTestCase {
     /// A full index refuses a restore with the approval's sentence, and
     /// nothing moves: the body stays archived and the index file is unchanged.
     func testRestoringIntoAFullIndexIsRefusedAndChangesNothing() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "A fact that gets archived early")
         try await manager.approve(proposalID: p.id)
         let topic = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0].topic
@@ -971,7 +971,7 @@ final class MemoryManagerTests: XCTestCase {
     /// A live body under the same name refuses the restore before anything
     /// moves — neither body is overwritten and the index is left alone.
     func testRestoringOverALiveBodyOfTheSameNameIsRefused() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "Sessions are spawned through the runtime")
         try await manager.approve(proposalID: p.id)
         let topic = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0].topic
@@ -998,7 +998,7 @@ final class MemoryManagerTests: XCTestCase {
     /// A restore adds and never replaces: a `supersedes:` the body carries is
     /// dropped, and a line the index already has that covers it refuses it.
     func testRestoringAFactTheIndexAlreadyCoversIsRefused() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "Sessions are spawned through the runtime")
         try await manager.approve(proposalID: p.id)
         let topic = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0].topic
@@ -1024,7 +1024,7 @@ final class MemoryManagerTests: XCTestCase {
     /// Deleting an archived body removes its file and its listing, and leaves
     /// the index and every live body byte-for-byte as they were.
     func testDeletingAnArchivedFactRemovesOnlyItsBody() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         for content in ["A token was recorded here by mistake", "Sessions are spawned through the runtime"] {
             let p = try await manager.proposeUpdate(agentID: "coder", content: content)
             try await manager.approve(proposalID: p.id)
@@ -1050,7 +1050,7 @@ final class MemoryManagerTests: XCTestCase {
     /// An id naming no archived body is refused, naming the topic, and no
     /// file changes — not even a live body under that name.
     func testDeletingAnUnknownArchivedFactIsRefusedAndChangesNothing() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "Sessions are spawned through the runtime")
         try await manager.approve(proposalID: p.id)
         let topic = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0].topic
@@ -1072,7 +1072,7 @@ final class MemoryManagerTests: XCTestCase {
     /// Two archived bodies sharing a slug (`topic` and `topic-2`): deleting
     /// one leaves the other in place.
     func testDeletingOneOfTwoSameSlugArchivedBodiesLeavesTheOther() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let first = try await manager.proposeUpdate(agentID: "coder", content: "Sessions are spawned through the runtime")
         try await manager.approve(proposalID: first.id)
         let topic = AgentMemoryIndex.parse(await manager.currentMemory(agentID: "coder"))[0].topic
@@ -1107,7 +1107,7 @@ final class MemoryManagerTests: XCTestCase {
     /// The corrected line keeps its topic and its place; only its headline and
     /// date change, and the lines around it are untouched.
     func testRewritingAFactKeepsItsTopicAndPositionAndDatesItToday() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let before = try await seedThreeBackdatedFacts(manager)
 
         try await manager.rewriteFact(agentID: "coder", topic: before[1].topic, content: "Right port is 8443\n\nThe dev server listens there.")
@@ -1123,7 +1123,7 @@ final class MemoryManagerTests: XCTestCase {
     /// The body holds the corrected text, and recall finds it by a word only
     /// the correction says.
     func testRewritingAFactReplacesItsBodyAndRecallFindsTheNewText() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let facts = try await seedThreeBackdatedFacts(manager)
         let topic = facts[1].topic
 
@@ -1141,7 +1141,7 @@ final class MemoryManagerTests: XCTestCase {
     /// An unknown topic and blank text are both refused, and neither the index
     /// nor the body changes by a byte.
     func testARefusedRewriteChangesNoFile() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let facts = try await seedThreeBackdatedFacts(manager)
         let bodyURL = topicsURL().appending(path: "\(facts[1].topic).md")
         let indexBefore = try Data(contentsOf: memoryURL())
@@ -1164,7 +1164,7 @@ final class MemoryManagerTests: XCTestCase {
     /// A typed fact on an empty index lands as one line dated today and a
     /// body holding the whole text.
     func testAddingAFactByHandWritesAnIndexLineAndABody() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
 
         try await manager.addFact(agentID: "coder", content: "Deploys go through staging first\n\nNever straight to prod.")
 
@@ -1181,7 +1181,7 @@ final class MemoryManagerTests: XCTestCase {
     /// A full index refuses a typed fact the way it refuses an approval, and
     /// neither the index nor the topics directory changes.
     func testAddingAFactToAFullIndexIsRefusedAndChangesNothing() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         for i in 0..<AgentMemoryIndex.maxFacts {
             let p = try await manager.proposeUpdate(agentID: "coder", content: "fact \(i) about something distinct")
             try await manager.approve(proposalID: p.id)
@@ -1205,7 +1205,7 @@ final class MemoryManagerTests: XCTestCase {
 
     /// Text with no headline is refused before any file is written.
     func testAddingBlankTextIsRefusedAndWritesNothing() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
 
         for content in ["", "  \n\n "] {
             do {
@@ -1224,7 +1224,7 @@ final class MemoryManagerTests: XCTestCase {
 
     /// The human gate is still the only way in: proposing writes nothing.
     func testAProposalAloneReachesNeitherTier() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         _ = try await manager.proposeUpdate(agentID: "coder", content: "Something unapproved")
 
         let index = await manager.currentMemory(agentID: "coder")
@@ -1237,7 +1237,7 @@ final class MemoryManagerTests: XCTestCase {
     }
 
     func testARejectedProposalReachesNeitherTier() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let p = try await manager.proposeUpdate(agentID: "coder", content: "Something wrong")
         try await manager.reject(proposalID: p.id)
 
@@ -1269,7 +1269,7 @@ final class MemoryManagerTests: XCTestCase {
     /// this process knows about.
     func testAProposalThatCannotBeWrittenIsNotFiled() async throws {
         try blockProposals()
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
 
         do {
             _ = try await manager.proposeUpdate(agentID: "coder", content: "Learned: something worth keeping")
@@ -1289,7 +1289,7 @@ final class MemoryManagerTests: XCTestCase {
     /// than as work waiting for a human.
     @MainActor
     func testTheProposeMemoryToolAnswersWithTheFailure() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let eventBus = EventBus(eventsURL: project.eventsURL)
         let orchestrator = Orchestrator(
             runtime: MockAgentRuntime(),
@@ -1315,7 +1315,7 @@ final class MemoryManagerTests: XCTestCase {
     /// file still says `pending`, and the file is what the next launch loads.
     @MainActor
     func testAnApprovalWhoseStatusWriteFailsSurfacesAsAWriteError() async throws {
-        let manager = MemoryManager(project: project)
+        let manager = MemoryManager(project: project, globalInstructions: nil)
         let proposal = try await manager.proposeUpdate(
             agentID: "coder", content: "Bedrock tokens expire after eight hours"
         )
@@ -1335,18 +1335,18 @@ final class MemoryManagerTests: XCTestCase {
     /// did not cost the working one: a proposal that was written is there at the
     /// next launch, and so is its approval.
     func testAProposalAndItsApprovalSurviveANewManager() async throws {
-        let first = MemoryManager(project: project)
+        let first = MemoryManager(project: project, globalInstructions: nil)
         let proposal = try await first.proposeUpdate(
             agentID: "coder", content: "Bedrock tokens expire after eight hours"
         )
 
-        let reopened = MemoryManager(project: project)
+        let reopened = MemoryManager(project: project, globalInstructions: nil)
         let reloaded = await reopened.pendingProposals()
         XCTAssertEqual(reloaded.map(\.id), [proposal.id],
                        "a filed proposal is on disk, not just in the actor that filed it")
         try await reopened.approve(proposalID: proposal.id)
 
-        let again = MemoryManager(project: project)
+        let again = MemoryManager(project: project, globalInstructions: nil)
         let pending = await again.pendingProposals()
         XCTAssertTrue(pending.isEmpty, "an approval that landed does not come back pending")
         let memory = await again.currentMemory(agentID: "coder")
