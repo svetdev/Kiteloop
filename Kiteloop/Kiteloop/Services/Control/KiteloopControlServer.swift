@@ -648,15 +648,18 @@ final class KiteloopControlServer {
              .answerConfigChange, .listConfigChanges, .configChangeOutcome:
             return await FleetEndpoints(server: self).answer(route, req)
         case .startRun, .listRuns, .runStatus, .runResult, .runEvents, .runLog,
-             .approveRun, .cancelRun, .steerRun, .manage, .outcomes:
+             .approveRun, .cancelRun, .steerRun, .manage, .outcomes, .jobs:
             return await runOrManagementRoute(route, req)
         }
     }
 
-    /// The last areas: a run, setting a team up and outcomes.
+    /// The last areas: a run, setting a team up, outcomes and jobs.
     private func runOrManagementRoute(_ route: ControlRoute, _ req: HTTPServer.Request) async -> HTTPServer.Response {
         if case .outcomes(let outcome) = route {
             return OutcomeEndpoints(server: self).answer(outcome, req)
+        }
+        if case .jobs(let job) = route {
+            return await JobEndpoints(server: self).answer(job, req)
         }
         guard case .manage(let managed) = route else {
             return await RunEndpoints(server: self).answer(route, req)
@@ -983,11 +986,25 @@ final class KiteloopControlServer {
 
     /// The line, and with a note the detail file whose What it is.
     static func file(_ filing: ItemFiling, id: String, in backlog: BacklogViewModel) -> BacklogViewModel.FilingOutcome {
+        if let job = filing.job { return fileJob(filing, job, id: id, in: backlog) }
         guard let note = filing.note else {
             return backlog.addItem(sectionName: filing.epic, id: id, title: filing.title, verify: nil, status: .draft)
         }
         return backlog.fileGroomedItem(sectionName: filing.epic, id: id, title: filing.title, size: nil, verify: nil,
                                        status: .draft, detailMarkdown: "## What\n\n\(note)\n")
+    }
+
+    /// A `flow:job` item: its detail file carries the command in its
+    /// frontmatter and the note, or else the title, as its What. Filed at
+    /// `draft` like every filing — a person promotes it, and commits the
+    /// detail file the job will run from.
+    private static func fileJob(_ filing: ItemFiling, _ job: JobSpec, id: String,
+                                in backlog: BacklogViewModel) -> BacklogViewModel.FilingOutcome {
+        let markdown = BacklogSerializer.jobFrontmatter(job) + "\n## What\n\n\(filing.note ?? filing.title)\n"
+        let outcome = backlog.fileGroomedItem(sectionName: filing.epic, id: id, title: filing.title, size: nil,
+                                              verify: nil, status: .draft, detailMarkdown: markdown)
+        if outcome.didFile { backlog.updateItemFlow(itemID: id, flow: .job) }
+        return outcome
     }
 
     static func filingRefusal(_ outcome: BacklogViewModel.FilingOutcome, id: String) -> HTTPServer.Response {

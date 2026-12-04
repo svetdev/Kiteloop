@@ -49,6 +49,8 @@ package enum ControlRoute: Equatable {
     /// What a project exists to deliver, the evidence for it, and the
     /// proposals that move a judged status.
     case outcomes(OutcomeRoute)
+    /// A project's `flow:job` items: list, start, cancel.
+    case jobs(JobRoute)
 
     // Backlog + history
     case listBacklog
@@ -254,6 +256,8 @@ package enum ControlRoute: Equatable {
             return true
         case .outcomes(let outcome):
             return outcome.answersForThePerson
+        case .jobs(let job):
+            return job.answersForThePerson
         default: return false
         }
     }
@@ -303,6 +307,8 @@ package enum ControlRoute: Equatable {
             return managed.scope
         case .outcomes(let outcome):
             return outcome.scope
+        case .jobs(let job):
+            return job.scope
         }
     }
 
@@ -349,7 +355,10 @@ package enum ControlRoute: Equatable {
              .listTokens, .mintToken, .revokeToken, .mintHook, .revokeHook,
              // Outcomes are everyday work, as backlog items are; answering a
              // proposal is a human gate, refused rather than held.
-             .outcomes:
+             .outcomes,
+             // A job is a backlog item's run; starting one by hand is a human
+             // gate, refused rather than held.
+             .jobs:
             return false
         case .manage(let managed):
             return managed.changesConfiguration
@@ -522,6 +531,10 @@ package enum ControlRouter {
         Row("POST", "/v1/outcomes/proposals")           { _ in .outcomes(.fileOutcomeProposal) },
         Row("POST", "/v1/outcomes/proposals/approve")   { _ in .outcomes(.approveOutcomeProposal) },
         Row("POST", "/v1/outcomes/proposals/reject")    { _ in .outcomes(.rejectOutcomeProposal) },
+
+        Row("GET",  "/v1/jobs")                         { _ in .jobs(.listJobs) },
+        Row("POST", "/v1/jobs/start")                   { _ in .jobs(.startJob) },
+        Row("POST", "/v1/jobs/cancel")                  { _ in .jobs(.cancelJob) },
 
         Row("GET",  "/v1/coordinator/refill")   { _ in .getCoordinatorRefill },
         Row("PUT",  "/v1/coordinator/refill")   { _ in .setCoordinatorRefill },

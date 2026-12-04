@@ -63,6 +63,8 @@ extension KiteloopControlServer {
         // `reset` answer with what they wrote, and a run state in a write
         // response is a value the write never set.
         body["run"] = await Self.runState(entry.autopilot)
+        // A running job is not an agent's run; this is where it shows.
+        body["jobs"] = JobEndpoints.running(entry.session.jobRunner)
         await Self.clearReportedInconsistency(body["run"] as? [String: Any], autopilot: entry.autopilot,
                                               via: "GET /v1/autopilot")
         // (`GET /v1/projects` does the same through `runState(_:clearingInconsistencyVia:)`.)
@@ -174,6 +176,8 @@ extension KiteloopControlServer {
         // `land` approves and merges it.
         AutopilotConfigField(name: "approvalGate") { $0.autopilot.approvalGate.rawValue },
         AutopilotConfigField(name: "maxRetries") { $0.autopilot.maxRetries },
+        // How a project's `flow:job` items share it: one long, one short.
+        AutopilotConfigField(name: "shortJobMaxMinutes") { $0.autopilot.shortJobMaxMinutes },
         // Read-only, and derived: the worker node's clock is this project's own
         // p95 worker phase plus half again, the gate's the same over its own
         // phase, each counting only that phase's runs (`RunTimeouts`). Both are
@@ -462,6 +466,7 @@ extension KiteloopControlServer {
     /// the verify map's rules, and a rule matching every path is the setting.
     private static func applyAutopilotRunFlags(_ json: [String: Any], to autopilot: BacklogAutopilot) {
         if let rounds = json["maxRetries"] as? Int { autopilot.maxRetries = rounds }
+        if let minutes = json["shortJobMaxMinutes"] as? Int { autopilot.shortJobMaxMinutes = minutes }
     }
 
     /// The project's one budget. Validated rather than coerced: a budget that

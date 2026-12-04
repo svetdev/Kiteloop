@@ -73,6 +73,9 @@ its scope, get **403** before the handler runs:
   [`POST /v1/outcomes/proposals/reject`](#post-v1outcomesproposalsreject). Refusing
   is an answer too, so `deny`, `keepPlanning` and `reject` are gated with the
   approvals.
+- Starting a job item by hand: [`POST /v1/jobs/start`](#post-v1jobsstart) — the
+  approval a project below `land` autonomy waits for before it runs a shell
+  command unattended.
 - Changing an agent's permission mode, which decides whether it asks at all:
   [`POST /v1/agents/mode`](#post-v1agentsmode), and
   [`POST /v1/agents/message`](#post-v1agentsmessage) when the message is
@@ -353,6 +356,9 @@ Status codes used: 200, 201, 202, 400, 401, 403, 404, 409, 413, 422, 500, 503.
 | POST | `/v1/outcomes/proposals` | Propose a new status for a hypothesis or deliverable |
 | POST | `/v1/outcomes/proposals/approve` | Approve one — moves the outcome — a [human gate](#human-gates) |
 | POST | `/v1/outcomes/proposals/reject` | Reject one — the outcome stays where it is — a [human gate](#human-gates) |
+| GET | `/v1/jobs?project=&lines=` | A project's job items (`flow:job`): the one running, with its elapsed time and log tail, what each ready one waits for, and how each last ended |
+| POST | `/v1/jobs/start` | Start a ready job item now — a [human gate](#human-gates) |
+| POST | `/v1/jobs/cancel` | Stop a running job: SIGTERM to its process group, SIGKILL ten seconds later |
 | GET | `/v1/agents?project=` | List a project's agents — id, name, model, state, and its budget against what it has spent |
 | POST | `/v1/agents` | Hire (summon) an agent into a project |
 | PATCH | `/v1/agents` | Change an agent already on the team — name, model, prompt, tools, rules, its day or month budget |
@@ -680,6 +686,11 @@ curl -s -H "$H" $B/projects
         "order": ["stale-cache-key", "flaky-verify-command", "docs-control-api"],
         "orderIndex": 1
       },
+      "jobs": [
+        {"item": "lint-pass", "title": "Full lint pass", "phase": "running", "slot": "long",
+         "command": "./scripts/lint-pass.sh --all", "startedAt": "2026-08-09T09:40:02Z",
+         "elapsedSeconds": 5060}
+      ],
       "queue": {
         "ready": 7,
         "runnable": 4,
@@ -700,6 +711,13 @@ curl -s -H "$H" $B/projects
 assigned for that project. `run` is the same block
 [`GET /v1/autopilot`](#get-v1autopilot) returns, from the same derivation — see
 [Run state](#run-state) for what each field means.
+
+`jobs` is what `run` does not cover: the project's `flow:job` items running or
+verifying now, oldest first — at most one long and one short — each with its
+item, title, `phase` (`running` or `verifying`), `slot`, command, start and
+elapsed seconds. Empty when none is. A project with `run.running: false` and a
+non-empty `jobs` is busy. [`GET /v1/jobs`](#get-v1jobs) has each job's log
+tail; [Jobs: the model](#jobs-the-model) says what a job is.
 
 `unattendedPermissions` is how an unattended run is permitted, and today it is
 always `auto`: a run's worker and reviewer are spawned in Claude Code's auto
@@ -1712,6 +1730,7 @@ curl -s -H "$H" "$B/autopilot?project=kiteloop"
   "autonomy": "off",
   "approvalGate": "propose",
   "maxRetries": 3,
+  "shortJobMaxMinutes": 30,
   "stallTimeoutMinutes": 20,
   "budgetUSD": 25,
   "autoMergeOnApproval": false,
@@ -1745,9 +1764,13 @@ curl -s -H "$H" "$B/autopilot?project=kiteloop"
     "phaseRail": null,
     "order": [],
     "orderIndex": null
-  }
+  },
+  "jobs": []
 }
 ```
+
+`jobs` is the project's running `flow:job` items, the same list
+[`GET /v1/projects`](#get-v1projects) gives beside `run`.
 
 `worker` and `reviewer` are agent **ids** (never names), `null` until
 assigned — the same condition `autopilotReady` reports in `GET /v1/projects`.
@@ -2106,6 +2129,7 @@ autopilot config, exactly as if set in the Autopilot UI.
 | `approvalGate` | string | `"propose"` \| `"land"` (default `"propose"`) — what happens to a run the reviewer passed: `propose` parks it at the approval gate and a person's approval does not merge; `land` approves it without a person and merges it. Independent of `autonomousWorkEnabled`. 400 on any other value. See [The autonomy dial](#the-autonomy-dial) |
 | `useWorktree` | bool | **Retired, ignored** — worktree isolation is not a setting: a project whose root is a git repository always runs its items in a worktree, and a plain directory runs in the live tree, saying why in the run log. Tolerated, whatever it holds, so old callers keep working, and absent from `GET`. A config file that still holds the key loads as before and ignores it. Model: [`worktree-isolation.md`](worktree-isolation.md) |
 | `maxRetries` | int | Worker/reviewer rounds one item gets in a run — the Autopilot tab's **Review rounds** stepper, clamped to `1…10` (default `3`). A reviewer still sending the work back after the last round ends the run rather than looping. Not the across-runs retry ceiling on items that produce nothing |
+| `shortJobMaxMinutes` | int | The longest `timeout:` a `flow:job` item may have and still be **short**, clamped to `0…1440` (default `30`). A project runs at most one long job and one short job at a time; `0` turns the short slot off — one job at a time, whatever its timeout. A running job keeps the slot it started in. See [Jobs: the model](#jobs-the-model) |
 | `stallTimeoutMinutes` | int | **Deprecated, ignored** — no longer a setting; tolerated so old callers keep working, and answered with the derived value. See [The two timeouts are derived, not set](#the-two-timeouts-are-derived-not-set) |
 | `refuteRoundEnabled` | bool | **Retired, ignored** — the refute round was removed, and a rejecting review goes straight back to the worker; tolerated, whatever it holds, so old callers keep working, and absent from `GET`. A config file that still holds the key loads as before and ignores it |
 | `budgetUSD` | number \| null | **This project's one budget** — most it may spend in one local day, and the hard stop that pauses autopilot for the rest of a sitting once spent ([`GET`](#get-v1autopilot) reports the spend). Must be positive, or `null` to clear it (400 otherwise). Not the portfolio ceiling — that is [`PUT /v1/coordinator/scheduling`](#put-v1coordinatorscheduling). See [The one budget](#the-one-budget) |
@@ -2151,6 +2175,7 @@ The response echoes the **full** resulting configuration:
   "autonomy": "off",
   "approvalGate": "propose",
   "maxRetries": 3,
+  "shortJobMaxMinutes": 30,
   "stallTimeoutMinutes": 20,
   "budgetUSD": 25,
   "autoMergeOnApproval": false,
@@ -2197,6 +2222,7 @@ Reset to:
 |---|---|
 | `autonomy` | `off` (`autonomousWorkEnabled` clear, `approvalGate` at `propose`) |
 | `maxRetries` | `3` |
+| `shortJobMaxMinutes` | `30` |
 | `budgetUSD` | `null` (no ceiling of its own) |
 | `worktreeSetupCommand` | `null` |
 | `baseBranch` | `null` (the checkout's own `HEAD`) |
@@ -2220,6 +2246,7 @@ The response echoes the **full** resulting configuration, same shape as `GET`/`P
   "autonomy": "off",
   "approvalGate": "propose",
   "maxRetries": 3,
+  "shortJobMaxMinutes": 30,
   "stallTimeoutMinutes": 20,
   "budgetUSD": null,
   "autoMergeOnApproval": false,
@@ -3432,6 +3459,159 @@ Takes the proposal off the list; the outcome does not move. Same body, and
 `"answer": "rejected"`. A [human gate](#human-gates).
 
 **Status:** 200 · 400 · 401 · 403 (a [human gate](#human-gates)) · 404 · 409.
+
+---
+
+### Jobs: the model
+
+A **job item** runs one shell command instead of an agent's turn — a pass that
+takes hours, which a worker's run cannot hold. It is an ordinary backlog item
+with `flow:job` on its line and the command in its detail file's frontmatter:
+
+```markdown
+- [ ] lint-pass | Full lint pass over the tree | flow:job | needs:lint-config | ready
+```
+
+```yaml
+---
+run: "./scripts/lint-pass.sh --all"
+commit:                # optional: the paths committed on success, and only these
+  - reports/lint-pass.json
+minFreeGB: 20          # optional: refuse to start below this much free disk
+timeout: 6h            # optional: 90m, 6h, 2h30m, or a bare number of minutes
+verify:                # optional: run at the project root after the job exits 0
+  - name: report
+    cmd: "test -s reports/lint-pass.json"
+---
+```
+
+**Ready** asks only for the detail file and its `run:` — no How, Validation or
+size — and `needs:` holds a job back as it holds any item. An agent's run never
+picks a job item up; the project's job runner does.
+
+**Starting.** At `land` autonomy a ready job starts on its own at the next look
+(every 15 seconds), unless the project or the fleet is paused; below `land` it
+waits for a person: **Start Job** on its row in the Backlog, or
+[`POST /v1/jobs/start`](#post-v1jobsstart). Jobs run in slots of their own: no
+agent, no token spend, not counted against `maxConcurrentRuns`. Before it
+starts:
+
+- the command is read from the detail file **as committed** on the branch the
+  repository holding it has checked out — never the working copy, so an
+  uncommitted edit, by a person or an agent's run, is not what runs;
+- `minFreeGB`, when set, is checked against the project's volume;
+- its slot must be free (below).
+
+**Two slots.** A project runs at most one **long** job and one **short** job at
+a time, so a five-minute probe does not wait behind a pass of hours. A job is
+short when the committed `timeout:` is at or under the project's
+`shortJobMaxMinutes` ([`PUT /v1/autopilot`](#put-v1autopilot), default 30);
+a job with no `timeout:`, or a longer one, is long. Two long jobs queue, and
+so do two short ones; `waitingFor` names the job holding the slot —
+`another long job is running (lint-pass)`. At `land`, one look may start both,
+and a ready short job starts past a long one waiting on the long slot. A job
+keeps the slot it started in, even if the limit changes while it runs.
+`shortJobMaxMinutes: 0` turns the short slot off: one job per project at a
+time, whatever its timeout, waiting with `another job is running (…)`.
+
+The command runs with `/bin/sh -c` at the project root, detached in a session
+of its own, so it outlives the app. Its stdout and stderr go to
+`.kiteloop/jobs/<item>/log`; its pid, start, end and exit status to
+`.kiteloop/jobs/<item>/state.json` (both gitignored). The exact command and who
+started it go in the item's Notes, and the item moves to `active`.
+
+**Ending.**
+
+| What happened | The item |
+|---|---|
+| Exit 0, verify passes (or there is none) | Only the `commit:` paths are committed; `done`, with a Notes line: how long, the exit status, the last log lines |
+| Exit 0, verify fails, or the commit fails | `blocked`, with the verify's output |
+| Exit non-zero | `blocked: job failed: the job exited N`, with the log tail in Notes |
+| Past `timeout` | Stopped as a cancel is; `blocked: job timed-out` |
+| Cancelled | `blocked: job cancelled: cancelled by <who>` |
+
+The verify and commit run beside the look, so a long verify holds up neither
+the other slot nor a start. Two jobs that end together may verify side by side,
+but their commits go one at a time, each naming only its own paths.
+
+Each ending is a look for the fleet, as a run finishing is.
+
+**Across a relaunch.** At every look the runner reads the state files again. A
+job still running — its pid alive with the start time recorded — is watched as
+before; one that ended while the app was away is finished from the exit status
+its wrapper shell wrote. A job whose process is gone with no exit recorded is
+`blocked: job lost: lost (app restarted)`. Both a long and a short job are
+picked up this way, each back in the slot its state file records (a state file
+written before there were two slots reads as long). A second copy is never
+started while a state file says one runs.
+
+---
+
+### GET /v1/jobs
+
+Every job item in the project, in run order.
+
+```bash
+curl -s -H "$H" "$B/jobs?project=my-app&lines=5"
+```
+
+```json
+{
+  "project": "my-app",
+  "running": ["lint-pass", "sim-probe"],
+  "shortJobMaxMinutes": 30,
+  "jobs": [
+    {"item": "lint-pass", "title": "Full lint pass", "phase": "running", "slot": "long",
+     "command": "./scripts/lint-pass.sh --all", "pid": 41822,
+     "startedAt": "2026-11-30T01:12:09Z", "endedAt": null, "elapsedSeconds": 5410,
+     "exitCode": null, "reason": null, "waitingFor": null,
+     "logTail": ["checked 812 of 1900 files"]},
+    {"item": "sim-probe", "title": "Simulator probe", "phase": "running", "slot": "short",
+     "command": "./scripts/probe.sh", "pid": 41907,
+     "startedAt": "2026-11-30T02:40:51Z", "endedAt": null, "elapsedSeconds": 95,
+     "exitCode": null, "reason": null, "waitingFor": null, "logTail": ["booting"]},
+    {"item": "lint-pass-2", "title": "Second pass", "phase": "waiting", "slot": "long",
+     "waitingFor": "another long job is running (lint-pass)", "logTail": []}
+  ]
+}
+```
+
+`running` lists the items whose jobs run or verify now, oldest first — at most
+two. `phase` is `waiting` for a ready item with no run of its own going, else
+its latest run's: `running`, `verifying`, `succeeded`, `failed`, `timed-out`,
+`cancelled` or `lost`. `slot` is the slot a running job started in, or the one a
+waiting job would take by its detail file's `timeout:` now — the committed one
+decides at the start. `waitingFor` says why a ready job has not started: its
+Definition of Ready, the job holding its slot, approval below `land`, or a
+pause. `lines` is 0…200, default 20.
+
+**Status:** 200 · 400 (missing `project`, or `lines` out of range) · 401 · 409 (project not open).
+
+---
+
+### POST /v1/jobs/start
+
+```bash
+curl -s -X POST -H "$H" -H 'Content-Type: application/json' \
+  -d '{"project":"my-app","item":"lint-pass"}' "$B/jobs/start"
+```
+
+Starts a ready job item now, answering with the job as `GET /v1/jobs` reports
+it. Refused with the reason when the item is not a ready job item, another job
+holds its slot, its `needs:` are not met, its detail is not committed, or the disk
+is below `minFreeGB`. A [human gate](#human-gates): an agent that could start
+one would be approving its own unattended shell command.
+
+**Status:** 202 · 400 (missing `project` or `item`) · 401 · 403 (a [human gate](#human-gates)) · 404 (no such item) · 409 (the refusal, as above).
+
+---
+
+### POST /v1/jobs/cancel
+
+Same body. SIGTERM to the job's process group, SIGKILL to whatever is left ten
+seconds later; the item is blocked, saying who stopped it.
+
+**Status:** 200 · 400 · 401 · 404 (no such item) · 409 (project not open, or no running job for that item).
 
 ---
 

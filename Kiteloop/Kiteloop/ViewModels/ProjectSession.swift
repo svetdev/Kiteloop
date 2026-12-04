@@ -48,6 +48,9 @@ final class ProjectSession {
     let backlogViewModel: BacklogViewModel
     /// The Outcomes page: what the project exists to deliver, above the backlog.
     let outcomesViewModel: OutcomesViewModel
+    /// Runs the project's `flow:job` items — wired to the project's autopilot
+    /// where that is made (`MainWindow.backlogAutopilot(for:)`).
+    let jobRunner: JobRunner
     let traceViewModel: TraceViewModel?
     let activityFeed: ActivityFeedViewModel
 
@@ -118,6 +121,8 @@ final class ProjectSession {
         }
         self.backlogViewModel = backlogVM
         self.outcomesViewModel = OutcomesViewModel(project: project, store: OutcomeStore(projectRoot: project.rootURL), backlog: backlogVM)
+        self.jobRunner = JobRunner(projectRoot: project.rootURL, backlog: backlogVM)
+        backlogVM.jobRunner = jobRunner
         self.traceViewModel = orchestrator.traceStore.map { TraceViewModel(store: $0, agentName: Self.traceAgentName(orchestrator), chatTitle: Self.traceChatTitle(sessionStore)) }
         self.activityFeed = ActivityFeedViewModel(eventBus: orchestrator.eventBus, agentName: Self.traceAgentName(orchestrator))
 

@@ -585,6 +585,20 @@ Entry format:
 **Evidence:** `OutcomeRunSettlement`, `OutcomeBook.settle`, `OutcomeAgentTools.reviewBlock` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Outcomes/`); `BacklogAutopilot.settleOutcomeProposals`; `OutcomeRunToolsTests`.
 **Status:** holds
 
+## [2026-11-30] A job runs only what is committed, and an agent cannot start one
+**Kind:** rule
+**What:** A `flow:job` item's command is read from its detail file as committed on the checked-out branch, never the working copy. An agent may propose a job item, but it is always filed as a draft, and starting one by hand (`POST /v1/jobs/start`) is a human gate; only a project at Land autonomy starts a ready job unattended.
+**Why:** A job runs an arbitrary shell command for hours with nobody watching. Reading the committed file means what runs is what could be reviewed, not an edit an agent's run made a minute earlier, and an agent able to file and start its own job would be approving its own unattended command.
+**Evidence:** `JobRepository.committedSpec(detail:)`; `JobRoute.answersForThePerson`; the draft gate in `CoordinatorQueueRefill.gate`; `JobRunnerTests.testTheCommandIsTheCommittedOneNotAnEditSince`.
+**Status:** holds
+
+## [2026-11-30] A project runs one long job and one short job, classed by timeout
+**Kind:** decision
+**What:** A `flow:job` item is short when its committed `timeout:` is at or under the project's `shortJobMaxMinutes` (default 30); with no timeout, or a longer one, it is long. A project runs at most one of each at a time; two of a kind queue. The class is fixed at the start and recorded in the job's state file, so a limit changed mid-run moves no running job. `shortJobMaxMinutes: 0` is one job at a time. Two jobs' verifies may run side by side, but their commits go through one queue.
+**Why:** With one job per project, a five-minute probe waited behind a lint pass of more than an hour. The timeout is the one thing a job's author already states about its length, and a job with none is taken at its worst. Two long passes at once would contend for the same disk and CPU the slot limit exists to protect; two commits at once race for the repository's index.
+**Evidence:** `JobSlots`, `JobLandingQueue` (`Kiteloop/KiteloopCore/Sources/KiteloopCore/Services/Autopilot/Jobs/JobSlots.swift`); `JobRunner.launch`; `JobSlotsTests`; `JobRunnerTests.testALongAndAShortJobRunTogetherAndASecondOfAKindWaits`.
+**Status:** holds
+
 ## [2026-11-30] A named project's root is a state folder inside the folder it works in
 **Kind:** decision
 **What:** A second project over a folder lives at `<folder>/.kiteloop/projects/<name>`; that path is its identity and holds its whole state, and `ProjectFolder.working` maps exactly that path to the folder at every child-process start (the subprocess seam, the agent CLI, jobs, the verify shell) and for the folder's own files. Its branches and refs are `kiteloop-<name>/…`.

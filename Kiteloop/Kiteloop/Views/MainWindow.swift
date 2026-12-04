@@ -1457,6 +1457,7 @@ struct MainWindow: View {
                     // The same cached instance the Autopilot panel drives, so an
                     // item's history offers the run that panel would start.
                     autopilot: backlogAutopilot(for: session),
+                    jobRunner: session.jobRunner,
                     // This surface presents the item page, so the app-level
                     // open-item action routes here rather than opening a second
                     // page of its own. See `openItem(_:in:)`.
@@ -1898,21 +1899,43 @@ struct MainWindow: View {
     /// not `Orchestrator.isStreaming` (which goes false for the length of every
     /// tool call) and not the autopilot's `status` (which can be left claiming a
     /// run that never began).
+    /// Whether one open project is working, and what on. A running `flow:job`
+    /// is work in flight as much as an agent's run is: it spins the tab and is
+    /// named in the menu bar. The menu bar names what *every* open project is
+    /// working on, not the active one alone — with the window behind
+    /// everything else it is the only place a run in another project is
+    /// visible at all.
+    private static func workInFlight(
+        _ entry: ControlSessionRegistry.Entry
+    ) async -> (running: Bool, items: [ActiveOrchestratorTracker.InFlightItem]) {
+        let jobs = jobsInFlight(entry.session)
+        guard let run = await entry.autopilot.inFlightRun() else { return (!jobs.isEmpty, jobs) }
+        let item = run.itemID.map {
+            ActiveOrchestratorTracker.InFlightItem(
+                id: $0, title: run.itemTitle ?? "",
+                projectPath: entry.session.project.rootURL.path(percentEncoded: false))
+        }
+        return (true, jobs + (item.map { [$0] } ?? []))
+    }
+
+    /// The project's running jobs, as the menu bar lists in-flight items.
+    private static func jobsInFlight(_ session: ProjectSession) -> [ActiveOrchestratorTracker.InFlightItem] {
+        let runner = session.jobRunner
+        return runner.runningJobs.map { job in
+            ActiveOrchestratorTracker.InFlightItem(
+                id: job.itemID,
+                title: "job: " + (session.backlogViewModel.item(withID: job.itemID)?.title ?? job.command),
+                projectPath: session.project.rootURL.path(percentEncoded: false))
+        }
+    }
+
     private func refreshRunningProjects() async {
         var running: Set<String> = []
         var inFlight: [ActiveOrchestratorTracker.InFlightItem] = []
         for entry in controlRegistry.openProjects {
-            guard let run = await entry.autopilot.inFlightRun() else { continue }
-            running.insert(entry.session.project.id)
-            // The menu bar names what *every* open project is working on, not
-            // the active one alone — with the window behind everything else it
-            // is the only place a run in another project is visible at all.
-            if let itemID = run.itemID {
-                inFlight.append(ActiveOrchestratorTracker.InFlightItem(
-                    id: itemID,
-                    title: run.itemTitle ?? "",
-                    projectPath: entry.session.project.rootURL.path(percentEncoded: false)))
-            }
+            let reading = await Self.workInFlight(entry)
+            if reading.running { running.insert(entry.session.project.id) }
+            inFlight += reading.items
         }
         // A project whose run state can't be read isn't in `running` — unknown is
         // not running.
@@ -2259,8 +2282,27 @@ struct MainWindow: View {
             session.project.loadConfig().paused == true
         }
         wireRunEnds(of: autopilot, projectID: session.project.id)
+        wireJobs(of: session, autopilot: autopilot)
         autopilotCache.instances[projectID] = autopilot
         return autopilot
+    }
+
+    /// The project's job runner reads its autonomy and its holds off the
+    /// autopilot, and a job ending is a look for the fleet, as a run's is.
+    private func wireJobs(of session: ProjectSession, autopilot: BacklogAutopilot) {
+        let jobs = session.jobRunner
+        jobs.autonomy = { [weak autopilot] in autopilot?.autonomy ?? .off }
+        jobs.shortJobMaxMinutes = { [weak autopilot] in
+            autopilot?.shortJobMaxMinutes ?? JobSlots.defaultShortJobMaxMinutes
+        }
+        jobs.isHeld = { [fleetQuiesce] in
+            fleetQuiesce.isQuiesced || session.project.loadConfig().paused == true
+        }
+        jobs.onJobFinished = { [queueRefill, runScheduler] in
+            queueRefill.queueDrained()
+            runScheduler.runFinished()
+        }
+        jobs.startWatching()
     }
 
     /// What the fleet does when one of this project's runs ends: on a usage

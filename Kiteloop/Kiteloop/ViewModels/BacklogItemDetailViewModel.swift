@@ -87,6 +87,9 @@ final class BacklogItemDetailViewModel: Identifiable {
     private let projectName: String
     private let backlog: BacklogViewModel
     private let autopilot: BacklogAutopilot
+    /// The project's job runner, when the item is a `flow:job` item: the page
+    /// shows its running job, or its last run, as the Backlog row does.
+    var jobRunner: JobRunner? { item.flow == .job ? backlog.jobRunner : nil }
     private let metricIndex: MetricIndex
     private let metricStore: TaskMetricStore
     private let groomingLedger: GroomingLedger

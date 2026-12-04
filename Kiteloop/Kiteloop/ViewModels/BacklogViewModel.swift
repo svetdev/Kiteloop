@@ -11,6 +11,10 @@ class BacklogViewModel {
     private var watcher: BacklogFileWatcher?
     private var repoPath: String?
     var backlogFile: BacklogFile?
+    /// The project's job runner, which `ProjectSession` sets: how a surface
+    /// handed only the backlog — the item page, the Autopilot panel — shows a
+    /// `flow:job` item's running job.
+    weak var jobRunner: JobRunner?
     private(set) var backlogURL: URL?
     /// Why the backlog could not be *loaded*; drawn in place of the list.
     private(set) var errorMessage: String?
@@ -535,6 +539,20 @@ class BacklogViewModel {
         }
     }
 
+    /// Blocks an item and says why on its line — the `blocked:` reason the
+    /// board and the next look read. `updateItemStatus` moves the stage alone.
+    func block(itemID: String, reason: String) {
+        updateItemStatus(itemID: itemID, newStatus: .blocked)
+        guard var file = backlogFile else { return }
+        for sIdx in file.sections.indices {
+            guard let iIdx = file.sections[sIdx].items.firstIndex(where: { $0.id == itemID }) else { continue }
+            file.sections[sIdx].items[iIdx].blockedReason = reason
+            backlogFile = file
+            writeBack()
+            return
+        }
+    }
+
     /// Lifts a blocked item to `draft` or `ready`, keeping the reason it was
     /// blocked for as a Notes line. The one path both the item's page and
     /// `POST /v1/backlog/groom` take, so the note reads the same from either.
@@ -809,6 +827,19 @@ class BacklogViewModel {
                 writeBack()
                 return
             }
+        }
+    }
+
+    /// Sets the stages a run takes the item through — `flow:job` for an item
+    /// filed as one shell command.
+    func updateItemFlow(itemID: String, flow: BacklogFlow) {
+        guard var file = backlogFile else { return }
+        for sIdx in file.sections.indices {
+            guard let iIdx = file.sections[sIdx].items.firstIndex(where: { $0.id == itemID }) else { continue }
+            file.sections[sIdx].items[iIdx].flow = flow
+            backlogFile = file
+            writeBack()
+            return
         }
     }
 
@@ -2029,3 +2060,7 @@ enum GateRefusalEvidence {
         return (["… (\(omitted) earlier lines omitted)"] + lines.suffix(limit)).joined(separator: "\n")
     }
 }
+
+/// What the project's `JobRunner` reads and writes — the methods are the
+/// ones above.
+extension BacklogViewModel: JobBacklog {}

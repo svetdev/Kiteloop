@@ -143,12 +143,13 @@ package struct KiteloopProject: Identifiable {
     /// project root, so an unignored one leaves the tree permanently dirty and
     /// every auto-merge refusing. `outcomes.json` and `outcomes-history.jsonl`
     /// change with every piece of evidence posted to an outcome, so a tracked
-    /// copy would leave the tree dirty the same way.
+    /// copy would leave the tree dirty the same way. `jobs/` holds a running
+    /// job's log and state, written to for hours at the project root.
     /// `projects/` holds the named projects over this folder (ADR-0006) —
     /// each one's whole state, worktrees included.
     package static let requiredGitignoreEntries = [
         ".kiteloop/worktrees/", ".kiteloop/web/", ".kiteloop/backlog-tree/",
-        ".kiteloop/outcomes.json", ".kiteloop/outcomes-history.jsonl",
+        ".kiteloop/outcomes.json", ".kiteloop/outcomes-history.jsonl", ".kiteloop/jobs/",
         ".kiteloop/projects/",
     ]
 

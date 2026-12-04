@@ -211,13 +211,32 @@ package struct BacklogSerializer {
     /// they were — preserved, ahead of the stage tokens so the line still reads
     /// the same way, and still reported as a parse issue on the next read.
 
+    /// A `flow:job` detail file's frontmatter — what
+    /// `BacklogParser.frontmatterJob` reads back as the same `JobSpec`.
+    package static func jobFrontmatter(_ spec: JobSpec) -> String {
+        "---\n" + jobFrontmatterLines(spec) + "---\n"
+    }
+
+    /// The job's keys alone, each line ending in a newline — for a writer
+    /// that puts them in a frontmatter of its own.
+    package static func jobFrontmatterLines(_ spec: JobSpec) -> String {
+        var lines = ["run: \(BacklogParser.doubleQuotedScalarLiteral(spec.run))"]
+        if !spec.commitPaths.isEmpty {
+            lines.append("commit:")
+            lines += spec.commitPaths.map { "  - \(BacklogParser.doubleQuotedScalarLiteral($0))" }
+        }
+        if let gigabytes = spec.minFreeGB { lines.append("minFreeGB: \(gigabytes.formatted(.number.grouping(.never)))") }
+        if let timeout = spec.timeout { lines.append("timeout: \(Int(timeout / 60))") }
+        return (lines + [""]).joined(separator: "\n")
+    }
+
     /// The lane and the flow, each written only when it is not the default —
-    /// `lane:now`, `flow:qa` — so a line that never asked for either comes back
+    /// `lane:now`, `flow:qa`, `flow:job` — so a line that never asked for either comes back
     /// byte-for-byte as it was written.
     static func runFields(_ item: BacklogItem) -> [String] {
         var fields: [String] = []
         if item.lane == .now { fields.append("lane:\(BacklogLane.now.rawValue)") }
-        if item.flow == .qa { fields.append("flow:\(BacklogFlow.qa.rawValue)") }
+        if item.flow != .standard { fields.append("flow:\(item.flow.rawValue)") }
         return fields
     }
 

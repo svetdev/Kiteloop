@@ -91,7 +91,7 @@ final class OperatorToolsKnowledgeCoverageTests: XCTestCase {
 
     func testHumanGatesAppearOnlyInTheParagraphThatSaysTheyAnswer403() {
         let gates = ControlRouter.endpoints.filter(\.route.isHumanGate)
-        XCTAssertEqual(gates.count, 13)
+        XCTAssertEqual(gates.count, 14)
         let paragraphs = note.components(separatedBy: "\n\n")
         for gate in gates {
             let citation = "`\(OperatorToolsKnowledge.citation(gate))`"
@@ -106,7 +106,7 @@ final class OperatorToolsKnowledgeCoverageTests: XCTestCase {
     /// a permission mode — its own included.
     func testNoRouteThatAnswersForThePersonIsListed() {
         let answering = ControlRouter.endpoints.filter(\.route.answersForThePerson)
-        XCTAssertEqual(answering.count, 9)
+        XCTAssertEqual(answering.count, 10)
         for endpoint in answering {
             XCTAssertFalse(note.contains(listing(endpoint)), "\(endpoint.method) \(endpoint.path) is listed")
             XCTAssertNotNil(OperatorToolsKnowledge.exclusionReason(for: endpoint.route))

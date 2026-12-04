@@ -1797,8 +1797,14 @@ final class CoordinatorQueueRefill {
                                     reason: "drafted with touches: \(claimed)"))
         }
 
+        // A job runs a shell command unattended for hours, from its committed
+        // detail file. A drafter may propose one; a person reads the command,
+        // commits the file and promotes it.
+        if draft.job != nil {
+            notes.append("a job item — filed as a draft: read its command, commit its detail file, promote it by hand")
+        }
         return Gated(draft: draft,
-                     status: refusals.isEmpty ? .ready : .draft,
+                     status: refusals.isEmpty && draft.job == nil ? .ready : .draft,
                      notes: notes,
                      refusals: refusals,
                      grounding: grounding)
@@ -1863,6 +1869,14 @@ final class CoordinatorQueueRefill {
     else — it never blocks the item or changes when it runs — so leave it out
     for a gap you found in the code rather than in another item.
 
+    Work that is one long shell command rather than code to write — a full pass
+    of a linter, a benchmark, a batch that takes an hour or more — is a JOB
+    item: give it "job": {"run": "<the one command>", "commit": ["<paths it
+    writes that should be committed>"], "timeout": "6h"} and a What saying what
+    the run produces; it needs no How, Validation or size. A job is always
+    filed as a draft for a person to read, so propose one only when the
+    command is real and runs from the repository root.
+
     When one item can only be built after another, say so with "needs": the ids
     it has to wait for, spelled exactly as the backlog spells them. Unlike "from"
     this one is read: the item is withheld at pickup until every id it names is
@@ -1883,7 +1897,8 @@ final class CoordinatorQueueRefill {
                "verify":"<shell command>","what":"...","how":"...",
                "validation":["...","..."],"outOfScope":["..."],"epic":"<existing epic or empty>",
                "from":"<id of the item this came out of, or empty>",
-               "needs":["<id this item must wait for>"]}]}
+               "needs":["<id this item must wait for>"],
+               "job":{"run":"<command — only for a job item>","commit":["<path>"],"timeout":"6h"}}]}
     """
 
     /// What the drafting prompt ends with: the worker's turn budget and what

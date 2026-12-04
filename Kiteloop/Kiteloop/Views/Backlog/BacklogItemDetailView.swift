@@ -50,6 +50,7 @@ struct BacklogItemDetailView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: KiteloopTokens.Spacing.xl) {
+                        if let runner = model.jobRunner { jobSection(runner) }
                         if !model.disagreements.isEmpty { disagreementSection }
                         if model.showsReadiness { readinessSection }
                         gitSection
@@ -75,6 +76,17 @@ struct BacklogItemDetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityIdentifier("item-detail-page")
         .task { await readWhileOpen() }
+    }
+
+    /// A `flow:job` item's job: running, with its time, log tail and Cancel;
+    /// ready, with Start and what it waits for; or how its last run ended —
+    /// what the item's Backlog row shows under its title.
+    private func jobSection(_ runner: JobRunner) -> some View {
+        VStack(alignment: .leading, spacing: KiteloopTokens.Spacing.sm) {
+            Text("Job").font(.headline)
+            JobItemStrip(item: model.item, runner: runner, inset: false)
+        }
+        .accessibilityIdentifier("item-detail-job")
     }
 
     private static let refreshInterval: Duration = .seconds(3)

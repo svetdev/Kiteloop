@@ -70,6 +70,7 @@ extension KiteloopControlServer {
                 "companions": (config.companions ?? []).map(\.json),
                 "space": config.space?.rawValue as Any,
                 "run": await Self.runState(entry.autopilot, clearingInconsistencyVia: "GET /v1/projects"),
+                "jobs": JobEndpoints.running(entry.session.jobRunner),
                 "queue": queue,
                 // Null while the gate isn't full — the same reading `/health`'s
                 // `holds` and `GET /v1/coordinator/scheduling`'s `lastDecision`

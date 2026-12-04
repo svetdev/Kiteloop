@@ -82,6 +82,9 @@ class BacklogAutopilot {
         /// being *able* to run — it is not consent to be run unattended. The
         /// scheduler and the grooming loop only touch projects that opted in.
         static let autonomousWorkEnabled = false
+        /// 30 minutes (`JobSlots`): a job with a `timeout:` at or under it runs
+        /// beside the project's one long job instead of waiting for it.
+        static let shortJobMaxMinutes = JobSlots.defaultShortJobMaxMinutes
     }
 
     typealias RunPhase = AutopilotRunPhase
@@ -332,6 +335,16 @@ class BacklogAutopilot {
             // Re-entering `didSet` once is fine: `clamped` is already in range,
             // so the second pass falls through to the save.
             if clamped != maxRetries { maxRetries = clamped; return }
+            if !isLoadingConfig { saveConfig() }
+        }
+    }
+    /// The longest `timeout:` a `flow:job` item may have and still be short:
+    /// the project runs one long job and one short job at a time (`JobRunner`).
+    /// Clamped to `JobSlots.shortJobMaxMinutesRange`; 0 is one job at a time.
+    var shortJobMaxMinutes: Int = Defaults.shortJobMaxMinutes {
+        didSet {
+            let clamped = JobSlots.clamp(shortJobMaxMinutes)
+            if clamped != shortJobMaxMinutes { shortJobMaxMinutes = clamped; return }
             if !isLoadingConfig { saveConfig() }
         }
     }
@@ -1096,6 +1109,8 @@ class BacklogAutopilot {
         Complete all validation criteria, then run the verify commands to confirm your work passes. The suggested approach is guidance — deviate if the codebase points a better way. Commit your work before you hand off, with the subject convention this repository's history uses (`git log --oneline -10` shows it): anything left uncommitted is committed by teardown as `autopilot: <item id>` and noted on the item as an advisory finding.
 
         Make no other change. Nothing the item does not ask for goes in this diff — no extracted helper, no hoisted constant, no tidying of a neighbour, no refactor "while you are here", however small. An improvement you notice is a new backlog item, not a line in this one: the reviewer blocks on scope, and a run blocked for an unrequested extraction is a run spent on nothing.
+
+        A command that takes longer than this run — a full pass that needs an hour or more — is not yours to start: a process you leave running in the background dies when the run ends. Say so in your handoff as `long run needed: <command>`. If you can call the control API, also file it as a job item for a person to promote — `POST $KITELOOP_CONTROL_URL/backlog/items` with `{"project": "...", "title": "...", "job": {"run": "<command>", "commit": ["<paths it writes>"]}}`.
         """
 
     /// The worker prompt of a run with no reviewer: nothing reads the diff
@@ -1957,7 +1972,7 @@ class BacklogAutopilot {
         // up the file it sits; within a lane the file still decides. A caller
         // that handed over an order of its own gets that one instead.
         runQueue = RunRequest.runOrder(selected.filter { pickupStages.contains($0.status) }, requested: order)
-        outcome.notReady = filterNotReady(context: context)
+        outcome.notReady = filterJobItems() + filterNotReady(context: context)
         surfaceVerifySourceDisagreements(for: runQueue)
         outcome.retired = filterRetired(context: context)
         outcome.notGrounded = await filterUngrounded(context: context)
@@ -1981,6 +1996,19 @@ class BacklogAutopilot {
             refused.append((id: item.id, summary: summary))
         }
         return refused
+    }
+
+    /// A `flow:job` item is one shell command the project's `JobRunner`
+    /// runs, not work for an agent: it leaves the queue here, said so in the
+    /// log, before any gate judges it as an agent's item.
+    private func filterJobItems() -> [(id: String, summary: String)] {
+        let jobs = runQueue.filter { $0.flow == .job }
+        runQueue.removeAll { $0.flow == .job }
+        return jobs.map { item in
+            let summary = "a job item — it runs as a job, not as an agent's run"
+            appendLog("Skipped: \(item.id) — \(summary)")
+            return (id: item.id, summary: summary)
+        }
     }
 
     /// The ODD gate. An item that isn't groomed — no What/How/Validation, no
@@ -6646,6 +6674,7 @@ class BacklogAutopilot {
         var approveReviewPassedRuns: Bool?
         var autonomousWorkEnabled: Bool?
         var approvalGate: ApprovalGate?
+        var shortJobMaxMinutes: Int?
     }
 
     /// Put the tunable run settings — the cost caps, the cost margin and the
@@ -6665,6 +6694,7 @@ class BacklogAutopilot {
             && openPullRequest == Defaults.openPullRequest
             && approvalGate == Defaults.approvalGate
             && autonomousWorkEnabled == Defaults.autonomousWorkEnabled
+            && shortJobMaxMinutes == Defaults.shortJobMaxMinutes
     }
 
     /// Whether a reset is offerable right now. Mirrors the control API's guard
@@ -6676,6 +6706,7 @@ class BacklogAutopilot {
     func resetConfigToDefaults() {
         isLoadingConfig = true
         maxRetries = Defaults.maxRetries
+        shortJobMaxMinutes = Defaults.shortJobMaxMinutes
         // This project's own ceiling only. The portfolio's lives in the global
         // config and is deliberately not something a per-project reset can
         // clear.
@@ -6743,6 +6774,7 @@ class BacklogAutopilot {
     /// at the `Defaults` value rather than overwriting it with nothing.
     private func applyLoadedRunSettings(_ config: AutopilotConfig) {
         if let r = config.maxRetries { maxRetries = r }
+        if let minutes = config.shortJobMaxMinutes { shortJobMaxMinutes = minutes }
     }
 
     /// What a run is allowed to spend: the project's one budget. The per-item
@@ -6846,7 +6878,8 @@ class BacklogAutopilot {
             openPullRequest: openPullRequest,
             approveReviewPassedRuns: nil,
             autonomousWorkEnabled: autonomousWorkEnabled,
-            approvalGate: approvalGate
+            approvalGate: approvalGate,
+            shortJobMaxMinutes: shortJobMaxMinutes
         )
     }
 

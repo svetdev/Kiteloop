@@ -81,6 +81,8 @@ package enum DefinitionOfReady {
         /// dependency, because "wait for one of these three" is not a thing an
         /// item can say.
         case dependency
+        /// A `flow:job` item whose detail frontmatter has no `run:` command.
+        case jobCommand
     }
 
     /// The rest of the backlog, as the dependency clause has to see it.
@@ -214,29 +216,10 @@ package enum DefinitionOfReady {
             reasons.append(reason)
         }
 
-        if let detail {
-            if isBlank(detail.what) { fail(.what, "detail file has no What section") }
-            if isBlank(detail.approach) { fail(.how, "detail file has no How section") }
-            if !detail.acceptanceCriteria.contains(where: { !isBlank($0) }) {
-                fail(.validation, "detail file has no Validation criteria")
-            }
-        } else if !isGroomedInline(item) {
-            fail(.detail, "no groomed detail file — write backlog/\(item.id).md with What/How/Validation")
-        }
-
-        if !isVerifyMet(item: item, detail: detail, verifyMapCoversEveryPath: verifyMapCoversEveryPath) {
-            fail(.verify, "no verify: command — nothing objective for the run to pass")
-        }
-        for (requirement, reason) in separatorFailures(item) { fail(requirement, reason) }
-
-        switch effectiveSize(item: item, detail: detail) {
-        case nil:
-            fail(.size, "no size set — autopilot runs XS/S/M")
-        case let size? where size.isTooLargeForAutopilot:
-            fail(.sizeTooLarge, "size \(size.rawValue) is too large for autopilot — break it down first")
-        default:
-            break
-        }
+        let written = item.flow == .job
+            ? jobFailures(item: item, detail: detail)
+            : taskFailures(item: item, detail: detail, verifyMapCoversEveryPath: verifyMapCoversEveryPath)
+        for (requirement, reason) in written { fail(requirement, reason) }
 
         if item.flow == .qa, let reason = qaProfileReason(qaProfile) { fail(.qaProfile, reason) }
 
@@ -248,6 +231,59 @@ package enum DefinitionOfReady {
         }
 
         return Verdict(unmet: unmet, reasons: reasons)
+    }
+
+    /// The clauses an agent's item is groomed against, in `Requirement` order:
+    /// a detail file with What, How and Validation, a verify, a line that
+    /// carries its fields, and a size an unattended run takes.
+    static func taskFailures(item: BacklogItem, detail: BacklogItemDetail?,
+                             verifyMapCoversEveryPath: Bool) -> [(Requirement, String)] {
+        var failures = groomingFailures(item: item, detail: detail)
+        if !isVerifyMet(item: item, detail: detail, verifyMapCoversEveryPath: verifyMapCoversEveryPath) {
+            failures.append((.verify, "no verify: command — nothing objective for the run to pass"))
+        }
+        failures += separatorFailures(item)
+        switch effectiveSize(item: item, detail: detail) {
+        case nil:
+            failures.append((.size, "no size set — autopilot runs XS/S/M"))
+        case let size? where size.isTooLargeForAutopilot:
+            failures.append((.sizeTooLarge, "size \(size.rawValue) is too large for autopilot — break it down first"))
+        default:
+            break
+        }
+        return failures
+    }
+
+    /// The detail file and its What, How and Validation sections.
+    private static func groomingFailures(item: BacklogItem, detail: BacklogItemDetail?) -> [(Requirement, String)] {
+        guard let detail else {
+            return isGroomedInline(item) ? []
+                : [(.detail, "no groomed detail file — write backlog/\(item.id).md with What/How/Validation")]
+        }
+        var failures: [(Requirement, String)] = []
+        if isBlank(detail.what) { failures.append((.what, "detail file has no What section")) }
+        if isBlank(detail.approach) { failures.append((.how, "detail file has no How section")) }
+        if !detail.acceptanceCriteria.contains(where: { !isBlank($0) }) {
+            failures.append((.validation, "detail file has no Validation criteria"))
+        }
+        return failures
+    }
+
+    /// The clauses a `flow:job` item is groomed against: a detail file whose
+    /// frontmatter has the `run:` command. Nothing else — no agent reads a How
+    /// or works to a Validation, the exit status is the objective check, a
+    /// `verify:` is run after it when the item has one, and a size measures an
+    /// agent's work, which a job has none of.
+    static func jobFailures(item: BacklogItem, detail: BacklogItemDetail?) -> [(Requirement, String)] {
+        let written: [(Requirement, String)]
+        if detail == nil {
+            written = [(.detail, "no detail file — write backlog/\(item.id).md with `run:` in its frontmatter")]
+        } else if detail?.job == nil {
+            written = [(.jobCommand, "a job item's detail file has no `run:` in its frontmatter — nothing to run")]
+        } else {
+            written = []
+        }
+        return written + separatorFailures(item)
     }
 
     /// The same judgement with the `repos:` clause judged too (ADR-0005):

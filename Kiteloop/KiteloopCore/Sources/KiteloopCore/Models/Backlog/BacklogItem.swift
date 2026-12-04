@@ -58,11 +58,16 @@ package enum ItemSize: String, Codable, Sendable, CaseIterable {
 /// a QA procedure first, the project's clean and harden commands run after the
 /// worker, and a QA agent drives the app and judges its screenshots at the end.
 ///
-/// Written on the line as `flow:qa`; `standard` is the default and never
-/// written, so a line without it reads and writes back as it always did.
+/// Or no agent at all: a `job` runs one shell command — a multi-hour pass a
+/// worker's turn cannot hold — as a supervised process at the project root,
+/// then the item's verify (`JobSpec`).
+///
+/// Written on the line as `flow:qa` or `flow:job`; `standard` is the default
+/// and never written, so a line without it reads and writes back as it always did.
 package enum BacklogFlow: String, Codable, Sendable, CaseIterable {
     case standard
     case qa
+    case job
 }
 
 
@@ -231,6 +236,9 @@ package struct BacklogItemDetail: Codable, Sendable {
     /// `repos:` in the frontmatter (ADR-0005). Nil for an item of the
     /// project's repository alone, which is nearly all of them.
     package var repos: [String]?
+    /// What a `flow:job` item runs — `run:`, `commit:`, `minFreeGB:` and
+    /// `timeout:` in the frontmatter. Nil when the frontmatter has no `run:`.
+    package var job: JobSpec?
 
     package struct VerifyCommand: Codable, Sendable {
         package var name: String
@@ -248,7 +256,7 @@ package struct BacklogItemDetail: Codable, Sendable {
 
     /// The memberwise init, spelled out: a `package` type's synthesised one is
     /// internal to the package, and the app constructs this.
-    package init(id: String, title: String, status: String? = nil, epic: String? = nil, priority: String? = nil, size: String? = nil, owner: String? = nil, jira: String? = nil, repo: String? = nil, verifyCommands: [VerifyCommand], why: String? = nil, acceptanceCriteria: [String], outOfScope: [String], context: String? = nil, notes: String? = nil, what: String? = nil, approach: String? = nil, premise: [String] = [], repos: [String]? = nil) {
+    package init(id: String, title: String, status: String? = nil, epic: String? = nil, priority: String? = nil, size: String? = nil, owner: String? = nil, jira: String? = nil, repo: String? = nil, verifyCommands: [VerifyCommand], why: String? = nil, acceptanceCriteria: [String], outOfScope: [String], context: String? = nil, notes: String? = nil, what: String? = nil, approach: String? = nil, premise: [String] = [], repos: [String]? = nil, job: JobSpec? = nil) {
         self.id = id
         self.title = title
         self.status = status
@@ -268,6 +276,7 @@ package struct BacklogItemDetail: Codable, Sendable {
         self.approach = approach
         self.premise = premise
         self.repos = repos
+        self.job = job
     }
 }
 
