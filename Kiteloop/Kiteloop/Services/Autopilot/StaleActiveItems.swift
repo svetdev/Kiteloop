@@ -88,7 +88,7 @@ enum StaleActiveItems {
     /// item to `ready` is a statement about the queue, not a verdict on the diff.
     static func leftBehind(itemID: String, projectRoot: URL?) async -> RunWorkEvidence.LeftBehind? {
         guard let projectRoot else { return nil }
-        let branch = WorktreeSession.branchName(for: itemID)
+        let branch = WorktreeSession.branchName(for: itemID, projectRoot: projectRoot)
         let dir = WorktreeSession.worktreeDirectory(for: itemID, projectRoot: projectRoot)
         let worktree = FileManager.default.fileExists(atPath: dir.path(percentEncoded: false))
             ? dir : nil

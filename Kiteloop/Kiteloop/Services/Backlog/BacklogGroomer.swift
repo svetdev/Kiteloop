@@ -34,6 +34,9 @@ enum BacklogGroomer {
     enum GroomError: LocalizedError, Equatable {
         case emptyResponse
         case noDraft
+        /// The reply held a draft, but one missing what an item needs — named,
+        /// so the refusal says which section rather than nothing usable.
+        case incompleteDraft(String)
 
         var errorDescription: String? {
             switch self {
@@ -41,6 +44,8 @@ enum BacklogGroomer {
                 return "The assistant returned an empty reply."
             case .noDraft:
                 return "The assistant didn't propose a usable grooming."
+            case .incompleteDraft(let missing):
+                return "The assistant's grooming was incomplete: \(missing). Groom again, or write the missing section in the detail file."
             }
         }
     }
@@ -91,7 +96,9 @@ enum BacklogGroomer {
         guard !response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw GroomError.emptyResponse
         }
-        guard let draft = QueueRefill.Draft.parse(response).first else {
+        let parsed = QueueRefill.Draft.parseAll(response)
+        guard let draft = parsed.first(where: { $0.problems.isEmpty })?.draft else {
+            if let incomplete = parsed.first { throw GroomError.incompleteDraft(incomplete.problems.joined(separator: ", ")) }
             throw GroomError.noDraft
         }
         let subject = Subject(item: item, repos: detail?.repos,
@@ -203,6 +210,13 @@ enum BacklogGroomer {
         an executable nothing in the repo has will be refused before anyone runs it. Propose a \
         `verify:` that actually runs from the project root, a size (XS, S or M — autopilot \
         cannot pick up L or XL), and a detail with What, How, Validation and Out of Scope.
+
+        Long work does not belong inside a worker run: a run that drives simulators, a full test \
+        matrix or a batch over many inputs is killed at its deadline and leaves scratch behind. \
+        If this item needs a command that runs longer than a few minutes, do not ask the worker \
+        to run it — say in How that it should be split into three items: one that writes the \
+        script, a `flow:job` item that runs it (its detail gives `run:`, `timeout:` and the \
+        `commit:` paths it writes), and a write-up that `needs:` the job and reads its output.
 
         \(current)
         Return ONLY JSON, no prose, no code fences, in this shape:

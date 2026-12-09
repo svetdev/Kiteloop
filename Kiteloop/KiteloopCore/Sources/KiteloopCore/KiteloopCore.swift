@@ -9,6 +9,7 @@
 @_exported import KiteloopGit
 @_exported import KiteloopMemory
 @_exported import KiteloopMetrics
+@_exported import KiteloopOutcomes
 @_exported import KiteloopProjects
 @_exported import KiteloopQA
 @_exported import KiteloopRoutines

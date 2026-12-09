@@ -318,6 +318,14 @@ final class CoordinatorRunScheduler {
     private var idleSince: [String: Date] = [:]
     private let logURL: URL
     private var timer: Task<Void, Never>?
+    /// The loop that rebuilds `timer` when it has stopped looking — see
+    /// `SchedulerWatchdog`. Lives exactly as long as the timer is meant to.
+    private var watchdog: Task<Void, Never>?
+    /// When the timer was last built, which is when a loop that never looked
+    /// started owing its first look.
+    private var armedAt: Date?
+    /// How many times the watchdog has rebuilt the loop since launch.
+    private(set) var rearmCount = 0
     private var isStarted = false
     private var isLoadingConfig = false
 
@@ -438,10 +446,57 @@ final class CoordinatorRunScheduler {
         guard isStarted, enabled else {
             timer?.cancel()
             timer = nil
+            watchdog?.cancel()
+            watchdog = nil
             return
         }
+        if watchdog == nil { watchdog = makeWatchdog() }
         guard timer == nil else { return }
-        timer = Task { [weak self] in
+        armedAt = Date()
+        timer = makeTimer()
+    }
+
+    /// Looks every `checkInterval` at whether the loop is still looking, and
+    /// rebuilds it when it is not — which switching scheduling off and on again
+    /// used to be the only way to do after a relaunch.
+    private func makeWatchdog() -> Task<Void, Never> {
+        Task { [weak self] in
+            while !Task.isCancelled {
+                guard let interval = self?.checkInterval else { return }
+                try? await Task.sleep(for: .seconds(interval))
+                guard !Task.isCancelled else { return }
+                self?.rearmIfDeaf()
+            }
+        }
+    }
+
+    /// The watchdog's reading, taken now: when the switch is on and the loop has
+    /// not looked for two intervals with no run of its own really running, free
+    /// the slots no run backs and build the loop again. Internal so a test can
+    /// take the reading without waiting out the clock.
+    @discardableResult
+    func rearmIfDeaf(now: Date = Date()) -> Bool {
+        let stale = SchedulerWatchdog.staleSlots(startsInFlight: startsInFlight) { [registry] path in
+            registry?.entry(forProject: path).map { $0.autopilot.status != .idle } ?? false
+        }
+        guard SchedulerWatchdog.needsRearm(enabled: enabled, armed: isStarted,
+                                           lastLookAt: lastTickAt ?? armedAt,
+                                           busySlots: startsInFlight.count - stale.count,
+                                           checkInterval: checkInterval, now: now) else { return false }
+        // Error level on purpose: the unified log keeps errors, and this is the
+        // line that says the loop went deaf at all.
+        schedulerLog.error("Run scheduler had not looked for \(Int(now.timeIntervalSince(self.lastTickAt ?? self.armedAt ?? now)), privacy: .public)s; rebuilding its loop, \(stale.count, privacy: .public) stale slot(s) freed")
+        startsInFlight.subtract(stale)
+        isTicking = false
+        timer?.cancel()
+        timer = nil
+        rearmCount += 1
+        syncTimer()
+        return true
+    }
+
+    private func makeTimer() -> Task<Void, Never> {
+        Task { [weak self] in
             while !Task.isCancelled {
                 guard let interval = self?.checkInterval else { return }
                 // Look first, sleep after. The sleep used to come first, so a
@@ -707,8 +762,9 @@ final class CoordinatorRunScheduler {
     private func rememberRefusal(_ reason: String, of target: RunScheduling.Target,
                                  in entry: ControlSessionRegistry.Entry) {
         let backlog = entry.session.backlogViewModel
-        guard let item = backlog.backlogFile?.sections.flatMap(\.items).first(where: { $0.id == target.itemID }) else { return }
-        let fingerprint = RunScheduling.itemFingerprint(item: item, detail: backlog.loadDetail(for: item))
+        let items = backlog.backlogFile?.sections.flatMap(\.items) ?? []
+        guard let item = items.first(where: { $0.id == target.itemID }) else { return }
+        let fingerprint = RunScheduling.itemFingerprint(item: item, detail: backlog.loadDetail(for: item), among: items)
         gateRefusals.record(itemID: target.itemID, path: target.path, fingerprint: fingerprint, reason: reason)
     }
 
@@ -811,7 +867,7 @@ final class CoordinatorRunScheduler {
             let items = backlog.backlogFile?.sections.flatMap(\.items) ?? []
             for sample in project.readyItems.items {
                 guard let item = items.first(where: { $0.id == sample.id }) else { continue }
-                let fingerprint = RunScheduling.itemFingerprint(item: item, detail: backlog.loadDetail(for: item))
+                let fingerprint = RunScheduling.itemFingerprint(item: item, detail: backlog.loadDetail(for: item), among: items)
                 guard gateRefusals.stands(itemID: item.id, path: project.path, fingerprint: fingerprint) else {
                     continue
                 }

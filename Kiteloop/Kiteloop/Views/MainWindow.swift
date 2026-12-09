@@ -79,6 +79,7 @@ struct MainWindow: View {
     @State private var showingSetupWizard = false
     @State private var isLoadingProject = false
     private let backlogSidebarID = "__backlog__"
+    private let outcomesSidebarID = "__outcomes__"
     private let memorySidebarID = "__memory__"
     private let autopilotSidebarID = "__autopilot__"
     private let portfolioSidebarID = "__portfolio__"
@@ -959,6 +960,14 @@ struct MainWindow: View {
             }
             .keyboardShortcut("o", modifiers: [.command])
 
+            // A second project over the front tab's folder (ADR-0006): its own
+            // team, backlog and routines, working in the same files.
+            if let folder = namedProjectFolder {
+                Button("New Project in \(folder.lastPathComponent)…") {
+                    openNamedProject(in: folder)
+                }
+            }
+
             // `~/.kiteloop/home` is a hidden directory, so once it stopped being
             // pinned open there was no way back to it through the file picker.
             if homeWorkspaceExists, !isHomeWorkspaceOpen {
@@ -1081,32 +1090,24 @@ struct MainWindow: View {
 
     /// Vertical rank of a detail screen, matching sidebar order — drives slide direction.
     private func detailOrderRank(_ id: String?) -> Int {
-        switch id {
-        case backlogSidebarID: return 0
-        case memorySidebarID: return 1
-        case autopilotSidebarID: return 2
-        case routinesSidebarID: return 3
-        case portfolioSidebarID: return 4
-        default:
-            if let id, let idx = currentSession?.orchestrator.agents.firstIndex(where: { $0.id == id }) {
-                return 10 + idx
-            }
-            return 100
-        }
+        guard let id else { return 100 }
+        return projectScreens.firstIndex { $0.id == id }
+            ?? currentSession?.orchestrator.agents.firstIndex { $0.id == id }.map { 10 + $0 }
+            ?? 100
+    }
+
+    /// The screens the sidebar lists above the agents, in its order, by name.
+    private var projectScreens: [(id: String, name: String)] {
+        [(backlogSidebarID, "Backlog"), (outcomesSidebarID, "Outcomes"), (memorySidebarID, "Memory"),
+         (autopilotSidebarID, "Autopilot"), (routinesSidebarID, "Routines"), (portfolioSidebarID, "Portfolio")]
     }
 
     private var detailSelectionKey: String { currentSession?.selectedAgentID ?? "__none__" }
 
     /// Human-readable name for a detail screen id (for the split pane's header).
     private func detailScreenName(for id: String) -> String {
-        switch id {
-        case backlogSidebarID: return "Backlog"
-        case memorySidebarID: return "Memory"
-        case autopilotSidebarID: return "Autopilot"
-        case routinesSidebarID: return "Routines"
-        case portfolioSidebarID: return "Portfolio"
-        default: return currentSession?.orchestrator.agents.first { $0.id == id }?.name ?? "Chat"
-        }
+        projectScreens.first { $0.id == id }?.name
+            ?? currentSession?.orchestrator.agents.first { $0.id == id }?.name ?? "Chat"
     }
 
     private var detailSlideTransition: AnyTransition {
@@ -1456,6 +1457,7 @@ struct MainWindow: View {
                     // The same cached instance the Autopilot panel drives, so an
                     // item's history offers the run that panel would start.
                     autopilot: backlogAutopilot(for: session),
+                    jobRunner: session.jobRunner,
                     // This surface presents the item page, so the app-level
                     // open-item action routes here rather than opening a second
                     // page of its own. See `openItem(_:in:)`.
@@ -1467,6 +1469,9 @@ struct MainWindow: View {
                     }
                 )
                 .id("\(projID)-backlog")
+            } else if agentID == outcomesSidebarID {
+                OutcomesView(model: session.outcomesViewModel)
+                    .id("\(projID)-outcomes")
             } else if agentID == memorySidebarID {
                 MemoryBrowserView(
                     viewModel: session.memoryViewModel,
@@ -1669,6 +1674,61 @@ struct MainWindow: View {
         }
     }
 
+    /// The folder the front tab works in, when a named project can be made over
+    /// it: any tab but the home workspace. From a named project's tab it is the
+    /// same folder — named projects are siblings, never nested.
+    private var namedProjectFolder: URL? {
+        guard let id = activeProjectID, let project = openProjects.first(where: { $0.id == id }),
+              !project.isHomeWorkspace else { return nil }
+        return project.workingURL
+    }
+
+    /// Asks for a name and opens the named project of that name over `folder`,
+    /// making it when it is not there yet (ADR-0006).
+    private func openNamedProject(in folder: URL) {
+        guard let name = askForProjectName(in: folder),
+              let root = Self.makeNamedProject(name, in: folder, report: { errorMessage = $0 }) else { return }
+        Task {
+            await openProjectAt(root)
+            saveAllBookmarks()
+        }
+    }
+
+    /// The named project's root over `folder`, made when it is not there yet —
+    /// or nil, with what stopped it handed to `report`.
+    static func makeNamedProject(_ name: String, in folder: URL, report: (String) -> Void) -> URL? {
+        guard ProjectFolder.isValidName(name) else {
+            report("“\(name)” can't name a project: use lowercase letters, digits and dashes.")
+            return nil
+        }
+        let root = ProjectFolder.root(folder: folder, name: name)
+        do {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            return root
+        } catch {
+            report("Couldn't make the project \(name): \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    /// The name typed into the New Project sheet, or nil when it was cancelled.
+    private func askForProjectName(in folder: URL) -> String? {
+        let alert = NSAlert()
+        alert.messageText = "New project in \(folder.lastPathComponent)"
+        alert.informativeText = """
+            A second project over the same folder, with its own team, backlog, autopilot and \
+            routines. Its agents work in \(folder.lastPathComponent). An existing name opens that project.
+            """
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.placeholderString = "assistant"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Open")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        return field.stringValue.trimmingCharacters(in: .whitespaces)
+    }
+
     private func openRecentProject(_ recent: RecentProject) {
         let url = URL(fileURLWithPath: recent.path)
         Task {
@@ -1839,21 +1899,43 @@ struct MainWindow: View {
     /// not `Orchestrator.isStreaming` (which goes false for the length of every
     /// tool call) and not the autopilot's `status` (which can be left claiming a
     /// run that never began).
+    /// Whether one open project is working, and what on. A running `flow:job`
+    /// is work in flight as much as an agent's run is: it spins the tab and is
+    /// named in the menu bar. The menu bar names what *every* open project is
+    /// working on, not the active one alone — with the window behind
+    /// everything else it is the only place a run in another project is
+    /// visible at all.
+    private static func workInFlight(
+        _ entry: ControlSessionRegistry.Entry
+    ) async -> (running: Bool, items: [ActiveOrchestratorTracker.InFlightItem]) {
+        let jobs = jobsInFlight(entry.session)
+        guard let run = await entry.autopilot.inFlightRun() else { return (!jobs.isEmpty, jobs) }
+        let item = run.itemID.map {
+            ActiveOrchestratorTracker.InFlightItem(
+                id: $0, title: run.itemTitle ?? "",
+                projectPath: entry.session.project.rootURL.path(percentEncoded: false))
+        }
+        return (true, jobs + (item.map { [$0] } ?? []))
+    }
+
+    /// The project's running jobs, as the menu bar lists in-flight items.
+    private static func jobsInFlight(_ session: ProjectSession) -> [ActiveOrchestratorTracker.InFlightItem] {
+        let runner = session.jobRunner
+        return runner.runningJobs.map { job in
+            ActiveOrchestratorTracker.InFlightItem(
+                id: job.itemID,
+                title: "job: " + (session.backlogViewModel.item(withID: job.itemID)?.title ?? job.command),
+                projectPath: session.project.rootURL.path(percentEncoded: false))
+        }
+    }
+
     private func refreshRunningProjects() async {
         var running: Set<String> = []
         var inFlight: [ActiveOrchestratorTracker.InFlightItem] = []
         for entry in controlRegistry.openProjects {
-            guard let run = await entry.autopilot.inFlightRun() else { continue }
-            running.insert(entry.session.project.id)
-            // The menu bar names what *every* open project is working on, not
-            // the active one alone — with the window behind everything else it
-            // is the only place a run in another project is visible at all.
-            if let itemID = run.itemID {
-                inFlight.append(ActiveOrchestratorTracker.InFlightItem(
-                    id: itemID,
-                    title: run.itemTitle ?? "",
-                    projectPath: entry.session.project.rootURL.path(percentEncoded: false)))
-            }
+            let reading = await Self.workInFlight(entry)
+            if reading.running { running.insert(entry.session.project.id) }
+            inFlight += reading.items
         }
         // A project whose run state can't be read isn't in `running` — unknown is
         // not running.
@@ -1874,6 +1956,7 @@ struct MainWindow: View {
         for (id, session) in sessions where session.orchestrator.isStreaming {
             nowStreaming.insert(id)
         }
+        activeOrchestratorTracker.agentsWorking = !nowStreaming.isEmpty
         let justFinished = previouslyStreaming.subtracting(nowStreaming)
         for id in justFinished where id != activeProjectID {
             unreadProjects.insert(id)
@@ -2200,8 +2283,27 @@ struct MainWindow: View {
             session.project.loadConfig().paused == true
         }
         wireRunEnds(of: autopilot, projectID: session.project.id)
+        wireJobs(of: session, autopilot: autopilot)
         autopilotCache.instances[projectID] = autopilot
         return autopilot
+    }
+
+    /// The project's job runner reads its autonomy and its holds off the
+    /// autopilot, and a job ending is a look for the fleet, as a run's is.
+    private func wireJobs(of session: ProjectSession, autopilot: BacklogAutopilot) {
+        let jobs = session.jobRunner
+        jobs.autonomy = { [weak autopilot] in autopilot?.autonomy ?? .off }
+        jobs.shortJobMaxMinutes = { [weak autopilot] in
+            autopilot?.shortJobMaxMinutes ?? JobSlots.defaultShortJobMaxMinutes
+        }
+        jobs.isHeld = { [fleetQuiesce] in
+            fleetQuiesce.isQuiesced || session.project.loadConfig().paused == true
+        }
+        jobs.onJobFinished = { [queueRefill, runScheduler] in
+            queueRefill.queueDrained()
+            runScheduler.runFinished()
+        }
+        jobs.startWatching()
     }
 
     /// What the fleet does when one of this project's runs ends: on a usage

@@ -45,6 +45,7 @@ final class KiteloopControlServerAutopilotTests: XCTestCase {
         XCTAssertEqual(body["autonomy"] as? String, "off", "no switch is on, so the dial reads off")
         XCTAssertNil(body["useWorktree"], "worktree isolation is not a setting")
         XCTAssertEqual(body["maxRetries"] as? Int, 3)
+        XCTAssertEqual(body["shortJobMaxMinutes"] as? Int, 30)
         XCTAssertEqual(body["stallTimeoutMinutes"] as? Int, 20)
         XCTAssertNil(body["qualityJudgeEnabled"])
         XCTAssertNil(body["refuteRoundEnabled"], "the refute round is retired, not a setting")
@@ -149,6 +150,22 @@ final class KiteloopControlServerAutopilotTests: XCTestCase {
         XCTAssertEqual(body["maxRetries"] as? Int, 5, "the settings beside them still apply")
         XCTAssertEqual(autopilot.stallTimeoutMinutes, 45,
                        "and the autopilot that runs the next item is unmoved")
+    }
+
+    func testPutSetsTheShortJobLimitClampedAndAResetPutsItBack() async throws {
+        let autopilot = try registerProject(named: "alpha", configure: { _ in })
+
+        let (status, body) = try await harness.put("/v1/autopilot", ["project": "alpha", "shortJobMaxMinutes": 0])
+        XCTAssertEqual(status, 200)
+        XCTAssertEqual(body["shortJobMaxMinutes"] as? Int, 0, "0 is a setting: one job at a time")
+        XCTAssertEqual(autopilot.shortJobMaxMinutes, 0)
+
+        let (_, clamped) = try await harness.put("/v1/autopilot", ["project": "alpha", "shortJobMaxMinutes": 9_999])
+        XCTAssertEqual(clamped["shortJobMaxMinutes"] as? Int, 1440)
+        XCTAssertFalse(autopilot.isConfigAtDefaults)
+
+        autopilot.resetConfigToDefaults()
+        XCTAssertEqual(autopilot.shortJobMaxMinutes, 30)
     }
 
     // MARK: - Derived from the repository

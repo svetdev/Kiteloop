@@ -159,7 +159,7 @@ struct TerminalMessageRow: View {
     /// What you typed: `>` and the text on a quiet full-width band, as the
     /// terminal draws a submitted prompt.
     private func promptRow(_ text: String) -> some View {
-        marked(TerminalStyle.promptMark, color: .secondary) { plain(text, color: .primary) }
+        marked(TerminalStyle.promptMark, color: .secondary) { FoldedPromptText(text: text, font: TerminalStyle.font) }
             .padding(.vertical, 4)
             .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 4))
             .overlay(alignment: .topTrailing) {
@@ -187,12 +187,20 @@ struct TerminalMessageRow: View {
         }
     }
 
+    /// Verbatim rather than through a fresh `AttributedString`: a `Text` of a
+    /// string is compared by its storage when the list redraws, one of a new
+    /// attributed string character by character — the whole of the text, on
+    /// every pass a streaming turn makes.
     private func plain(_ text: String, color: Color) -> some View {
-        plain(AttributedString(text), color: color)
+        styled(Text(verbatim: text), color: color)
     }
 
     private func plain(_ text: AttributedString, color: Color) -> some View {
-        Text(text)
+        styled(Text(text), color: color)
+    }
+
+    private func styled(_ text: Text, color: Color) -> some View {
+        text
             .font(TerminalStyle.font)
             .foregroundStyle(color)
             .textSelection(.enabled)
@@ -203,6 +211,38 @@ struct TerminalMessageRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(mark).font(TerminalStyle.font).foregroundStyle(color)
             body()
+        }
+    }
+}
+
+// MARK: - Folded prompt
+
+/// A prompt you sent, its first lines until you expand it (`PromptFold`).
+///
+/// An autopilot prompt runs to thousands of lines, and a `Text` is laid out in
+/// full each time the message list redraws. The text and how it is set are
+/// this view's only inputs, so the list redrawing around an unchanged prompt
+/// does not run its body again.
+struct FoldedPromptText: View {
+    let text: String
+    let font: Font
+    var color: Color = .primary
+    @State private var expanded = false
+
+    var body: some View {
+        let fold = expanded ? nil : PromptFold.of(text)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: fold?.head ?? text)
+                .font(font)
+                .foregroundStyle(color)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            if let fold {
+                Button(fold.expandLabel) { expanded = true }
+                    .buttonStyle(.link)
+                    .font(font)
+                    .accessibilityIdentifier("prompt-show-all")
+            }
         }
     }
 }

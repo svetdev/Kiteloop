@@ -1,4 +1,5 @@
 import Foundation
+import KiteloopFoundation
 
 /// The folder a routine's `watch` trigger names: what makes the text
 /// acceptable, and where it is on disk.
@@ -36,7 +37,8 @@ package enum WatchedFolder {
     /// or when following the links leaves the project.
     package static func resolve(_ watch: String, in project: URL) -> URL? {
         guard isInsideAsWritten(watch) else { return nil }
-        let root = project.resolvingSymlinksInPath()
+        // A named project watches the folder it works in (ADR-0006).
+        let root = ProjectFolder.working(project).resolvingSymlinksInPath()
         let folder = root.appending(path: watch.trimmingCharacters(in: .whitespacesAndNewlines))
             .resolvingSymlinksInPath()
         var isDirectory: ObjCBool = false

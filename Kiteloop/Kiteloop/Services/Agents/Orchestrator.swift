@@ -56,6 +56,8 @@ class Orchestrator {
     private var approvalCancellable: AnyCancellable?
     private(set) var traceStore: TraceStore?
     private(set) var runTranscriptStore: RunTranscriptStore?
+    /// Each run's Copilot bridge turns, for the run's record (`BridgeRequestTally`).
+    var bridgeRequests = BridgeRequestTally()
     /// Agents currently driven by unattended autopilot — their sessions run in
     /// Claude Code's auto mode, whose classifier decides each tool call (within
     /// their declared tools; workflow file-scope still enforced), since no one is

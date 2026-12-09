@@ -431,6 +431,17 @@ final class RunSchedulingTests: XCTestCase {
     /// The ceilings are untouched by any of this: the portfolio's is still read
     /// before a project is chosen, so an exhausted day refuses identically
     /// whether or not anything is held.
+    /// A "needs X — not done" refusal is about X too: when X lands, the
+    /// refused item's fingerprint moves and the refusal no longer stands.
+    func testARefusalFingerprintMovesWhenANeededItemLands() {
+        let waiting = BacklogItem(id: "write-up", title: "Write it up", status: .ready, type: .local, needs: ["measure"])
+        var needed = BacklogItem(id: "measure", title: "Measure", status: .active, type: .local)
+        let before = RunScheduling.itemFingerprint(item: waiting, detail: nil, among: [waiting, needed])
+        XCTAssertEqual(before, RunScheduling.itemFingerprint(item: waiting, detail: nil, among: [waiting, needed]))
+        needed.status = .done
+        XCTAssertNotEqual(before, RunScheduling.itemFingerprint(item: waiting, detail: nil, among: [waiting, needed]))
+    }
+
     func testAnExhaustedDayStillRefusesRegardlessOfHolds() {
         let decision = decide([project("alpha", ready: 3), project("beta", ready: 3)],
                               budget: DailyBudget(budgetUSD: 20, spentUSD: 20),

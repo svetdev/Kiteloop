@@ -570,7 +570,10 @@ struct PortfolioSnapshot: Sendable, Equatable {
     static func items(_ backlog: BacklogFile?, status: BacklogItemStatus,
                       limit: Int = itemLimit,
                       lastRun: LastRunLookup = { _ in nil }) -> ItemSample {
-        let found = (backlog?.sections ?? []).flatMap(\.items).filter { $0.status == status }
+        // A ready job item is the project's `JobRunner`'s to start, never a
+        // run's, so it is not offered to the scheduler as one.
+        let found = (backlog?.sections ?? []).flatMap(\.items)
+            .filter { $0.status == status && !(status == .ready && $0.flow == .job) }
         let matching = status == .ready ? BacklogLane.ordered(found) : found
         let shown = matching.prefix(max(0, limit))
         return ItemSample(

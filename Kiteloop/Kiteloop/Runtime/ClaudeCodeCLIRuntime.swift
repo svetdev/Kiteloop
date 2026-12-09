@@ -547,7 +547,8 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         args += Self.resumeArguments(for: strategy)
 
         process.arguments = args
-        process.currentDirectoryURL = cwd
+        // A named project's agent works in the folder its root sits in (ADR-0006).
+        process.currentDirectoryURL = ProjectFolder.working(cwd)
 
         let stdinPipe = Pipe()
         let stdoutPipe = Pipe()

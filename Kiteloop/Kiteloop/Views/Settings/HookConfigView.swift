@@ -1,4 +1,5 @@
 import SwiftUI
+import KiteloopCore
 
 struct HookConfigView: View {
     let projectPath: String
@@ -102,7 +103,7 @@ struct HookConfigView: View {
 
     private func loadHooks() {
         guard !projectPath.isEmpty else { return }
-        let settingsURL = URL(fileURLWithPath: projectPath).appending(path: ".claude/settings.json")
+        let settingsURL = ProjectFolder.working(URL(fileURLWithPath: projectPath)).appending(path: ".claude/settings.json")
         switch Self.classify(try? Data(contentsOf: settingsURL)) {
         case .absent:
             hookEntries = []
@@ -119,7 +120,7 @@ struct HookConfigView: View {
 
     private func saveHooks() {
         guard !projectPath.isEmpty else { return }
-        let settingsURL = URL(fileURLWithPath: projectPath).appending(path: ".claude/settings.json")
+        let settingsURL = ProjectFolder.working(URL(fileURLWithPath: projectPath)).appending(path: ".claude/settings.json")
 
         let existing: [String: Any]
         switch Self.classify(try? Data(contentsOf: settingsURL)) {
@@ -133,7 +134,7 @@ struct HookConfigView: View {
             existing = settings
         }
 
-        let claudeDir = URL(fileURLWithPath: projectPath).appending(path: ".claude")
+        let claudeDir = ProjectFolder.working(URL(fileURLWithPath: projectPath)).appending(path: ".claude")
         try? FileManager.default.createDirectory(at: claudeDir, withIntermediateDirectories: true)
         do {
             let merged = Self.merged(hookEntries, into: existing)

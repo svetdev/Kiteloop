@@ -405,7 +405,7 @@ package enum GroundingCheck {
         package static func repository(root: URL, vault: URL? = nil, baseBranch: String? = nil,
                                        searchDirectories: [String]? = nil, companions: [CompanionRepo] = []) -> Sources {
             let directories = searchDirectories ?? ExecutableSearchPath.resolved(projectRoot: root).directories
-            let reading = BaseTree.read(root: root, baseBranch: baseBranch)
+            let reading = BaseTree.read(root: ProjectFolder.working(root), baseBranch: baseBranch)
             var corpora = reading.corpora + companionCorpora(companions, root: root)
 
             if let vault {

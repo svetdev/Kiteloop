@@ -283,6 +283,9 @@ extension KiteloopControlServer {
         /// What makes a second sighting the same item; nil files a new item
         /// every time.
         let key: String?
+        /// A `flow:job` item's command and its options — the `job` object of
+        /// the body. Nil files an item for an agent.
+        var job: JobSpec? = nil
     }
 
     /// `POST /v1/backlog/items`: one new item at `draft`, answered at once and
@@ -302,6 +305,7 @@ extension KiteloopControlServer {
         let outcome = Self.file(filing, id: id, in: backlog)
         guard outcome.didFile else { return Self.filingRefusal(outcome, id: id) }
         return .json(["item": id, "epic": filing.epic, "status": BacklogItemStatus.draft.rawValue,
+                      "flow": (filing.job == nil ? BacklogFlow.standard : .job).rawValue,
                       "grooming": filing.groom ? startGrooming(id, in: entry) : "not asked"], status: 201)
     }
 
@@ -320,9 +324,27 @@ extension KiteloopControlServer {
         case .invalid(let key): return .failure(invalidBool(key))
         case .value(let value): groom = value
         }
-        return .value(ItemFiling(project: project, title: title, note: nonEmptyText(json["note"]),
-                                 epic: nonEmptyText(json["epic"]) ?? "Inbox", groom: groom,
-                                 key: nonEmptyText(json["key"])))
+        return withJob(json["job"], ItemFiling(project: project, title: title, note: nonEmptyText(json["note"]),
+                                               epic: nonEmptyText(json["epic"]) ?? "Inbox", groom: groom,
+                                               key: nonEmptyText(json["key"])))
+    }
+
+    /// The filing with the body's `job` read into it: `run` required,
+    /// `commit` a list of paths, `minFreeGB` a number, `timeout` as a detail
+    /// file writes it (`6h`, `90m`). No `job` leaves the filing as it was.
+    private static func withJob(_ raw: Any?, _ filing: ItemFiling) -> StampStep<ItemFiling> {
+        guard let raw else { return .value(filing) }
+        guard let fields = raw as? [String: Any], let run = nonEmptyText(fields["run"]) else {
+            return .failure(.error("\"job\" must be an object with a non-empty \"run\"", status: 400))
+        }
+        let timeout = (fields["timeout"] as? String).flatMap(JobSpec.duration)
+        if fields["timeout"] != nil, timeout == nil {
+            return .failure(.error("\"job.timeout\" is written like 90m, 6h or 2h30m", status: 400))
+        }
+        var filed = filing
+        filed.job = JobSpec(run: run, commitPaths: (fields["commit"] as? [String]) ?? [],
+                            minFreeGB: (fields["minFreeGB"] as? NSNumber)?.doubleValue, timeout: timeout)
+        return .value(filed)
     }
 
     private static func nonEmptyText(_ raw: Any?) -> String? {

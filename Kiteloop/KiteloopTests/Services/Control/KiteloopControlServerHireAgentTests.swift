@@ -654,15 +654,17 @@ final class KiteloopControlServerHireAgentTests: XCTestCase {
         let firstTurn = try XCTUnwrap(body["firstTurn"] as? [String: Any])
         let sections = try XCTUnwrap(firstTurn["sections"] as? [[String: Any]])
         let sizes = sections.compactMap { $0["bytes"] as? Int }
-        XCTAssertEqual(sections.compactMap { $0["name"] as? String }, ["prompt", "skill:review"])
+        XCTAssertEqual(sections.compactMap { $0["name"] as? String }, ["prompt", "skill:review", "kiteloopTools"])
         XCTAssertEqual(sizes.first, "Build boats.".utf8.count)
         XCTAssertEqual(firstTurn["bytes"] as? Int, sizes.reduce(0, +))
         let saved = try XCTUnwrap(projectSession.orchestrator.agents.first { $0.id == agentID })
         let composed = await projectSession.orchestrator.memoryManager
             .composeSystemContext(agent: saved, skillRegistry: skills)
-        let separators = (sections.count - 1) * "\n\n---\n\n".utf8.count
-        XCTAssertEqual(firstTurn["bytes"] as? Int, composed.utf8.count - separators,
-                       "the sections are the composed prompt, less what joins them")
+        // The always-on outcome tools reach the bridge, not the composed prompt.
+        let promptSizes = sections.filter { $0["name"] as? String != "kiteloopTools" }.compactMap { $0["bytes"] as? Int }
+        let separators = (promptSizes.count - 1) * "\n\n---\n\n".utf8.count
+        XCTAssertEqual(promptSizes.reduce(0, +), composed.utf8.count - separators,
+                       "the prompt sections are the composed prompt, less what joins them")
     }
 
     // MARK: - What the tools and servers add to the first turn
@@ -704,7 +706,7 @@ final class KiteloopControlServerHireAgentTests: XCTestCase {
 
         let row = try XCTUnwrap((body["agents"] as? [[String: Any]])?.first)
         let sections = try XCTUnwrap((row["firstTurn"] as? [String: Any])?["sections"] as? [[String: Any]])
-        XCTAssertEqual(sections.compactMap { $0["name"] as? String }, ["operatorTools"])
+        XCTAssertEqual(sections.compactMap { $0["name"] as? String }, ["operatorTools", "kiteloopTools"])
         XCTAssertEqual(sections.first?["bytes"] as? Int, OperatorToolsKnowledge.readOnlyNote.utf8.count)
     }
 
@@ -733,7 +735,8 @@ final class KiteloopControlServerHireAgentTests: XCTestCase {
         XCTAssertNil(reported.first?["bytes"])
         let unmeasured = try XCTUnwrap(firstTurn["unmeasured"] as? [[String: String]])
         XCTAssertEqual(unmeasured.map { $0["name"] }, ["mcp:linear", "cli"])
-        XCTAssertEqual(firstTurn["bytes"] as? Int, 0)
+        XCTAssertEqual(firstTurn["bytes"] as? Int, KiteloopToolSchemas.toolDefinitionsJSON(for: agent)?.utf8.count,
+                       "only the always-on outcome tools are sized")
     }
 
     func testAHireAnswersWithWhatTheNewAgentsConfigurationPutsInItsFirstTurn() async throws {
@@ -746,8 +749,11 @@ final class KiteloopControlServerHireAgentTests: XCTestCase {
         XCTAssertEqual(status, 201)
         let firstTurn = try XCTUnwrap(body["firstTurn"] as? [String: Any])
         let sections = try XCTUnwrap(firstTurn["sections"] as? [[String: Any]])
-        XCTAssertEqual(sections.compactMap { $0["name"] as? String }, ["prompt"])
-        XCTAssertEqual(firstTurn["bytes"] as? Int, "Build boats.".utf8.count)
+        XCTAssertEqual(sections.compactMap { $0["name"] as? String }, ["prompt", "kiteloopTools"])
+        let builder = Agent(name: "Builder", model: "sonnet", systemPrompt: "Build boats.", tools: ["Read"],
+                            denied: [], permissionMode: "auto")
+        let toolBytes = try XCTUnwrap(KiteloopToolSchemas.toolDefinitionsJSON(for: builder)).utf8.count
+        XCTAssertEqual(firstTurn["bytes"] as? Int, "Build boats.".utf8.count + toolBytes)
         // No turn has run, so there is no token figure to put beside it.
         XCTAssertNil(body["contextTokens"])
     }
@@ -831,7 +837,7 @@ final class KiteloopControlServerHireAgentTests: XCTestCase {
             runtime: MockAgentRuntime(),
             eventBus: eventBus,
             subscriptionEngine: SubscriptionEngine(eventBus: eventBus),
-            memoryManager: MemoryManager(project: project),
+            memoryManager: MemoryManager(project: project, globalInstructions: nil),
             skillRegistry: skillRegistry
         )
         let session = ProjectSession(

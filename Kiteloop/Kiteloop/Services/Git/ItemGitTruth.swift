@@ -114,7 +114,7 @@ struct ItemGitTruth: Equatable, Sendable {
     /// never produced any. Only that arm asks: a branch that resolves never
     /// reaches it, and `orphanedCommits` stays nil.
     static func read(projectRoot: URL?, itemID: String) async -> ItemGitTruth {
-        let branch = WorktreeSession.branchName(for: itemID)
+        let branch = WorktreeSession.branchName(for: itemID, projectRoot: projectRoot)
         guard let projectRoot else { return .unreadable(branch: branch) }
         let root = projectRoot.path(percentEncoded: false)
         let worktree = WorktreeSession.worktreeDirectory(for: itemID, projectRoot: projectRoot)

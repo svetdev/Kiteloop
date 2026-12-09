@@ -34,8 +34,11 @@ package struct BacklogParser {
             return nil
         }
         let folders = contents.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+        // A named project (ADR-0006) sits inside its folder, so every backlog
+        // naming that folder would name it too: it is found by its own name only.
+        let isNamed = ProjectFolder.split(repoPath) != nil
         let found = registeredBacklog(vaultURL: vaultURL, repoPath: repoPath)
-            ?? backlogNamingRepo(repoPath, in: folders)
+            ?? (isNamed ? nil : backlogNamingRepo(repoPath, in: folders))
             ?? backlogInFolderNamedLike(repoPath, in: folders)
         if found == nil { backlogLog.info("No backlog found for repo: \(repoPath) in vault Projects/") }
         return found
@@ -497,7 +500,7 @@ package struct BacklogParser {
                 switch self {
                 case .size: return "A size is written `XS`, `S`, `M`, `L` or `XL`."
                 case .lane: return "The only lane a line writes is `lane:now`; leave it off for later."
-                case .flow: return "The only flow a line writes is `flow:qa`; leave it off for the standard run."
+                case .flow: return "A line writes `flow:qa` or `flow:job`; leave it off for the standard run."
                 case .cost: return "A cost is written `$3.50` — digits and a dot, no thousands separator."
                 case .queries: return "A query count is written `12q` — whole digits before the `q`."
                 }
@@ -651,14 +654,15 @@ package struct BacklogParser {
         }
 
         private mutating func applyFlow(_ trimmed: String) {
-            // `qa` is the only flow a line writes, as `now` is the only lane:
-            // anything else is reported and left at `standard`, never guessed at.
+            // `qa` and `job` are the flows a line writes: `standard` is the
+            // default and left off, so it and anything else are reported and
+            // left at `standard`, never guessed at.
             let written = String(trimmed.dropFirst(5)).trimmingCharacters(in: .whitespaces)
-            guard written.lowercased() == BacklogFlow.qa.rawValue else {
+            guard let named = BacklogFlow(rawValue: written.lowercased()), named != .standard else {
                 noteUnreadable(trimmed, written, .flow)
                 return
             }
-            flow = .qa
+            flow = named
         }
 
         private mutating func applyFrom(_ trimmed: String) {
@@ -984,7 +988,8 @@ package struct BacklogParser {
             acceptanceCriteria: acceptanceCriteria, outOfScope: outOfScope,
             context: context, notes: notes,
             what: what, approach: approach,
-            premise: premise, repos: repos
+            premise: premise, repos: repos,
+            job: Self.frontmatterJob(frontmatterLines)
         )
     }
 
@@ -1032,6 +1037,35 @@ package struct BacklogParser {
             }
         }
         return out
+    }
+
+    /// The job a detail's frontmatter describes (`JobSpec`), or nil when it
+    /// has no non-empty `run:`. `commit:` is a comma-separated value or a `- `
+    /// list under the key; a `minFreeGB:` or `timeout:` that does not read is
+    /// left unset, as an unreadable `size:` on an item line is.
+    package static func frontmatterJob(_ frontmatterLines: [String]) -> JobSpec? {
+        var fields: [String: String] = [:]
+        var commitPaths: [String] = []
+        var inCommitList = false
+        for line in frontmatterLines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if inCommitList, trimmed.hasPrefix("- ") {
+                commitPaths.append(doubleQuotedScalar(String(trimmed.dropFirst(2))))
+                continue
+            }
+            inCommitList = false
+            guard let colon = trimmed.firstIndex(of: ":") else { continue }
+            let key = String(trimmed[..<colon])
+            let value = String(trimmed[trimmed.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+            guard key == "commit" else { fields[key] = value; continue }
+            inCommitList = value.isEmpty
+            commitPaths += value.split(separator: ",").map { doubleQuotedScalar(String($0)) }
+        }
+        let run = doubleQuotedScalar(fields["run"] ?? "")
+        guard !run.isEmpty else { return nil }
+        return JobSpec(run: run, commitPaths: commitPaths.filter { !$0.isEmpty },
+                       minFreeGB: fields["minFreeGB"].flatMap(Double.init),
+                       timeout: fields["timeout"].flatMap(JobSpec.duration))
     }
 
     /// The companion repositories a detail's frontmatter names in `repos:`
@@ -1128,7 +1162,12 @@ package struct BacklogParser {
 /// force-resolved. Semantic merge and a cross-machine claim on items are the
 /// documented next steps, not silent behaviors.
 package enum BacklogBranch {
+    /// The folder project's backlog branch; a named project's is
+    /// `kiteloop-<name>/backlog` (ADR-0006) — see `branchName(projectRoot:)`.
     package static let branchName = "kiteloop/backlog"
+    package static func branchName(projectRoot: URL) -> String {
+        ProjectFolder.branchPrefix(projectRoot: projectRoot) + "backlog"
+    }
     package static let checkoutComponent = ".kiteloop/backlog-tree"
     private static let log = Logger(subsystem: "ai.kasatkin.kiteloop", category: "backlog-branch")
 
@@ -1176,7 +1215,8 @@ package enum BacklogBranch {
     }
 
     package static func availability(projectRoot: URL) -> Availability {
-        queue.sync {
+        let branchName = Self.branchName(projectRoot: projectRoot)
+        return queue.sync {
             if FileManager.default.fileExists(atPath: backlogFileURL(projectRoot: projectRoot).path(percentEncoded: false)) {
                 return .checkedOut
             }
@@ -1195,7 +1235,8 @@ package enum BacklogBranch {
     /// would any other backlog location.
     @discardableResult
     package static func adopt(projectRoot: URL) -> URL? {
-        queue.sync {
+        let branchName = Self.branchName(projectRoot: projectRoot)
+        return queue.sync {
             let fileURL = backlogFileURL(projectRoot: projectRoot)
             let filePath = fileURL.path(percentEncoded: false)
             if FileManager.default.fileExists(atPath: filePath) { return fileURL }
@@ -1224,7 +1265,8 @@ package enum BacklogBranch {
     /// tree is untouched throughout.
     @discardableResult
     package static func createShared(projectRoot: URL, projectName: String) -> URL? {
-        queue.sync {
+        let branchName = Self.branchName(projectRoot: projectRoot)
+        return queue.sync {
             let checkout = checkoutURL(projectRoot: projectRoot).path(percentEncoded: false)
             let made = git(["worktree", "add", "--orphan", "-b", branchName, checkout], cwd: projectRoot)
             guard made.status == 0 else {
@@ -1258,7 +1300,8 @@ package enum BacklogBranch {
     /// Called after every backlog write on a branch-backed project — cheap when
     /// nothing changed (the status check short-circuits).
     package static func commitChanges(projectRoot: URL, message: String) {
-        queue.sync {
+        let branchName = Self.branchName(projectRoot: projectRoot)
+        return queue.sync {
             let checkout = checkoutURL(projectRoot: projectRoot)
             let dirty = git(["status", "--porcelain"], cwd: checkout)
             guard dirty.status == 0, !dirty.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -1282,7 +1325,8 @@ package enum BacklogBranch {
     /// semantic merge, and a wrong automatic resolution of a team's backlog is
     /// strictly worse than a loud manual one.
     package static func sync(projectRoot: URL) {
-        queue.sync {
+        let branchName = Self.branchName(projectRoot: projectRoot)
+        return queue.sync {
             let checkout = checkoutURL(projectRoot: projectRoot)
             guard FileManager.default.fileExists(atPath: checkout.path(percentEncoded: false)) else { return }
             _ = git(["fetch", "origin", branchName], cwd: checkout)

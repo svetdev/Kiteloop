@@ -31,6 +31,18 @@ package struct KiteloopProject: Identifiable {
         canonicalPath(lhs) == canonicalPath(rhs)
     }
 
+    /// The folder this project works in: its root, or for a named project
+    /// (ADR-0006) the folder its root sits in. Agents, jobs, git and the
+    /// folder's own files (`CLAUDE.md`, `.claude/`, the verify map) are here.
+    package var workingURL: URL { ProjectFolder.working(rootURL) }
+
+    /// The name a person and the control API know the project by: the
+    /// folder's name, or a named project's own.
+    package var name: String { rootURL.lastPathComponent }
+
+    /// Whether this is a named project over another folder (ADR-0006).
+    package var isNamed: Bool { ProjectFolder.isNamedRoot(rootURL) }
+
     package static var homeWorkspace: KiteloopProject {
         let home = KiteloopHome.url
         return KiteloopProject(rootURL: home.appending(path: ".kiteloop/home"))
@@ -79,7 +91,7 @@ package struct KiteloopProject: Identifiable {
     /// Optional: absent means a run's diff is not checked for coverage at all.
     /// Read through `VerifyMapFile.load(for:)`, which falls back to
     /// `legacyVerifyMapURL`.
-    package var verifyMapURL: URL { rootURL.appending(path: "kiteloop-verify.json") }
+    package var verifyMapURL: URL { workingURL.appending(path: "kiteloop-verify.json") }
     /// Where the map lived before it was tracked: gitignored, so unreviewed and
     /// absent from a fresh clone. Still read when the root file is absent.
     package var legacyVerifyMapURL: URL { kiteloopDirURL.appending(path: "verify-map.json") }
@@ -129,13 +141,21 @@ package struct KiteloopProject: Identifiable {
     /// `backlog-tree/` is the private checkout of the shared backlog branch
     /// (`BacklogBranch.checkoutComponent`) — a linked worktree living inside the
     /// project root, so an unignored one leaves the tree permanently dirty and
-    /// every auto-merge refusing.
+    /// every auto-merge refusing. `outcomes.json` and `outcomes-history.jsonl`
+    /// change with every piece of evidence posted to an outcome, so a tracked
+    /// copy would leave the tree dirty the same way. `jobs/` holds a running
+    /// job's log and state, written to for hours at the project root.
+    /// `projects/` holds the named projects over this folder (ADR-0006) —
+    /// each one's whole state, worktrees included.
     package static let requiredGitignoreEntries = [
         ".kiteloop/worktrees/", ".kiteloop/web/", ".kiteloop/backlog-tree/",
+        ".kiteloop/outcomes.json", ".kiteloop/outcomes-history.jsonl", ".kiteloop/jobs/",
+        ".kiteloop/projects/",
     ]
 
     private func ensureKiteloopGitignored() {
-        let gitignoreURL = rootURL.appending(path: ".gitignore")
+        // The folder's, for a named project too: its state is under the folder's `.kiteloop/`.
+        let gitignoreURL = workingURL.appending(path: ".gitignore")
         let fm = FileManager.default
         let gitignoreExists = fm.fileExists(atPath: gitignoreURL.path(percentEncoded: false))
         // A directory that isn't a git repo (the home workspace, a plain folder) is left
@@ -159,7 +179,7 @@ package struct KiteloopProject: Identifiable {
     /// The same plain existence test `RepoCloneService` uses: a `.git` entry under
     /// `rootURL`, covering both a directory and the file a linked worktree carries.
     private var isGitRepository: Bool {
-        FileManager.default.fileExists(atPath: rootURL.appending(path: ".git").path(percentEncoded: false))
+        FileManager.default.fileExists(atPath: workingURL.appending(path: ".git").path(percentEncoded: false))
     }
 
     /// Lines to append to a project `.gitignore` so Kiteloop's runtime state stays

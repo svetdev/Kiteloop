@@ -34,9 +34,7 @@ class BacklogAutopilot {
         }
     ) -> BranchLink? {
         guard let branch, !branch.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-        let shortName = branch.hasPrefix("kiteloop/")
-            ? String(branch.dropFirst("kiteloop/".count))
-            : branch
+        let shortName = WorktreeSession.itemKey(ofBranch: branch, projectRoot: projectRoot)
         var path: URL?
         if let projectRoot, !shortName.isEmpty {
             let candidate = WorktreeSession.worktreeDirectory(for: shortName, projectRoot: projectRoot)
@@ -84,6 +82,12 @@ class BacklogAutopilot {
         /// being *able* to run — it is not consent to be run unattended. The
         /// scheduler and the grooming loop only touch projects that opted in.
         static let autonomousWorkEnabled = false
+        /// 30 minutes (`JobSlots`): a job with a `timeout:` at or under it runs
+        /// beside the project's one long job instead of waiting for it.
+        static let shortJobMaxMinutes = JobSlots.defaultShortJobMaxMinutes
+        /// Pre-registrations: a run that changes one waits for a person even
+        /// when its review passed (`ApprovalPaths`).
+        static let approvalPaths = ApprovalPaths.defaults
     }
 
     typealias RunPhase = AutopilotRunPhase
@@ -337,6 +341,25 @@ class BacklogAutopilot {
             if !isLoadingConfig { saveConfig() }
         }
     }
+    /// The longest `timeout:` a `flow:job` item may have and still be short:
+    /// the project runs one long job and one short job at a time (`JobRunner`).
+    /// Clamped to `JobSlots.shortJobMaxMinutesRange`; 0 is one job at a time.
+    var shortJobMaxMinutes: Int = Defaults.shortJobMaxMinutes {
+        didSet {
+            let clamped = JobSlots.clamp(shortJobMaxMinutes)
+            if clamped != shortJobMaxMinutes { shortJobMaxMinutes = clamped; return }
+            if !isLoadingConfig { saveConfig() }
+        }
+    }
+    /// Repo-relative globs whose change always waits at the approval gate,
+    /// even when `approveReviewPassedRuns` would clear it (`ApprovalPaths`).
+    /// Empty is allowed: nothing needs a person.
+    var approvalPaths: [String] = Defaults.approvalPaths {
+        didSet {
+            guard approvalPaths != oldValue else { return }
+            if !isLoadingConfig { saveConfig() }
+        }
+    }
     /// The two run deadlines, derived from this project's own landed runs
     /// rather than set by hand (`RunTimeouts`) — re-read whenever the ledger
     /// gains a run, and `RunTimeouts.Deadlines.defaults` for a project that has
@@ -577,7 +600,7 @@ class BacklogAutopilot {
     var useWorktree: Bool {
         guard let projectRoot else { return false }
         return FileManager.default.fileExists(
-            atPath: projectRoot.appendingPathComponent(".git").path)
+            atPath: ProjectFolder.working(projectRoot).appendingPathComponent(".git").path)
     }
     /// Readable so the Autopilot panel's approval gate can merge against the
     /// same repository the run used; only this class sets it.
@@ -1098,6 +1121,8 @@ class BacklogAutopilot {
         Complete all validation criteria, then run the verify commands to confirm your work passes. The suggested approach is guidance — deviate if the codebase points a better way. Commit your work before you hand off, with the subject convention this repository's history uses (`git log --oneline -10` shows it): anything left uncommitted is committed by teardown as `autopilot: <item id>` and noted on the item as an advisory finding.
 
         Make no other change. Nothing the item does not ask for goes in this diff — no extracted helper, no hoisted constant, no tidying of a neighbour, no refactor "while you are here", however small. An improvement you notice is a new backlog item, not a line in this one: the reviewer blocks on scope, and a run blocked for an unrequested extraction is a run spent on nothing.
+
+        A command that takes longer than this run — a full pass that needs an hour or more — is not yours to start: a process you leave running in the background dies when the run ends. Say so in your handoff as `long run needed: <command>`. If you can call the control API, also file it as a job item for a person to promote — `POST $KITELOOP_CONTROL_URL/backlog/items` with `{"project": "...", "title": "...", "job": {"run": "<command>", "commit": ["<paths it writes>"]}}`.
         """
 
     /// The worker prompt of a run with no reviewer: nothing reads the diff
@@ -1152,6 +1177,8 @@ class BacklogAutopilot {
         the worker's summary — and judge what was built in its light: work that
         rests on a claim the worker itself refuted is a scope failure, and a
         claim marked `held` that the code contradicts is a blocking finding.{{/if}}
+
+        {{#if state.outcomeProposals}}{{state.outcomeProposals}}{{/if}}
 
         {{#if state.reviewerDiffFacts}}{{state.reviewerDiffFacts}}
 
@@ -1230,6 +1257,47 @@ class BacklogAutopilot {
         verdict. Do not soften a blocking finding to advisory to let work
         through, and do not raise a nit to blocking to make a point.
         """
+
+    /// The rewordings that turn `reviewerNodePrompt` into the prompt of a
+    /// reviewer that cannot use tools — each fragment of the original that
+    /// sends it to read the tree or run a command, and what it says instead.
+    /// A table, so a test can check every fragment is still in the original:
+    /// a reword there that this list does not follow would leave a Copilot
+    /// reviewer told to run commands it cannot run.
+    nonisolated static let toollessReviewerRewordings: [(original: String, replacement: String)] = [
+        ("""
+        {{#if state.worktreePath}}## Where the work is
+        The branch under review is already checked out at
+        `{{state.worktreePath}}`, and that is where your session starts. Read the
+        diff and run the verify commands there: it is the tree the work was done
+        in, and a second checkout of the same branch made somewhere of your own
+        is a different tree with a different build state, so a verdict measured
+        in it is a verdict about the wrong thing.{{/if}}
+        """, """
+        ## You cannot open files or run commands
+        Your session holds this conversation and nothing else. Kiteloop read the
+        branch under review and put what it found in the evidence below, and ran
+        the verify commands on that tree itself — their result is in the
+        evidence. Judge from what is written here and only that: a criterion the
+        evidence does not show met is unconfirmed, which is blocking, never
+        passed. Do not say you ran or opened anything.
+
+        {{#if state.reviewerEvidence}}{{state.reviewerEvidence}}{{/if}}
+        """),
+        ("## Verify Commands (run each one)",
+         "## Verify Commands (Kiteloop ran these; the result is in the evidence above)"),
+        ("Run each verify command. Check the acceptance criteria against the actual changes made.",
+         "Check the acceptance criteria against the changes in the evidence above."),
+        ("code itself, and run each verify command.",
+         "code the evidence shows. Its verify result is in the evidence; you cannot run it again."),
+    ]
+
+    /// The reviewer node's prompt for an agent whose runtime cannot use tools
+    /// (`RuntimeKind.canUseTools`): the same rubric, with the evidence inlined
+    /// and every instruction to read the tree or run a command reworded.
+    nonisolated static let toollessReviewerNodePrompt = toollessReviewerRewordings.reduce(reviewerNodePrompt) {
+        $0.replacingOccurrences(of: $1.original, with: $1.replacement)
+    }
 
     /// The follow-up ask's own prompt, pulled out of `buildWorkflowGraph` for
     /// the same reason `reviewerNodePrompt` is: kept out of the function the
@@ -1363,6 +1431,10 @@ class BacklogAutopilot {
     /// `workerMaxTurns` is the worker's turn budget, derived the same way by the
     /// caller from the project's own runs.
     ///
+    /// `reviewerCanUseTools` is false for a reviewer on a runtime that cannot
+    /// read the tree or run a command (`RuntimeKind.canUseTools`): its node gets
+    /// `toollessReviewerNodePrompt`, which carries the evidence instead.
+    ///
     /// With no `reviewerAgentID` the graph is worker → done: reaching `done`
     /// is what marks the run review-passed, and the empty-diff and stray-work
     /// refusals read the worker's handoff and the finished run, not a verdict.
@@ -1370,7 +1442,8 @@ class BacklogAutopilot {
                                    reviewerAgentID: String?,
                                    maxIterations: Int,
                                    nodeTimeoutSeconds: Int = RunTimeouts.defaultWorkerMinutes * 60,
-                                   workerMaxTurns: Int = RunTimeouts.workerTurnsFloor) -> WorkflowGraph {
+                                   workerMaxTurns: Int = RunTimeouts.workerTurnsFloor,
+                                   reviewerCanUseTools: Bool = true) -> WorkflowGraph {
         let workerNode = WorkflowNode(
             id: "worker",
             agentID: workerAgentID,
@@ -1391,7 +1464,7 @@ class BacklogAutopilot {
         let reviewerNode = WorkflowNode(
             id: "reviewer",
             agentID: reviewerAgentID,
-            prompt: Self.reviewerNodePrompt,
+            prompt: reviewerCanUseTools ? Self.reviewerNodePrompt : Self.toollessReviewerNodePrompt,
             maxTurns: 20,
             timeoutSeconds: nodeTimeoutSeconds,
             outputSchema: Self.reviewerOutputSchema
@@ -1911,7 +1984,7 @@ class BacklogAutopilot {
         // up the file it sits; within a lane the file still decides. A caller
         // that handed over an order of its own gets that one instead.
         runQueue = RunRequest.runOrder(selected.filter { pickupStages.contains($0.status) }, requested: order)
-        outcome.notReady = filterNotReady(context: context)
+        outcome.notReady = filterJobItems() + filterNotReady(context: context)
         surfaceVerifySourceDisagreements(for: runQueue)
         outcome.retired = filterRetired(context: context)
         outcome.notGrounded = await filterUngrounded(context: context)
@@ -1935,6 +2008,19 @@ class BacklogAutopilot {
             refused.append((id: item.id, summary: summary))
         }
         return refused
+    }
+
+    /// A `flow:job` item is one shell command the project's `JobRunner`
+    /// runs, not work for an agent: it leaves the queue here, said so in the
+    /// log, before any gate judges it as an agent's item.
+    private func filterJobItems() -> [(id: String, summary: String)] {
+        let jobs = runQueue.filter { $0.flow == .job }
+        runQueue.removeAll { $0.flow == .job }
+        return jobs.map { item in
+            let summary = "a job item — it runs as a job, not as an agent's run"
+            appendLog("Skipped: \(item.id) — \(summary)")
+            return (id: item.id, summary: summary)
+        }
     }
 
     /// The ODD gate. An item that isn't groomed — no What/How/Validation, no
@@ -2786,7 +2872,8 @@ class BacklogAutopilot {
                 reviewerAgentID: reviewer,
                 maxIterations: maxRetries,
                 nodeTimeoutSeconds: max(1, stallTimeoutMinutes) * 60,
-                workerMaxTurns: workerMaxTurns
+                workerMaxTurns: workerMaxTurns,
+                reviewerCanUseTools: reviewerCanUseTools(reviewer)
             )
             // A `flow:qa` item runs the QA stages around that graph, driven by
             // the profile in its own tree — pickup has already refused one in a
@@ -3232,11 +3319,12 @@ class BacklogAutopilot {
                 //
                 // `mergeRefusal` is still fed to the real resolution below, so a
                 // merge that was attempted and refused cannot be stamped Done.
+                let gateClearsItself = await gateMayClearItself(item: item, result: itemResult)
                 if Self.shouldAutoMerge(outcome: itemResult.outcome,
                                         hasBranch: itemResult.branch != nil,
                                         autoMergeOnApproval: autoMergeOnApproval,
                                         reviewPassed: reviewPassed,
-                                        autoApproveReviewPassed: approveReviewPassedRuns) {
+                                        autoApproveReviewPassed: gateClearsItself) {
                     // The rail says `merge` for as long as the gate verifies,
                     // not only once it has answered — a gate is a step a person
                     // can watch, and the line below names what it decided.
@@ -3405,7 +3493,7 @@ class BacklogAutopilot {
                 // publishing changes shape because the gate cleared itself.
                 switch Self.gateResolution(outcome: itemResult.outcome,
                                            reviewPassed: reviewPassed,
-                                           autoApproveReviewPassed: approveReviewPassedRuns,
+                                           autoApproveReviewPassed: gateClearsItself,
                                            mergeRefusal: mergeRefusal) {
                 case .automatic:
                     // Said in three places on purpose: the log for whoever
@@ -3715,6 +3803,9 @@ class BacklogAutopilot {
     private func allowNodeToRun(_ nodeID: String, executionID: String,
                                 session: WorktreeSession?) async -> Bool {
         if Self.isGatedReviewNode(nodeID) {
+            if let missing = await missingReviewerSignal(executionID: executionID) {
+                return await closeReviewGate(missing, cause: "reviewer-missing", executionID: executionID)
+            }
             return await allowReviewerToRun(executionID: executionID, session: session)
         }
         guard nodeID == "worker", case .underReview = claimReview else { return true }
@@ -3931,7 +4022,151 @@ class BacklogAutopilot {
             await orchestrator?.workflowEngine.mergeState(executionID: executionID,
                                                           updates: ["premiseReport": .string(report.text)])
         }
+        // A reviewer that cannot read the tree is handed it: its prompt says the
+        // evidence is inlined, and this is the evidence.
+        let reviewer = await graphReviewerAgentID(executionID: executionID)
+        if !reviewerCanUseTools(reviewer),
+           let evidence = await toollessReviewEvidence(executionID: executionID, session: session) {
+            await orchestrator?.workflowEngine.mergeState(executionID: executionID,
+                                                          updates: ["reviewerEvidence": .string(evidence)])
+        }
+        // What the worker proposed for the project's outcomes, which landing
+        // this run would approve: the reviewer judges those claims too.
+        if let block = await outcomeProposalsBlock(executionID: executionID) {
+            await orchestrator?.workflowEngine.mergeState(executionID: executionID,
+                                                          updates: ["outcomeProposals": .string(block)])
+        }
         return true
+    }
+
+    /// The reviewer's block about the outcome proposals this run filed
+    /// (`OutcomeAgentTools.reviewBlock`), or nil when it filed none or the
+    /// outcomes could not be read.
+    private func outcomeProposalsBlock(executionID: String) async -> String? {
+        guard let projectRoot else { return nil }
+        let store = OutcomeStore(projectRoot: projectRoot)
+        return await Task.detached(priority: .userInitiated) {
+            do {
+                return OutcomeAgentTools.reviewBlock(try store.load(), run: executionID)
+            } catch {
+                autopilotLog.error("Outcome proposals not read for review: \(String(describing: error), privacy: .public)")
+                return nil
+            }
+        }.value
+    }
+
+    /// Answers the outcome proposals a finished run filed, as its ending says
+    /// (`OutcomeRunSettlement`): approved when the review gate landed it,
+    /// rejected when it was blocked or cancelled, left for a person otherwise.
+    private func settleOutcomeProposals(_ result: ItemResult, executionID: String?) {
+        guard let projectRoot, let run = executionID ?? result.executionID else { return }
+        let settlement = OutcomeRunSettlement.of(itemOutcome: Self.outcomeString(result.outcome),
+                                                 landsReviewPassedWork: approveReviewPassedRuns)
+        guard settlement != .leave else { return }
+        let store = OutcomeStore(projectRoot: projectRoot)
+        Task.detached(priority: .utility) {
+            do {
+                _ = try store.update { $0.settle(run: run, settlement, at: Date()) }
+            } catch {
+                autopilotLog.error("Outcome proposals of run \(run, privacy: .public) not settled: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
+    /// The reviewer the execution's own graph names — the one fixed when the
+    /// run started, which is the agent its reviewer node will trigger, and not
+    /// necessarily `reviewerAgentID`, which a person can change mid-run.
+    private func graphReviewerAgentID(executionID: String) async -> String? {
+        guard let engine = orchestrator?.workflowEngine,
+              let execution = await engine.execution(id: executionID),
+              let graph = await engine.registeredGraph(id: execution.graphID) else { return nil }
+        return graph.nodes["reviewer"]?.agentID
+    }
+
+    /// Whether `agentID`'s runtime can read the tree and run commands. True for
+    /// no agent, or one the team no longer has: nothing will read its prompt.
+    private func reviewerCanUseTools(_ agentID: String?) -> Bool {
+        guard let agentID, let agent = orchestrator?.agents.first(where: { $0.id == agentID }) else { return true }
+        return agent.resolvedRuntimeKind.canUseTools
+    }
+
+    /// The run's Copilot bridge turns, written onto its record: how many, and
+    /// which models answered them. A run with none leaves both nil.
+    static func noteCopilotRequests(_ models: [String], on record: inout TaskMetricRecord) {
+        guard !models.isEmpty else { return }
+        record.copilotRequests = models.count
+        var seen = Set<String>()
+        record.copilotModels = models.filter { seen.insert($0).inserted }
+    }
+
+    /// Why the review cannot happen because its reviewer is gone, or nil.
+    ///
+    /// The graph fixes its reviewer when the run starts. Removing that agent
+    /// from the team while the worker is still going left the reviewer node
+    /// triggering an agent with no session: `triggerAgent` returns without a
+    /// word, nothing runs, and the run sat until the stall watchdog ended it
+    /// twenty minutes later (2026-11-29, `sb-rescore`). Said at the gate
+    /// instead, at once and by name.
+    private func missingReviewerSignal(executionID: String) async -> String? {
+        guard let orchestrator, let reviewer = await graphReviewerAgentID(executionID: executionID) else { return nil }
+        return Self.missingReviewerSignal(reviewerID: reviewer, teamIDs: Set(orchestrator.agents.map(\.id)))
+    }
+
+    nonisolated static func missingReviewerSignal(reviewerID: String, teamIDs: Set<String>) -> String? {
+        guard !teamIDs.contains(reviewerID) else { return nil }
+        return "the reviewer this run started with (\(reviewerID)) is no longer on the team, so nothing can review it"
+    }
+
+    /// What a reviewer that cannot use tools is handed in place of the tree
+    /// (`ToollessReviewEvidence`): the run's diff against where its branch
+    /// started, its untracked new files, the item's detail file, the files its
+    /// verify and Validation name, and the verify this gate just ran.
+    ///
+    /// Nil when there is no tree to read.
+    func toollessReviewEvidence(executionID: String, session: WorktreeSession?) async -> String? {
+        guard let directory = session?.path ?? projectRoot, runQueue.indices.contains(currentIndex) else { return nil }
+        let item = runQueue[currentIndex]
+        let base = await runDiffBase(branch: session?.branch, isolated: session != nil) ?? "HEAD"
+        let state = await orchestrator?.workflowEngine.execution(id: executionID)?.state ?? [:]
+        let named = ToollessReviewEvidence.namedPaths(
+            in: ["verifyCommands", "acceptanceCriteria"].compactMap { state[$0]?.stringValue })
+        let detail = backlogViewModel?.detailURL(for: item).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        let root = directory.path(percentEncoded: false)
+        let (diffs, files) = await Task.detached(priority: .userInitiated) {
+            Self.readEvidence(root: root, base: base, namedPaths: named)
+        }.value
+        return ToollessReviewEvidence.block(diffs: diffs, detail: detail, namedFiles: files,
+                                            verifyNote: lastVerifyVerdict.map(Self.verifyNote))
+    }
+
+    /// The tree's side of the evidence, read off `root`: `git diff <base>` —
+    /// committed and uncommitted changes alike — plus each untracked file as
+    /// an added one, and each named path that is a readable text file in the
+    /// tree and is not already in the diff.
+    nonisolated static func readEvidence(root: String, base: String, namedPaths: [String])
+        -> ([ToollessReviewEvidence.FileDiff], [ToollessReviewEvidence.NamedFile]) {
+        var diffs = ToollessReviewEvidence.splitUnifiedDiff(SubprocessOutput.git(["-C", root, "diff", base]).output)
+        let status = SubprocessOutput.git(["-C", root, "status", "--porcelain", "--untracked-files=all"])
+        let untracked = status.status == 0 ? status.output.split(whereSeparator: \.isNewline)
+            .filter { $0.hasPrefix("??") }.map { String($0.dropFirst(3)) } : []
+        for path in untracked {
+            guard let contents = textFile(root: root, path: path) else { continue }
+            diffs.append(ToollessReviewEvidence.newFileDiff(path: path, contents: contents))
+        }
+        let inDiff = Set(diffs.map(\.path))
+        let files = namedPaths.filter { !inDiff.contains($0) }.compactMap { path in
+            textFile(root: root, path: path).map { ToollessReviewEvidence.NamedFile(path: path, contents: $0) }
+        }
+        return (diffs, files)
+    }
+
+    /// A file's text, or nil when it is missing, not a regular file, or not
+    /// UTF-8 text — a binary file says nothing a reviewer can read.
+    private nonisolated static func textFile(root: String, path: String) -> String? {
+        let url = URL(fileURLWithPath: root).appending(path: path)
+        guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
+              let data = try? Data(contentsOf: url), !data.contains(0x00) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 
     /// The reviewer's per-file facts block, read from the working tree
@@ -4422,6 +4657,7 @@ class BacklogAutopilot {
         // clears, so this is the last moment it can reach the ledger. Nil where
         // no verdict was taken, never a stand-in zero — see the field.
         record.verify = lastVerifyVerdict
+        Self.noteCopilotRequests(orchestrator?.bridgeRequests.take(executionID: record.executionID) ?? [], on: &record)
         store.append(record)
         refreshRunTimeouts()
     }
@@ -5417,6 +5653,28 @@ class BacklogAutopilot {
         case human
     }
 
+    /// Whether this project's setting may clear the gate for this run: the
+    /// setting is on, and the run's diff changes none of `approvalPaths`. A run
+    /// that changes one waits for a person whatever its review said, and says
+    /// why in the log and the item's Notes. A diff that cannot be read counts
+    /// as one that might: an unread change to a locked file is the case this
+    /// exists for.
+    private func gateMayClearItself(item: BacklogItem, result: ItemResult) async -> Bool {
+        guard approveReviewPassedRuns, case .awaitingApproval = result.outcome else { return approveReviewPassedRuns }
+        guard !approvalPaths.isEmpty, let branch = result.branch, let projectRoot else { return true }
+        let changed = await RunWorkEvidence.changedFiles(projectRoot: projectRoot, branch: branch)
+        let reason: String
+        if let changed {
+            guard let path = ApprovalPaths.firstProtected(changed, globs: approvalPaths) else { return true }
+            reason = ApprovalPaths.reason(path)
+        } else {
+            reason = "its diff could not be read to check the protected paths"
+        }
+        appendLog("\(item.id): waits for approval — \(reason)")
+        backlogViewModel?.appendNote(itemID: item.id, "waits for approval although review passed — \(reason)")
+        return false
+    }
+
     /// The whole rule for `approveReviewPassedRuns`, in one place so it can be
     /// read and tested without a run.
     ///
@@ -6397,6 +6655,7 @@ class BacklogAutopilot {
             mergeCommit: result.mergeCommit
         )
         currentRunRecord?.items.append(record)
+        settleOutcomeProposals(result, executionID: executionID)
     }
 
     /// Files a judged score against the run rows for an item. Matches the *last*
@@ -6450,6 +6709,8 @@ class BacklogAutopilot {
         var approveReviewPassedRuns: Bool?
         var autonomousWorkEnabled: Bool?
         var approvalGate: ApprovalGate?
+        var shortJobMaxMinutes: Int?
+        var approvalPaths: [String]?
     }
 
     /// Put the tunable run settings — the cost caps, the cost margin and the
@@ -6469,6 +6730,8 @@ class BacklogAutopilot {
             && openPullRequest == Defaults.openPullRequest
             && approvalGate == Defaults.approvalGate
             && autonomousWorkEnabled == Defaults.autonomousWorkEnabled
+            && shortJobMaxMinutes == Defaults.shortJobMaxMinutes
+            && approvalPaths == Defaults.approvalPaths
     }
 
     /// Whether a reset is offerable right now. Mirrors the control API's guard
@@ -6480,6 +6743,8 @@ class BacklogAutopilot {
     func resetConfigToDefaults() {
         isLoadingConfig = true
         maxRetries = Defaults.maxRetries
+        shortJobMaxMinutes = Defaults.shortJobMaxMinutes
+        approvalPaths = Defaults.approvalPaths
         // This project's own ceiling only. The portfolio's lives in the global
         // config and is deliberately not something a per-project reset can
         // clear.
@@ -6547,6 +6812,8 @@ class BacklogAutopilot {
     /// at the `Defaults` value rather than overwriting it with nothing.
     private func applyLoadedRunSettings(_ config: AutopilotConfig) {
         if let r = config.maxRetries { maxRetries = r }
+        if let minutes = config.shortJobMaxMinutes { shortJobMaxMinutes = minutes }
+        if let paths = config.approvalPaths { approvalPaths = paths }
     }
 
     /// What a run is allowed to spend: the project's one budget. The per-item
@@ -6650,7 +6917,9 @@ class BacklogAutopilot {
             openPullRequest: openPullRequest,
             approveReviewPassedRuns: nil,
             autonomousWorkEnabled: autonomousWorkEnabled,
-            approvalGate: approvalGate
+            approvalGate: approvalGate,
+            shortJobMaxMinutes: shortJobMaxMinutes,
+            approvalPaths: approvalPaths
         )
     }
 
@@ -7005,7 +7274,7 @@ class BacklogAutopilot {
         guard useWorktree else { return nil }
         let evidence = await RunWorkEvidence.leftBehind(
             projectRoot: projectRoot,
-            branch: WorktreeSession.branchName(for: item.id),
+            branch: WorktreeSession.branchName(for: item.id, projectRoot: projectRoot),
             isolated: true
         )
         return evidence.hasWork ? evidence : nil
@@ -7437,7 +7706,7 @@ class BacklogAutopilot {
     private func runEligibleGateRefresh(
         item: BacklogItem, detail: BacklogItemDetail?, manager: WorktreeManager
     ) async -> GateRefreshRequestOutcome {
-        let branch = WorktreeSession.branchName(for: item.id)
+        let branch = WorktreeSession.branchName(for: item.id, projectRoot: projectRoot)
         appendLog("\(item.id): stale at the gate — starting a refresh round")
         switch await runGateRefreshRound(item: item, branch: branch, manager: manager) {
         case .fresh:
@@ -8060,7 +8329,7 @@ class BacklogAutopilot {
     private func tidyMergedBranch(itemID: String) async {
         guard let projectRoot else { return }
         let manager = WorktreeManager(projectRoot: projectRoot)
-        let branch = WorktreeSession.branchName(for: itemID)
+        let branch = WorktreeSession.branchName(for: itemID, projectRoot: projectRoot)
         if let kept = await manager.removeMergedBranch(for: itemID, base: baseBranch) {
             appendLog("Kept branch \(branch) after the merge: \(kept)")
         } else {
@@ -8132,7 +8401,7 @@ extension BacklogAutopilot {
         let rules = map.isEmpty ? effectiveMergeVerify.command.map { [MergeVerifyPlan.catchAll($0)] } ?? []
                                 : (stored.map { [MergeVerifyPlan.catchAll($0)] } ?? []) + map.rules
         let own = await RunWorkEvidence.changedFiles(
-            projectRoot: projectRoot, branch: WorktreeSession.branchName(for: item.id))
+            projectRoot: projectRoot, branch: WorktreeSession.branchName(for: item.id, projectRoot: projectRoot))
         // A companion's changed files reach the verify map by the path the
         // merged tree holds them at, so a rule can name `.kiteloop/repos/<name>/**`.
         // A diff git could not read in either stays unread — every rule runs.
@@ -8451,7 +8720,7 @@ extension BacklogAutopilot {
         let manager = WorktreeManager(projectRoot: projectRoot)
         let rescueKey = "\(item.id)-rescue"
         let rescueWorktree = try await manager.prepareRescueWorktree(
-            key: rescueKey, branch: WorktreeSession.branchName(for: item.id), base: baseBranch)
+            key: rescueKey, branch: WorktreeSession.branchName(for: item.id, projectRoot: projectRoot), base: baseBranch)
 
         let outcome = await runRescueWorkflow(item: item, exclusionReason: exclusionReason,
                                               worktree: rescueWorktree, worker: worker, reviewer: reviewer,
@@ -8939,7 +9208,7 @@ extension BacklogAutopilot {
     /// The comment pass as a run reaches it, behind green checks.
     func addressPullRequestCommentsForTesting(item: BacklogItem, url: String,
                                               alreadySpentUSD: Double) async -> PullRequestComments.Outcome {
-        await addressPullRequestComments(item: item, detail: nil, branch: "kiteloop/\(item.id)", url: url,
+        await addressPullRequestComments(item: item, detail: nil, branch: WorktreeSession.branchName(for: item.id, projectRoot: projectRoot), url: url,
                                          executionID: "test-execution",
                                          alreadySpentUSD: alreadySpentUSD).outcome
     }

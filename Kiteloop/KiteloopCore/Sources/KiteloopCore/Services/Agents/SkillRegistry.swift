@@ -252,7 +252,7 @@ package actor SkillRegistry {
         let home = KiteloopHome.url
         var paths: [URL] = [home.appending(path: ".claude/commands")]
         if let projectURL {
-            paths.append(projectURL.appending(path: ".claude/commands"))
+            paths.append(ProjectFolder.working(projectURL).appending(path: ".claude/commands"))
         }
         return paths
     }

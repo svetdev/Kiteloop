@@ -67,10 +67,15 @@ its scope, get **403** before the handler runs:
   an always-ask rule stopped), [`POST /v1/agents/plan`](#post-v1agentsplan),
   [`POST /v1/agents/answer`](#post-v1agentsanswer),
   [`POST /v1/agents/choices`](#post-v1agentschoices),
-  [`POST /v1/memory/proposals/approve`](#post-v1memoryproposalsapprove) and
-  [`POST /v1/memory/proposals/reject`](#post-v1memoryproposalsreject). Refusing
+  [`POST /v1/memory/proposals/approve`](#post-v1memoryproposalsapprove),
+  [`POST /v1/memory/proposals/reject`](#post-v1memoryproposalsreject),
+  [`POST /v1/outcomes/proposals/approve`](#post-v1outcomesproposalsapprove) and
+  [`POST /v1/outcomes/proposals/reject`](#post-v1outcomesproposalsreject). Refusing
   is an answer too, so `deny`, `keepPlanning` and `reject` are gated with the
   approvals.
+- Starting a job item by hand: [`POST /v1/jobs/start`](#post-v1jobsstart) — the
+  approval a project below `land` autonomy waits for before it runs a shell
+  command unattended.
 - Changing an agent's permission mode, which decides whether it asks at all:
   [`POST /v1/agents/mode`](#post-v1agentsmode), and
   [`POST /v1/agents/message`](#post-v1agentsmessage) when the message is
@@ -130,6 +135,7 @@ Kiteloop does unattended:
   when it is sent with one of these tokens.
 
 **Everyday work is not held.** `PATCH`/`DELETE /v1/backlog/items`,
+`PATCH`/`DELETE /v1/outcomes`,
 `POST /v1/backlog/templates/stamp`, every write under `/v1/memory` (facts,
 shared context, the Claude memory notes) and `/v1/knowledge`, `DELETE
 /v1/agents/chats`, and `POST /v1/projects/reorder`, `/pin` and `/close` apply
@@ -340,6 +346,19 @@ Status codes used: 200, 201, 202, 400, 401, 403, 404, 409, 413, 422, 500, 503.
 | GET | `/v1/memory/proposals?project=` | List a project's pending memory proposals |
 | POST | `/v1/memory/proposals/approve` | Approve one — applies it to the agent's memory |
 | POST | `/v1/memory/proposals/reject` | Reject one — takes it off the list, writes nothing |
+| GET | `/v1/outcomes?project=` | A project's outcomes — hypotheses, deliverables, test cases, metrics — with their status and the backlog items serving each |
+| POST | `/v1/outcomes` | Create an outcome |
+| PATCH | `/v1/outcomes` | Change an outcome's fields — never its status |
+| DELETE | `/v1/outcomes?project=&outcome=` | Delete an outcome and its pending proposals |
+| POST | `/v1/outcomes/evidence` | Post evidence against an outcome — a test-case cell's result, a metric's reading, or a note |
+| GET | `/v1/outcomes/history?project=&outcome=&limit=` | The outcomes' change feed, newest first |
+| GET | `/v1/outcomes/proposals?project=` | Pending proposals to move a hypothesis's or deliverable's status |
+| POST | `/v1/outcomes/proposals` | Propose a new status for a hypothesis or deliverable |
+| POST | `/v1/outcomes/proposals/approve` | Approve one — moves the outcome — a [human gate](#human-gates) |
+| POST | `/v1/outcomes/proposals/reject` | Reject one — the outcome stays where it is — a [human gate](#human-gates) |
+| GET | `/v1/jobs?project=&lines=` | A project's job items (`flow:job`): the one running, with its elapsed time and log tail, what each ready one waits for, and how each last ended |
+| POST | `/v1/jobs/start` | Start a ready job item now — a [human gate](#human-gates) |
+| POST | `/v1/jobs/cancel` | Stop a running job: SIGTERM to its process group, SIGKILL ten seconds later |
 | GET | `/v1/agents?project=` | List a project's agents — id, name, model, state, and its budget against what it has spent |
 | POST | `/v1/agents` | Hire (summon) an agent into a project |
 | PATCH | `/v1/agents` | Change an agent already on the team — name, model, prompt, tools, rules, its day or month budget |
@@ -667,6 +686,11 @@ curl -s -H "$H" $B/projects
         "order": ["stale-cache-key", "flaky-verify-command", "docs-control-api"],
         "orderIndex": 1
       },
+      "jobs": [
+        {"item": "lint-pass", "title": "Full lint pass", "phase": "running", "slot": "long",
+         "command": "./scripts/lint-pass.sh --all", "startedAt": "2026-08-09T09:40:02Z",
+         "elapsedSeconds": 5060}
+      ],
       "queue": {
         "ready": 7,
         "runnable": 4,
@@ -687,6 +711,13 @@ curl -s -H "$H" $B/projects
 assigned for that project. `run` is the same block
 [`GET /v1/autopilot`](#get-v1autopilot) returns, from the same derivation — see
 [Run state](#run-state) for what each field means.
+
+`jobs` is what `run` does not cover: the project's `flow:job` items running or
+verifying now, oldest first — at most one long and one short — each with its
+item, title, `phase` (`running` or `verifying`), `slot`, command, start and
+elapsed seconds. Empty when none is. A project with `run.running: false` and a
+non-empty `jobs` is busy. [`GET /v1/jobs`](#get-v1jobs) has each job's log
+tail; [Jobs: the model](#jobs-the-model) says what a job is.
 
 `unattendedPermissions` is how an unattended run is permitted, and today it is
 always `auto`: a run's worker and reviewer are spawned in Claude Code's auto
@@ -811,15 +842,40 @@ address it. Idempotent — opening an already-open project returns its entry, an
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `path` | string | yes | Absolute path; `~` is expanded |
+| `name` | string | no | Open the **named project** of this name over the folder at `path` instead of the folder's own — lowercase letters, digits and dashes |
 
 ```bash
 curl -s -H "$H" -d '{"path":"~/code/kiteloop"}' $B/projects/open
 ```
 
 ```json
-{ "id": "/Users/me/code/kiteloop", "name": "kiteloop", "autopilotReady": false,
-  "alreadyOpen": false, "reloaded": false }
+{ "id": "/Users/me/code/kiteloop", "name": "kiteloop", "folder": "/Users/me/code/kiteloop/",
+  "autopilotReady": false, "alreadyOpen": false, "reloaded": false }
 ```
+
+**Several projects in one folder.** With `name`, the call opens a second project
+over the same folder, made the first time it is asked for
+([ADR-0006](adr/0006-several-projects-in-one-folder.md)):
+
+```bash
+curl -s -H "$H" -d '{"path":"~/notes","name":"assistant"}' $B/projects/open
+```
+
+```json
+{ "id": "/Users/me/notes/.kiteloop/projects/assistant", "name": "assistant",
+  "folder": "/Users/me/notes/", "autopilotReady": false, "alreadyOpen": false, "reloaded": false }
+```
+
+A named project's root is `<folder>/.kiteloop/projects/<name>`, and everything
+Kiteloop keeps for it lives there: its team, its backlog (`BACKLOG.md` in that
+root), autopilot settings, the pin, transcripts and worktrees. Every other route
+knows it as `name`, the way a folder's own project is known by the folder's
+name. Its work happens in `folder`: agents, jobs, verify commands and git run
+there, and the folder's own `CLAUDE.md`, `.claude/` settings and hooks,
+`kiteloop-verify.json`, a routine's watched folder and the files the phone reads
+are the folder's. Its item branches are `kiteloop-<name>/<item>` rather than
+`kiteloop/<item>`, so two projects in one repository never share one. The app's
+**+** menu offers the same as **New Project in &lt;folder&gt;…**.
 
 `alreadyOpen`/`reloaded` say which of the two happened: **201** with both false
 means a session was booted, **200** with both true means the project was already
@@ -832,8 +888,10 @@ The app also watches the backlog file and picks up external edits on its own
 call is a way to force the read, not the only way to get one.
 
 **Status:** 201 (opened) · 200 (already open, reloaded) · 400
-(missing/unparseable `path`, or no project could be opened there) · 401 · 503
-(the app window isn't running, so there is nothing to open the project into).
+(missing/unparseable `path`, `name` is not a project name, a `name` with no
+folder at `path` or over a named project, or no project could be opened there) ·
+401 · 500 (the named project's folder could not be made) · 503 (the app window
+isn't running, so there is nothing to open the project into).
 
 ---
 
@@ -1672,6 +1730,8 @@ curl -s -H "$H" "$B/autopilot?project=kiteloop"
   "autonomy": "off",
   "approvalGate": "propose",
   "maxRetries": 3,
+  "shortJobMaxMinutes": 30,
+  "approvalPaths": ["**/PREREG*.md"],
   "stallTimeoutMinutes": 20,
   "budgetUSD": 25,
   "autoMergeOnApproval": false,
@@ -1705,9 +1765,13 @@ curl -s -H "$H" "$B/autopilot?project=kiteloop"
     "phaseRail": null,
     "order": [],
     "orderIndex": null
-  }
+  },
+  "jobs": []
 }
 ```
+
+`jobs` is the project's running `flow:job` items, the same list
+[`GET /v1/projects`](#get-v1projects) gives beside `run`.
 
 `worker` and `reviewer` are agent **ids** (never names), `null` until
 assigned — the same condition `autopilotReady` reports in `GET /v1/projects`.
@@ -2066,6 +2130,8 @@ autopilot config, exactly as if set in the Autopilot UI.
 | `approvalGate` | string | `"propose"` \| `"land"` (default `"propose"`) — what happens to a run the reviewer passed: `propose` parks it at the approval gate and a person's approval does not merge; `land` approves it without a person and merges it. Independent of `autonomousWorkEnabled`. 400 on any other value. See [The autonomy dial](#the-autonomy-dial) |
 | `useWorktree` | bool | **Retired, ignored** — worktree isolation is not a setting: a project whose root is a git repository always runs its items in a worktree, and a plain directory runs in the live tree, saying why in the run log. Tolerated, whatever it holds, so old callers keep working, and absent from `GET`. A config file that still holds the key loads as before and ignores it. Model: [`worktree-isolation.md`](worktree-isolation.md) |
 | `maxRetries` | int | Worker/reviewer rounds one item gets in a run — the Autopilot tab's **Review rounds** stepper, clamped to `1…10` (default `3`). A reviewer still sending the work back after the last round ends the run rather than looping. Not the across-runs retry ceiling on items that produce nothing |
+| `shortJobMaxMinutes` | int | The longest `timeout:` a `flow:job` item may have and still be **short**, clamped to `0…1440` (default `30`). A project runs at most one long job and one short job at a time; `0` turns the short slot off — one job at a time, whatever its timeout. A running job keeps the slot it started in. See [Jobs: the model](#jobs-the-model) |
+| `approvalPaths` | array of strings | Repo-relative globs — `**` spans `/`, `*` and `?` do not, anchored at both ends — whose change **always waits for a person** at the approval gate, even at `approvalGate: "land"` with the review passed. The run stays at `awaiting-approval` and its log and Notes say `touches a protected path: <file>`; a diff that can't be read waits too. For files locked by agreement rather than by a check: a pre-registration, a study's rules, vendored gate scripts. Default `["**/PREREG*.md"]`; `[]` protects nothing. A blank or absolute glob is a `400` and the body changes nothing. Not the retired `protectedPaths`, which refused a run outright |
 | `stallTimeoutMinutes` | int | **Deprecated, ignored** — no longer a setting; tolerated so old callers keep working, and answered with the derived value. See [The two timeouts are derived, not set](#the-two-timeouts-are-derived-not-set) |
 | `refuteRoundEnabled` | bool | **Retired, ignored** — the refute round was removed, and a rejecting review goes straight back to the worker; tolerated, whatever it holds, so old callers keep working, and absent from `GET`. A config file that still holds the key loads as before and ignores it |
 | `budgetUSD` | number \| null | **This project's one budget** — most it may spend in one local day, and the hard stop that pauses autopilot for the rest of a sitting once spent ([`GET`](#get-v1autopilot) reports the spend). Must be positive, or `null` to clear it (400 otherwise). Not the portfolio ceiling — that is [`PUT /v1/coordinator/scheduling`](#put-v1coordinatorscheduling). See [The one budget](#the-one-budget) |
@@ -2111,6 +2177,8 @@ The response echoes the **full** resulting configuration:
   "autonomy": "off",
   "approvalGate": "propose",
   "maxRetries": 3,
+  "shortJobMaxMinutes": 30,
+  "approvalPaths": ["**/PREREG*.md"],
   "stallTimeoutMinutes": 20,
   "budgetUSD": 25,
   "autoMergeOnApproval": false,
@@ -2157,6 +2225,8 @@ Reset to:
 |---|---|
 | `autonomy` | `off` (`autonomousWorkEnabled` clear, `approvalGate` at `propose`) |
 | `maxRetries` | `3` |
+| `shortJobMaxMinutes` | `30` |
+| `approvalPaths` | `["**/PREREG*.md"]` |
 | `budgetUSD` | `null` (no ceiling of its own) |
 | `worktreeSetupCommand` | `null` |
 | `baseBranch` | `null` (the checkout's own `HEAD`) |
@@ -2180,6 +2250,8 @@ The response echoes the **full** resulting configuration, same shape as `GET`/`P
   "autonomy": "off",
   "approvalGate": "propose",
   "maxRetries": 3,
+  "shortJobMaxMinutes": 30,
+  "approvalPaths": ["**/PREREG*.md"],
   "stallTimeoutMinutes": 20,
   "budgetUSD": null,
   "autoMergeOnApproval": false,
@@ -2569,7 +2641,11 @@ curl -s -H "$H" $B/usage
 What was spent over a window, read off the **spend ledger** and grouped the way
 the caller asks. Every chat turn a person starts, every routine turn, autopilot
 run and Planner pass adds one row to the ledger (`~/.kiteloop/spend-ledger.jsonl`);
-a turn a run or a routine owns is counted once, by that run or routine.
+a turn a run or a routine owns is counted once, by that run or routine. A turn
+the Copilot bridge answers, whoever started it, adds a row with basis
+`copilot-request`, the answering model and a `costUSD` of 0: it spends a
+request from the GitHub Copilot allowance, which has no dollar rate here, so it
+is counted beside the dollars and never added into them.
 
 | Query | Default | Notes |
 |---|---|---|
@@ -2589,9 +2665,10 @@ curl -s -H "$H" "$B/spend?by=project&days=1"
   "rateLimit": { "status": "allowed_warning", "window": "five_hour",
                  "resetsAt": "2026-11-17T21:00:00Z", "utilization": 0.8 },
   "totalUSD": 6.4,
+  "copilotRequests": 3,
   "rows": [
-    { "key": "/Users/me/code/kiteloop", "costUSD": 5.1, "count": 12 },
-    { "key": "/Users/me/code/travel", "costUSD": 1.3, "count": 4 }
+    { "key": "/Users/me/code/kiteloop", "costUSD": 5.1, "count": 12, "copilotRequests": 3 },
+    { "key": "/Users/me/code/travel", "costUSD": 1.3, "count": 4, "copilotRequests": 0 }
   ]
 }
 ```
@@ -2599,10 +2676,11 @@ curl -s -H "$H" "$B/spend?by=project&days=1"
 | Field | Meaning |
 |---|---|
 | `from`, `to` | The window, ISO 8601: local midnight `days − 1` days ago, through now |
-| `basis` | What kind of figure the dollars are: `usd` (billed spend), `token-equivalent` (a subscription login, where the CLI's figure is not a bill) or `mixed` when the window holds both |
+| `basis` | What kind of figure the dollars are: `usd` (billed spend), `token-equivalent` (a subscription login, where the CLI's figure is not a bill) or `mixed` when the window holds both. Copilot requests carry no figure and have no say in it |
 | `rateLimit` | The headroom subscription spend is drawn from: the rate-limit reading closest to its limit among every open project's agents — `status`, `window`, `resetsAt` (ISO 8601) and `utilization` (0…1) — when `basis` is `token-equivalent` or `mixed`. `null` for `usd` spend, or when no agent has reported a reading this launch. The same reading [`GET /v1/usage`](#get-v1usage) serves |
 | `totalUSD` | The sum of every row in the window |
-| `rows` | One per key, costliest first: `key`, `costUSD` and `count` (how many ledger rows it sums). A row with nothing to group by — no routine, no model — is under `unknown` |
+| `copilotRequests` | How many turns the Copilot bridge answered in the window — `?by=model` splits them by the model that answered |
+| `rows` | One per key, costliest first: `key`, `costUSD`, `count` (how many priced ledger rows it sums) and `copilotRequests` (its Copilot bridge turns). A row with nothing to group by — no routine, no model — is under `unknown` |
 
 **Status:** 200; 400 when `by` is missing or not one of the five; 503 on a build that keeps no ledger.
 
@@ -3087,6 +3165,475 @@ reason rather than a 200 the next launch would contradict.
 **Status:** 200 · 400 (body missing `project` or `id`) · 401 · 403 (the [operator token](#authentication) or a scoped token: a [human gate](#human-gates)) · 404 (no pending
 proposal with that id) · 409 (project not open) · 422 (the status could not be
 written; the proposal is still pending).
+
+---
+
+### Outcomes: the model
+
+An **outcome** is something a project exists to deliver, above its backlog;
+backlog items roll up into it through `servedBy`. There are four kinds, each
+with its own fields and statuses:
+
+| Kind | Its own fields | Status | How the status moves |
+|---|---|---|---|
+| `hypothesis` | `claim`, `positiveWhen` (both required) | `open`, `measuring`, `supported`, `refuted`, `inconclusive` | Only by an approved [proposal](#post-v1outcomesproposals) |
+| `deliverable` | `definitionOfDone` (required), `steps`, `due` (`YYYY-MM-DD`) | `planned`, `building`, `atRisk`, `shipped` | Only by an approved proposal |
+| `test-case` | `scenario` (required), `axes` (e.g. `{"platform": ["ios", "android"]}`) | `notVerified`, `passing`, `failing`, `blocked`, `partial` | Computed from evidence |
+| `metric` | `unit`, `target`, `direction` (`down` or `up`) — all required — `start`, `guard` | `noData`, `onTrack`, `stalled`, `regressed`, `met` | Computed from evidence |
+
+Every outcome also has `id` (a slug), `title`, `detail`, `servedBy` (backlog
+item ids), `blockedBy` (outcome ids, each one that exists, not itself, and
+never closing a cycle — a `blockedBy` that would is **409**),
+`evidence`, `createdAt` and `updatedAt`. A deliverable's step is `{"title": …}`
+with an optional `state` and an optional `states` per axis value
+(`{"ios": "done", "android": "doing"}`), each one of `todo`, `doing`, `done`,
+`blocked`.
+
+**How a computed status is read.**
+
+- A **test case**'s cells are every combination of its axes' values — one cell,
+  `{}`, with no axes. A cell is whatever the latest evidence for exactly that
+  combination says: `pass` → `passing`, `fail` → `failing`, `blocked` →
+  `blocked`, none at all → `notVerified`. The case is `failing` when any cell
+  fails, `passing` when all pass, `blocked` when every cell that does not
+  pass is blocked, `notVerified` when none has evidence, and `partial`
+  otherwise.
+- A **metric**'s readings are its evidence's `value`s in the order they were
+  posted, checked in this order: no reading → `noData`; a `guard` → `regressed`
+  when the latest reading is past its target on the wrong side (above it for
+  `down`, below it for `up`), else `onTrack` — a guard is never `met` or
+  `stalled`; the latest reading at or past the target → `met`; the latest reading
+  worse than the best one before it — the nearest the target of `start` and
+  every earlier reading → `regressed`; the last **3** readings all equal → `stalled`;
+  otherwise `onTrack` — moving toward the target, or holding for fewer than 3
+  readings.
+
+**A hypothesis's `positiveWhen` locks** once it has left `open`, and while a
+proposal on it is pending: changing it then is **409**, as a pre-registered
+rule should be.
+
+**Blocked.** An outcome is blocked while any outcome in its `blockedBy` has not
+reached its kind's end: a hypothesis `supported`, `refuted` or
+`inconclusive`; a deliverable `shipped`; a test case `passing`; a metric
+`met` — or, for a guard, `onTrack`. `GET` reports `blocked` and `blockedOn`,
+the ids still in the way.
+
+**Where it is kept.** `<project>/.kiteloop/outcomes.json` holds the outcomes and
+the pending proposals; `<project>/.kiteloop/outcomes-history.jsonl` is an
+append-only line per change (`created`, `edited`, `deleted`, `evidenceAdded`,
+`proposalFiled`, `proposalApproved`, `proposalRejected`, and `statusChanged` for
+every status that moved, judged or computed). Both are under `.kiteloop/`, kept
+out of git; a project that tracks parts of `.kiteloop/` has both added to its
+`.gitignore`. No file is no outcomes. A file that does not decode is moved aside
+beside itself and the call answers **500** saying so; the next one starts fresh.
+A change writes its history line first and the file second.
+
+**Who did it.** Evidence and proposals carry `by`, the credential the call came
+with as the access log names it — `control`, `operator`, a scoped token's name
+and scope, a paired phone's name. It is never read from the body. Agents that
+share the operator token are one name here; give each agent that needs its own
+attribution a [scoped token](#post-v1tokens) of its own.
+
+**From inside a run.** An agent's `set_outcome` files a proposal
+from its turn: tagged with the autopilot run it is working in (`run`, the
+workflow execution id) and that run's backlog item (`item`), with the agent's
+name as `by`. `list_outcomes` reads the outcomes with what each judged one may
+be moved to. Both tools are always on: every agent gets them whatever its
+tool list names, since one only files a proposal a person or the review gate
+answers and the other only reads. The run's reviewer is handed an
+*Outcome proposals in this run* block beside the diff. When the run ends:
+
+| The run | Its proposals |
+|---|---|
+| Lands through the review gate (`done`, with `approveReviewPassedRuns` on) | Approved; the history line says `by: "review gate"`, with the `run` and a `reason`. One whose move no longer applies is rejected with why |
+| Is blocked or cancelled | Rejected, with the reason |
+| Anything else — parked at the human gate, an investigation, a usage-limit park | Left pending for a person |
+
+**Scopes.** Reads are `read`. Creating an outcome, posting evidence, filing a
+proposal and answering one are `operate`, as filing a backlog item is; `PATCH`
+and `DELETE` are `configure`, as they are for a backlog item. None is held as a
+[configuration change](#configuration-changes-wait-on-a-person). Answering a
+proposal is a [human gate](#human-gates).
+
+### GET /v1/outcomes
+
+Every outcome in the project, in the order created, each with its `status`,
+its `evidence`, `pendingProposals`, `blocked` and `blockedOn`, and `backlog` — how the items in
+`servedBy` stand: `total`, `counts` by backlog status, and the ids the backlog
+no longer has (`missing`). A hypothesis adds `locked`; a test case adds
+`cells`, each with its `status`, the `evidence` id and `at` that decided it; a
+metric adds `latest`, its last reading.
+
+| Query | Required | Notes |
+|---|---|---|
+| `project` | yes | Path or folder name |
+
+```bash
+curl -s -H "$H" "$B/outcomes?project=video-player"
+```
+
+```json
+{
+  "project": "video-player",
+  "count": 1,
+  "pendingProposals": 0,
+  "outcomes": [
+    {
+      "id": "captions-render",
+      "kind": "test-case",
+      "title": "Captions render",
+      "detail": null,
+      "status": "partial",
+      "scenario": "Turn captions on mid-playback",
+      "axes": {"platform": ["ios", "android"]},
+      "cells": [
+        {"cell": {"platform": "ios"}, "status": "passing", "evidence": "ev-3c1f0a9b2d4e", "at": "2026-11-29T10:02:11Z"},
+        {"cell": {"platform": "android"}, "status": "notVerified", "evidence": null, "at": null}
+      ],
+      "servedBy": ["caption-renderer", "caption-toggle"],
+      "blockedBy": [],
+      "blocked": false,
+      "blockedOn": [],
+      "backlog": {"total": 2, "counts": {"done": 1, "ready": 1}, "missing": []},
+      "pendingProposals": 0,
+      "evidence": ["…"],
+      "createdAt": "2026-11-28T09:00:00Z",
+      "updatedAt": "2026-11-29T10:02:11Z"
+    }
+  ]
+}
+```
+
+**Status:** 200 · 400 (missing `?project=`) · 401 · 409 (project not open) · 500
+(`outcomes.json` could not be read; it was moved aside).
+
+---
+
+### POST /v1/outcomes
+
+Creates an outcome. `project`, `kind` and `title` are required, with the
+kind's own required fields; `id` is slugged from the title when not given. A
+field the kind does not have is **400**. `status` is refused: **409** for a
+hypothesis or deliverable, naming the proposals route; **400** for a test case or
+metric, whose status is computed.
+
+```bash
+curl -s -H "$H" -d '{"project":"video-player","kind":"metric","title":"Startup time",
+  "unit":"ms","start":900,"target":600,"direction":"down","servedBy":["preload-manifest"]}' $B/outcomes
+```
+
+Answers **201** with `{"outcome": {…}}`, the outcome as `GET` reports it.
+
+**Status:** 201 · 400 (a missing or malformed field, or one the kind does not
+have) · 401 · 409 (project not open, the id is taken, or a judged `status`) · 500
+(not written).
+
+---
+
+### PATCH /v1/outcomes
+
+Changes the fields named; `project` and `outcome` (the id) are required, and
+`kind` cannot change. `detail`, `due` and `start` take `null` to clear.
+Answers `{"outcome": {…}, "changed": ["title"]}`.
+
+- `status` on a hypothesis or deliverable is **409** —
+  `A hypothesis's status changes only through an approved proposal: POST /v1/outcomes/proposals`.
+  On a test case or metric it is **400**.
+- `positiveWhen` on a hypothesis that has left `open` is **409**: it is locked.
+
+**Status:** 200 · 400 · 401 · 403 (a scoped token below `configure`) · 404 (no
+such outcome) · 409 · 500.
+
+---
+
+### DELETE /v1/outcomes
+
+Deletes `?outcome=` from `?project=`, with its pending proposals. Refused with
+**409** while another outcome names it in `blockedBy`. Answers
+`{"deleted": "<id>"}`.
+
+**Status:** 200 · 400 · 401 · 403 (a scoped token below `configure`) · 404 · 409 · 500.
+
+---
+
+### POST /v1/outcomes/evidence
+
+Appends one piece of evidence; nothing edits or removes it afterwards.
+
+| Field | Type | Notes |
+|---|---|---|
+| `project`, `outcome` | string | **Required** |
+| `method` | string | **Required**. `automated`, `agent` or `manual` |
+| `source` | string | A run id, a CI URL, a commit |
+| `files` | array of strings | Paths the evidence rests on |
+| `note` | string | |
+| `cell` | object | Test case only, and required there: every axis, each with one of its values |
+| `result` | string | Test case only, and required there: `pass`, `fail` or `blocked` |
+| `value` | number | Metric only, and required there: the reading |
+
+Evidence on a hypothesis or deliverable takes none of the last three and moves
+no status. A field that does not apply to the kind is **400**.
+
+```bash
+curl -s -H "$H" -d '{"project":"video-player","outcome":"captions-render","method":"automated",
+  "cell":{"platform":"android"},"result":"pass","source":"https://ci.example.com/run/88"}' $B/outcomes/evidence
+```
+
+Answers **201** with `{"evidence": {…}, "status": "passing"}` — the outcome's
+status after it. A status that moved also leaves a `statusChanged` line in the
+history.
+
+**Status:** 201 · 400 · 401 · 404 (no such outcome) · 409 (project not open) · 500.
+
+---
+
+### GET /v1/outcomes/history
+
+The change feed, newest first. A proposal answered by a run's ending also
+carries `run` and `reason`.
+
+| Query | Required | Notes |
+|---|---|---|
+| `project` | yes | Path or folder name |
+| `outcome` | no | Narrow to one outcome |
+| `limit` | no | 1…1000; defaults to 100 |
+
+```json
+{
+  "project": "video-player",
+  "count": 2,
+  "history": [
+    {"at": "2026-11-29T10:02:11Z", "outcome": "captions-render", "event": "statusChanged",
+     "by": "control", "from": "notVerified", "to": "partial"},
+    {"at": "2026-11-29T10:02:11Z", "outcome": "captions-render", "event": "evidenceAdded",
+     "by": "control", "evidence": "ev-3c1f0a9b2d4e"}
+  ]
+}
+```
+
+**Status:** 200 · 400 (missing `?project=`, or a `limit` outside 1…1000) · 401 · 409.
+
+---
+
+### GET /v1/outcomes/proposals
+
+The pending proposals, oldest first: `{"project", "count", "proposals": [{"id",
+"outcome", "status", "reason", "files", "run", "item", "by", "at"}]}`. An answered
+proposal leaves the list; what became of it is in the history.
+
+**Status:** 200 · 400 · 401 · 409.
+
+---
+
+### POST /v1/outcomes/proposals
+
+Asks for a hypothesis or deliverable to move to `status`. `project`, `outcome`,
+`status` and `reason` are required; `files` (the evidence it rests on), `run`
+and `item` are optional. A proposal carrying a `run` is answered by that run's
+ending, as [above](#outcomes-the-model). Nothing moves until a person approves it.
+
+```bash
+curl -s -H "$H" -d '{"project":"checkout-study","outcome":"one-page-checkout-converts","status":"supported",
+  "reason":"Two weeks over the threshold","files":["reports/conversion.csv"],"run":"run-41"}' $B/outcomes/proposals
+```
+
+Answers **201** with `{"proposal": {…}}`.
+
+**Status:** 201 · 400 (a missing field, or a status the kind does not have) ·
+401 · 404 (no such outcome) · 409 (project not open, a test case or metric —
+computed, so nothing to propose — or the outcome is already at that status).
+
+---
+
+### POST /v1/outcomes/proposals/approve
+
+Moves the outcome to the proposed status and takes the proposal off the list —
+a [human gate](#human-gates), so it takes the control token or a paired
+phone's. Body: `project` and `id` (the proposal's). Answers
+`{"proposal": {…}, "answer": "approved"}`. A proposal whose move no longer
+makes sense — the outcome is already at that status — is **409** and stays
+pending. Answering the same id twice is **404**.
+
+**Status:** 200 · 400 · 401 · 403 (a [human gate](#human-gates)) · 404 · 409.
+
+---
+
+### POST /v1/outcomes/proposals/reject
+
+Takes the proposal off the list; the outcome does not move. Same body, and
+`"answer": "rejected"`. A [human gate](#human-gates).
+
+**Status:** 200 · 400 · 401 · 403 (a [human gate](#human-gates)) · 404 · 409.
+
+---
+
+### Jobs: the model
+
+A **job item** runs one shell command instead of an agent's turn — a pass that
+takes hours, which a worker's run cannot hold. It is an ordinary backlog item
+with `flow:job` on its line and the command in its detail file's frontmatter:
+
+```markdown
+- [ ] lint-pass | Full lint pass over the tree | flow:job | needs:lint-config | ready
+```
+
+```yaml
+---
+run: "./scripts/lint-pass.sh --all"
+commit:                # optional: the paths committed on success, and only these
+  - reports/lint-pass.json
+minFreeGB: 20          # optional: refuse to start below this much free disk
+timeout: 6h            # optional: 90m, 6h, 2h30m, or a bare number of minutes
+verify:                # optional: run at the project root after the job exits 0
+  - name: report
+    cmd: "test -s reports/lint-pass.json"
+---
+```
+
+**Ready** asks only for the detail file and its `run:` — no How, Validation or
+size — and `needs:` holds a job back as it holds any item. An agent's run never
+picks a job item up; the project's job runner does.
+
+**Starting.** At `land` autonomy a ready job starts on its own at the next look
+(every 15 seconds), unless the project or the fleet is paused; below `land` it
+waits for a person: **Start Job** on its row in the Backlog, or
+[`POST /v1/jobs/start`](#post-v1jobsstart). Jobs run in slots of their own: no
+agent, no token spend, not counted against `maxConcurrentRuns`. Before it
+starts:
+
+- the command is read from the detail file **as committed** on the branch the
+  repository holding it has checked out — never the working copy, so an
+  uncommitted edit, by a person or an agent's run, is not what runs;
+- `minFreeGB`, when set, is checked against the project's volume;
+- its slot must be free (below).
+
+**Two slots.** A project runs at most one **long** job and one **short** job at
+a time, so a five-minute probe does not wait behind a pass of hours. A job is
+short when the committed `timeout:` is at or under the project's
+`shortJobMaxMinutes` ([`PUT /v1/autopilot`](#put-v1autopilot), default 30);
+a job with no `timeout:`, or a longer one, is long. Two long jobs queue, and
+so do two short ones; `waitingFor` names the job holding the slot —
+`another long job is running (lint-pass)`. At `land`, one look may start both,
+and a ready short job starts past a long one waiting on the long slot. A job
+keeps the slot it started in, even if the limit changes while it runs.
+`shortJobMaxMinutes: 0` turns the short slot off: one job per project at a
+time, whatever its timeout, waiting with `another job is running (…)`.
+
+The command runs with `/bin/sh -c` at the project root, detached in a session
+of its own, so it outlives the app. Its stdout and stderr go to
+`.kiteloop/jobs/<item>/log`; its pid, start, end and exit status to
+`.kiteloop/jobs/<item>/state.json` (both gitignored). The exact command and who
+started it go in the item's Notes, and the item moves to `active`.
+
+**Ending.**
+
+| What happened | The item |
+|---|---|
+| Exit 0, verify passes (or there is none) | Only the `commit:` paths are committed; `done`, with a Notes line: how long, the exit status, the last log lines |
+| Exit 0, verify fails, or the commit fails | `blocked`, with the verify's output |
+| Exit non-zero | `blocked: job failed: the job exited N`, with the log tail in Notes |
+| Past `timeout` | Stopped as a cancel is; `blocked: job timed-out` |
+| Cancelled | `blocked: job cancelled: cancelled by <who>` |
+
+The verify and commit run beside the look, so a long verify holds up neither
+the other slot nor a start. Two jobs that end together may verify side by side,
+but their commits go one at a time, each naming only its own paths.
+
+Each ending is a look for the fleet, as a run finishing is.
+
+**Across a relaunch.** At every look the runner reads the state files again. A
+job still running — its pid alive with the start time recorded — is watched as
+before; one that ended while the app was away is finished from the exit status
+its wrapper shell wrote. A job whose process is gone with no exit recorded is
+`blocked: job lost: lost (app restarted)`. Both a long and a short job are
+picked up this way, each back in the slot its state file records (a state file
+written before there were two slots reads as long). A second copy is never
+started while a state file says one runs.
+
+**A failed job is not started again on its own.** Whatever ended it — a failed
+verify or commit, a non-zero exit, a timeout, a lost process, a cancel — the
+autopilot does not start the item again while its `run:` is the command that
+failed; `POST /v1/jobs/start` still does, and a changed `run:` is a new job. An
+item found `active` after its job failed is blocked again, and blocked-item
+triage leaves jobs to a person. A job that did not succeed never commits its
+`commit:` paths; its Notes line names them as left in the working tree for a
+person to check and commit or discard.
+
+**The verify is checked before the job starts.** The shell must parse it
+(`bash -n`), and a Python script that reads its options with `argparse` must
+list, in its own `--help`, every `--flag` the verify passes it. A verify that
+fails either is refused at the start — the autopilot blocks the item with
+`not started — …`, `POST /v1/jobs/start` answers with it — instead of failing
+after the hours the job takes. A verify the check cannot read (a script not yet
+written, a `cd` to a computed directory, any other program) is not judged.
+
+---
+
+### GET /v1/jobs
+
+Every job item in the project, in run order.
+
+```bash
+curl -s -H "$H" "$B/jobs?project=my-app&lines=5"
+```
+
+```json
+{
+  "project": "my-app",
+  "running": ["lint-pass", "sim-probe"],
+  "shortJobMaxMinutes": 30,
+  "jobs": [
+    {"item": "lint-pass", "title": "Full lint pass", "phase": "running", "slot": "long",
+     "command": "./scripts/lint-pass.sh --all", "pid": 41822,
+     "startedAt": "2026-11-30T01:12:09Z", "endedAt": null, "elapsedSeconds": 5410,
+     "exitCode": null, "reason": null, "waitingFor": null,
+     "logTail": ["checked 812 of 1900 files"]},
+    {"item": "sim-probe", "title": "Simulator probe", "phase": "running", "slot": "short",
+     "command": "./scripts/probe.sh", "pid": 41907,
+     "startedAt": "2026-11-30T02:40:51Z", "endedAt": null, "elapsedSeconds": 95,
+     "exitCode": null, "reason": null, "waitingFor": null, "logTail": ["booting"]},
+    {"item": "lint-pass-2", "title": "Second pass", "phase": "waiting", "slot": "long",
+     "waitingFor": "another long job is running (lint-pass)", "logTail": []}
+  ]
+}
+```
+
+`running` lists the items whose jobs run or verify now, oldest first — at most
+two. `phase` is `waiting` for a ready item with no run of its own going, else
+its latest run's: `running`, `verifying`, `succeeded`, `failed`, `timed-out`,
+`cancelled` or `lost`. `slot` is the slot a running job started in, or the one a
+waiting job would take by its detail file's `timeout:` now — the committed one
+decides at the start. `waitingFor` says why a ready job has not started: its
+Definition of Ready, the job holding its slot, approval below `land`, or a
+pause. `lines` is 0…200, default 20.
+
+**Status:** 200 · 400 (missing `project`, or `lines` out of range) · 401 · 409 (project not open).
+
+---
+
+### POST /v1/jobs/start
+
+```bash
+curl -s -X POST -H "$H" -H 'Content-Type: application/json' \
+  -d '{"project":"my-app","item":"lint-pass"}' "$B/jobs/start"
+```
+
+Starts a ready job item now, answering with the job as `GET /v1/jobs` reports
+it. Refused with the reason when the item is not a ready job item, another job
+holds its slot, its `needs:` are not met, its detail is not committed, or the disk
+is below `minFreeGB`. A [human gate](#human-gates): an agent that could start
+one would be approving its own unattended shell command.
+
+**Status:** 202 · 400 (missing `project` or `item`) · 401 · 403 (a [human gate](#human-gates)) · 404 (no such item) · 409 (the refusal, as above).
+
+---
+
+### POST /v1/jobs/cancel
+
+Same body. SIGTERM to the job's process group, SIGKILL to whatever is left ten
+seconds later; the item is blocked, saying who stopped it.
+
+**Status:** 200 · 400 · 401 · 404 (no such item) · 409 (project not open, or no running job for that item).
 
 ---
 
@@ -5096,6 +5643,7 @@ curl -s -H "$H" $B/coordinator/scheduling
   "startInFlight": false,
   "startsInFlight": 0,
   "maxConcurrentRuns": 1,
+  "rearms": 0,
   "breaker": {
     "open": false,
     "reason": null,
@@ -5134,6 +5682,7 @@ curl -s -H "$H" $B/coordinator/scheduling
 | `startInFlight` | Whether an autonomous run is executing right now |
 | `startsInFlight` | How many autonomous runs are executing right now, across projects |
 | `maxConcurrentRuns` | How many the fleet may have in flight at once, `1…8` — each project still runs one at a time. `1` is the shipped default and how the fleet always ran: the scheduler awaits the run it starts before it looks again. Higher, and a look may proceed while another project's run is still being awaited, so two projects advance together. Every run is a worker and a reviewer session plus that project's builds |
+| `rearms` | How many times since launch the watchdog rebuilt a scheduling loop that had stopped looking: switched on, no look for two check intervals, and no run of its own really running. It frees any slot no run backs and starts the loop again — what switching scheduling off and on used to be needed for after a relaunch. Zero on a healthy app; each rebuild also writes an error line to the unified log |
 | `breaker` | The autonomous **holds**, one per project — the same objects [`/health`](#get-health) lists. `open` is whether there are any and `reason` joins theirs. Keyed `breaker` because `resetBreaker` is still what clears them; it is no longer a fleet-wide latch, and a hold ends by itself when the queue it was about changes |
 | `budget` | The **portfolio-wide** daily ceiling and today's spend across every project — the same pair the autopilot's `DailyBudget` gate reads, and what this endpoint's `PUT` sets. An exhausted day refuses **autonomous** starts only; a human start still runs. A project's own ceiling is separate, and on [`GET /v1/autopilot`](#get-v1autopilot) |
 | `lastDecision` | What the last look decided — `start`, or a hold (`disabled`, `unwired`, `projectHeld`, `budgetExhausted`, `noEligibleProject`, `noProjectOptedIn`, `allBusy`, `nothingRunnable`, `itemsRefused`, `quiesced`, `gateFull`, `usageLimit`). The scheduler never proposes: advisory mode retired, so a decision is a start or a hold |

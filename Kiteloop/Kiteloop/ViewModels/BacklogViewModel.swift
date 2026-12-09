@@ -11,6 +11,10 @@ class BacklogViewModel {
     private var watcher: BacklogFileWatcher?
     private var repoPath: String?
     var backlogFile: BacklogFile?
+    /// The project's job runner, which `ProjectSession` sets: how a surface
+    /// handed only the backlog — the item page, the Autopilot panel — shows a
+    /// `flow:job` item's running job.
+    weak var jobRunner: JobRunner?
     private(set) var backlogURL: URL?
     /// Why the backlog could not be *loaded*; drawn in place of the list.
     private(set) var errorMessage: String?
@@ -136,7 +140,7 @@ class BacklogViewModel {
         let manager = WorktreeManager(projectRoot: projectRoot)
         var updated: [String: WorktreeManager.BranchFreshness] = [:]
         for item in gateItems {
-            updated[item.id] = await manager.checkFreshness(branch: WorktreeSession.branchName(for: item.id),
+            updated[item.id] = await manager.checkFreshness(branch: WorktreeSession.branchName(for: item.id, projectRoot: projectRoot),
                                                             against: base.map { "refs/heads/\($0)" } ?? "HEAD")
         }
         freshnessByItemID = updated
@@ -528,10 +532,34 @@ class BacklogViewModel {
                 // The serializer writes a reason only for `blocked`, so one left
                 // behind fails its round-trip and the old blocked line stays.
                 if newStatus != .blocked { file.sections[sIdx].items[iIdx].blockedReason = nil }
+                // A detail giving a job's `run:` makes the item a job: promoted as
+                // anything else it would run as an agent item. Agent-filed job drafts
+                // reached `ready` that way.
+                if newStatus == .ready, file.sections[sIdx].items[iIdx].flow == .standard,
+                   loadDetail(for: file.sections[sIdx].items[iIdx])?.job != nil {
+                    file.sections[sIdx].items[iIdx].flow = .job
+                }
                 backlogFile = file
                 writeBack()
                 return
             }
+        }
+    }
+
+    /// Blocks an item and says why on its line — the `blocked:` reason the
+    /// board and the next look read. `updateItemStatus` moves the stage alone.
+    /// The reason is made line-safe first (`BacklogItem.lineSafeReason`): one
+    /// that would not read back makes the serializer keep the old line, and
+    /// the item silently stays at its old stage.
+    func block(itemID: String, reason: String) {
+        updateItemStatus(itemID: itemID, newStatus: .blocked)
+        guard var file = backlogFile else { return }
+        for sIdx in file.sections.indices {
+            guard let iIdx = file.sections[sIdx].items.firstIndex(where: { $0.id == itemID }) else { continue }
+            file.sections[sIdx].items[iIdx].blockedReason = BacklogItem.lineSafeReason(reason)
+            backlogFile = file
+            writeBack()
+            return
         }
     }
 
@@ -664,7 +692,7 @@ class BacklogViewModel {
 
     @discardableResult
     func setItemVerify(itemID: String, to newVerify: String) -> ItemVerifyOutcome {
-        let trimmed = newVerify.trimmingCharacters(in: .whitespaces)
+        let trimmed = DefinitionOfReady.closingSpacedPipes(newVerify.trimmingCharacters(in: .whitespaces))
         guard backlogFile != nil else { return .noBacklogOpen }
         guard let current = item(withID: itemID) else {
             operationMessage = "Couldn't change \(itemID)'s verify: no item in the backlog has that id"
@@ -677,7 +705,7 @@ class BacklogViewModel {
         guard !trimmed.contains(DefinitionOfReady.fieldSeparator) else {
             operationMessage = "Couldn't change \(itemID)'s verify: a verify can't contain "
                 + "“\(DefinitionOfReady.fieldSeparator)”, the backlog line's field separator — "
-                + "write the pipe without spaces"
+                + DefinitionOfReady.spacedPipeAdvice
             return .holdsFieldSeparator
         }
         guard trimmed != current.verify else { return .applied }
@@ -809,6 +837,19 @@ class BacklogViewModel {
                 writeBack()
                 return
             }
+        }
+    }
+
+    /// Sets the stages a run takes the item through — `flow:job` for an item
+    /// filed as one shell command.
+    func updateItemFlow(itemID: String, flow: BacklogFlow) {
+        guard var file = backlogFile else { return }
+        for sIdx in file.sections.indices {
+            guard let iIdx = file.sections[sIdx].items.firstIndex(where: { $0.id == itemID }) else { continue }
+            file.sections[sIdx].items[iIdx].flow = flow
+            backlogFile = file
+            writeBack()
+            return
         }
     }
 
@@ -1215,7 +1256,7 @@ class BacklogViewModel {
             return .rejected
         }
         let manager = WorktreeManager(projectRoot: projectRoot)
-        let branch = WorktreeSession.branchName(for: itemID)
+        let branch = WorktreeSession.branchName(for: itemID, projectRoot: projectRoot)
 
         // An item whose only work is in a companion repository (ADR-0005) has
         // an empty branch here and everything to land there.
@@ -1227,7 +1268,8 @@ class BacklogViewModel {
             if let refusal = await WorktreeManager.emptyBranchRefusal(
                 isolationExpected: isolationExpected,
                 branchExists: manager.branchExists(for: itemID),
-                modified: manager.modifiedPaths()
+                // Kiteloop's own run notes are not the item's work.
+                modified: manager.modifiedPaths().filter { !BacklogNotesAside.isBacklogFile($0) }
             ) {
                 recordMergeOutcome(itemID: itemID, merged: false, reason: refusal)
                 return .workNotOnBranch(refusal)
@@ -1315,7 +1357,7 @@ class BacklogViewModel {
             return .nothingToLand("nothing to land — the branch is already in \(base ?? "the checkout's branch")")
         }
         let outcome = await mergeAndRecordOutcome(
-            itemID: itemID, branch: WorktreeSession.branchName(for: itemID), manager: manager,
+            itemID: itemID, branch: WorktreeSession.branchName(for: itemID, projectRoot: projectRoot), manager: manager,
             message: "autopilot: merge \(itemID)", verify: verify, projectRoot: projectRoot, base: base,
             setupCommand: setupCommand, timeout: timeout, closure: nil)
         switch outcome {
@@ -1323,7 +1365,7 @@ class BacklogViewModel {
         case .mergeFailed(let why, let verifyOutput):
             // The item reads Done either way, so its Notes are the only place
             // a reader of the backlog learns the work is still not in the base.
-            appendNote(itemID: itemID, Self.landRefusedNote(branch: WorktreeSession.branchName(for: itemID), reason: why))
+            appendNote(itemID: itemID, Self.landRefusedNote(branch: WorktreeSession.branchName(for: itemID, projectRoot: projectRoot), reason: why))
             return .refused(why, verifyOutput: verifyOutput)
         case .approvedWithoutMerge, .workNotOnBranch, .rejected:
             return .nothingToLand("nothing to land")
@@ -1704,7 +1746,7 @@ class BacklogViewModel {
             ? overwriteDetail(for: item, content: content)
             : createDetail(for: item, content: content)
         guard outcome.didFile else { return outcome.refusalReason ?? "the detail file couldn't be written" }
-        updateItem(itemID: item.id, title: nil, verify: proposal.draft.verify)
+        updateItem(itemID: item.id, title: nil, verify: DefinitionOfReady.closingSpacedPipes(proposal.draft.verify))
         if let size = ItemSize(rawValue: proposal.draft.size.uppercased()) {
             updateItemSize(itemID: item.id, size: size)
         }
@@ -2029,3 +2071,7 @@ enum GateRefusalEvidence {
         return (["… (\(omitted) earlier lines omitted)"] + lines.suffix(limit)).joined(separator: "\n")
     }
 }
+
+/// What the project's `JobRunner` reads and writes — the methods are the
+/// ones above.
+extension BacklogViewModel: JobBacklog {}

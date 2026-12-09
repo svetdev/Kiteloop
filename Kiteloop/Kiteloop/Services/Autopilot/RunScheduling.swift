@@ -525,12 +525,22 @@ enum RunScheduling {
     /// rewrite exactly as much as a reworded Validation section does, and an
     /// inline-groomed item (no detail file) still has a fingerprint that
     /// moves when its line is edited.
-    static func itemFingerprint(item: BacklogItem, detail: BacklogItemDetail?) -> String {
+    ///
+    /// It also covers the stage of every item this one `needs:`, read from
+    /// `items`: a refusal for "needs X — not done" was about X as much as about
+    /// this item, and used to stand after X landed until somebody edited the
+    /// refused item by hand.
+    static func itemFingerprint(item: BacklogItem, detail: BacklogItemDetail?,
+                                among items: [BacklogItem] = []) -> String {
         struct ItemText: Encodable {
             let line: String
             let detail: BacklogItemDetail?
+            let needs: [String]
         }
-        return fingerprint(ItemText(line: BacklogSerializer.serializeItem(item), detail: detail))
+        let needs = item.needs.map { id in
+            "\(id)=\(items.first { $0.id == id }?.status.rawValue ?? "missing")"
+        }
+        return fingerprint(ItemText(line: BacklogSerializer.serializeItem(item), detail: detail, needs: needs))
     }
 
     // MARK: - Decide

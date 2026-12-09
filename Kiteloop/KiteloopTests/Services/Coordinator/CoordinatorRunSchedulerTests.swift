@@ -307,6 +307,27 @@ final class CoordinatorRunSchedulerTests: XCTestCase {
         XCTAssertEqual(scheduler.lastDecision?.hold, .noEligibleProject)
     }
 
+    /// A loop that stopped looking — seen after relaunches, cleared only by
+    /// switching scheduling off and on — is rebuilt by the watchdog, and a slot
+    /// no running autopilot backs is freed so the rebuilt loop can start work.
+    func testTheWatchdogRebuildsALoopThatStoppedLooking() async throws {
+        scheduler.configure(registry: registry, globalConfigStore: store)
+        scheduler.checkInterval = 3600
+        scheduler.enabled = true
+        scheduler.start()
+        try await eventually("the look at launch") { @MainActor in self.scheduler.lastTickAt != nil }
+        let looked = try XCTUnwrap(scheduler.lastTickAt)
+        scheduler.stageStartsInFlightForTesting(["/no/such/project"])
+
+        XCTAssertFalse(scheduler.rearmIfDeaf(now: looked.addingTimeInterval(3600)),
+                       "one interval without a look is the loop sleeping")
+        XCTAssertTrue(scheduler.rearmIfDeaf(now: looked.addingTimeInterval(3 * 3600)))
+
+        XCTAssertTrue(scheduler.startsInFlight.isEmpty, "a slot no run backs is freed")
+        XCTAssertEqual(scheduler.rearmCount, 1)
+        XCTAssertTrue(scheduler.isTimerRunning)
+    }
+
     /// And it goes on looking on its own. What a finished run announces is an
     /// extra occasion, never a replacement: a hold expiring, an item edited into
     /// `ready` and the budget rolling at local midnight announce nothing at all,

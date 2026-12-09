@@ -1498,7 +1498,7 @@ final class CoordinatorQueueRefill {
         )
         let persona = CoordinatorAdvisor.composeSystemPrompt(
             agent: nil,  // built-in persona — the picker retired
-            projectPersona: CoordinatorAdvisor.loadKiteloopFile(projectPath: grant.projectPath,
+            projectPersona: CoordinatorAdvisor.loadKiteloopFile(projectPath: entry.session.project.id,
                                                                 name: "coordinator-persona.md")
         ) + "\n\n" + RepoRead.contract(for: grant)
 
@@ -1592,6 +1592,9 @@ final class CoordinatorQueueRefill {
         // the id the drafter wrote can be pointed at where that item actually
         // landed rather than at the item it collided with.
         var renamed: [String: String] = [:]
+        // A draft the drafter left incomplete is not filed, and says why: a
+        // pass that filed nothing used to give no reason at all.
+        Self.logDroppedDrafts(in: response, project: target.project)
         for var candidate in QueueRefill.Draft.parse(response).prefix(target.count) {
             // The refusal that matters: a gap already filled for this project is
             // not filled again, however the drafter has reworded it.
@@ -1797,8 +1800,14 @@ final class CoordinatorQueueRefill {
                                     reason: "drafted with touches: \(claimed)"))
         }
 
+        // A job runs a shell command unattended for hours, from its committed
+        // detail file. A drafter may propose one; a person reads the command,
+        // commits the file and promotes it.
+        if draft.job != nil {
+            notes.append("a job item — filed as a draft: read its command, commit its detail file, promote it by hand")
+        }
         return Gated(draft: draft,
-                     status: refusals.isEmpty ? .ready : .draft,
+                     status: refusals.isEmpty && draft.job == nil ? .ready : .draft,
                      notes: notes,
                      refusals: refusals,
                      grounding: grounding)
@@ -1833,6 +1842,16 @@ final class CoordinatorQueueRefill {
         orchestrator.publishEvent(KiteloopEvent(source: "Coordinator", type: .custom, payload: payload))
     }
 
+    /// Logs each draft in `response` that is not filed, with what it lacked —
+    /// at error level, so the unified log keeps it. A pass that filed nothing
+    /// used to give no reason at all.
+    private static func logDroppedDrafts(in response: String, project: String) {
+        for dropped in QueueRefill.Draft.parseAll(response) where !dropped.problems.isEmpty {
+            let name = dropped.draft.id.isEmpty ? dropped.draft.title : dropped.draft.id
+            refillLog.error("Queue refill: dropped draft \(name, privacy: .public) for \(project, privacy: .public) — \(dropped.problems.joined(separator: ", "), privacy: .public)")
+        }
+    }
+
     // MARK: - Prompt
 
     /// What the drafter must return. Not replaceable by a persona: `Draft.parse`
@@ -1863,6 +1882,14 @@ final class CoordinatorQueueRefill {
     else — it never blocks the item or changes when it runs — so leave it out
     for a gap you found in the code rather than in another item.
 
+    Work that is one long shell command rather than code to write — a full pass
+    of a linter, a benchmark, a batch that takes an hour or more — is a JOB
+    item: give it "job": {"run": "<the one command>", "commit": ["<paths it
+    writes that should be committed>"], "timeout": "6h"} and a What saying what
+    the run produces; it needs no How, Validation or size. A job is always
+    filed as a draft for a person to read, so propose one only when the
+    command is real and runs from the repository root.
+
     When one item can only be built after another, say so with "needs": the ids
     it has to wait for, spelled exactly as the backlog spells them. Unlike "from"
     this one is read: the item is withheld at pickup until every id it names is
@@ -1883,7 +1910,8 @@ final class CoordinatorQueueRefill {
                "verify":"<shell command>","what":"...","how":"...",
                "validation":["...","..."],"outOfScope":["..."],"epic":"<existing epic or empty>",
                "from":"<id of the item this came out of, or empty>",
-               "needs":["<id this item must wait for>"]}]}
+               "needs":["<id this item must wait for>"],
+               "job":{"run":"<command — only for a job item>","commit":["<path>"],"timeout":"6h"}}]}
     """
 
     /// What the drafting prompt ends with: the worker's turn budget and what

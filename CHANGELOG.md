@@ -6,6 +6,37 @@ The version here is the app's `MARKETING_VERSION` (what `/health` reports and
 what the About panel shows). Every build that ships a behavioural change gets an
 entry — see the changelog convention in `CLAUDE.md`.
 
+## 0.7.4 — unreleased
+
+### Added
+- The menu bar icon turns while anything is working — a run or job in any open project, or an agent answering — and is still when nothing is. With Reduce Motion on it stays still.
+- A backlog item can be a job: `flow:job` on its line and `run:` in its detail file's frontmatter, and Kiteloop runs that one command itself — at the project root, detached so it outlives the app, logged to `.kiteloop/jobs/<item>/log` — instead of handing it to an agent whose run cannot outlast it. A ready job starts on its own at Land autonomy and waits for **Start Job** below it; the command is read from the committed detail file, and `minFreeGB:` and `timeout:` are honoured. When it exits 0 its verify runs and only its `commit:` paths are committed, and the item is done; any other ending blocks it with the log's last lines in its Notes. A relaunch picks a running job back up. The Backlog shows a running job's time and log tail with **Cancel**, and `GET /v1/jobs`, `POST /v1/jobs/start` and `POST /v1/jobs/cancel` do the same over the control API. Workers and the Planner can propose a job item, which is filed as a draft for a person to promote.
+- A short job runs beside a long one: a project runs at most one long job and one short job at a time, a job being short when its `timeout:` is at or under the project's `shortJobMaxMinutes` (default 30, set with `PUT /v1/autopilot`; 0 keeps one job at a time). A five-minute probe no longer waits behind a pass of hours, two jobs ending together commit one after the other, and a relaunch picks both back up.
+- A running job shows wherever a running agent does: the project tab's spinner, the menu bar's in-flight list, the Autopilot tab's Execution panel (its time, log tail and **Cancel**) and the item's page, and `GET /v1/projects` and `GET /v1/autopilot` list it under `jobs` beside `run`. A project running only a job no longer reads as idle.
+- A folder can hold more than one project: **New Project in &lt;folder&gt;…** in the tab bar's **+** menu (or `POST /v1/projects/open` with `name`) opens a second project over the same files, with its own name, team, backlog, autopilot, routines and pinned document, whose agents, jobs and git work in that folder. Its branches are `kiteloop-<name>/<item>`.
+- Each project has an Outcomes page beside its Backlog: hypotheses, deliverables, test cases and metrics with their status, a grid of test-case results, metric readings charted against the target, the latest changes, and Approve and Reject on the proposals waiting for you.
+- Every agent, whatever its tool list, can call `list_outcomes` and `set_outcome`; `set_outcome` proposes an outcome's new status from inside an autopilot run; the run's reviewer sees the proposal, a run the review gate lands approves it, and a blocked or cancelled run rejects it. A test case whose only unpassed cells are blocked now reads `blocked`, a metric is `regressed` when it falls back from its best reading, `blockedBy` refuses a cycle, and `GET /v1/outcomes` says which outcomes are blocked and on what.
+- A project can keep outcomes above its backlog — hypotheses, deliverables, test cases and metrics — over the control API (`/v1/outcomes`): backlog items roll up into them, evidence is posted against them, a test case's and a metric's status is worked out from that evidence, and a hypothesis or deliverable moves only when a person approves a proposal; kept in the project's `.kiteloop/outcomes.json`, with every change in `.kiteloop/outcomes-history.jsonl`.
+- Each turn the Copilot bridge answers is recorded with the model that answered — in the spend ledger as a Copilot request with no dollar figure, in the run's transcript, and on the autopilot run's record with how many requests it took — and `GET /v1/spend` counts Copilot requests beside the dollars, per row and in total.
+- A project can name files that always wait for a person: `approvalPaths` in `PUT /v1/autopilot` (default `["**/PREREG*.md"]`). A run that changes one stays at awaiting approval even when its review passed and the project approves its own runs, and its Notes say `touches a protected path: <file>`.
+- A job's verify is checked before the job starts: a shell syntax error, or a `--flag` an argparse script's `--help` does not list, refuses the start with the reason instead of failing hours later.
+- An item that blocks twice in a row for the same stated reason, or whose run says it needs an owner's decision, is parked after that attempt instead of using up three, with the reason in its Notes.
+- The groomer now asks for long-running work to be split into a script item, a `flow:job` item that runs it and a write-up, instead of an agent item that runs it inside its run.
+- `GET /v1/coordinator/scheduling` reports `rearms`: how often the scheduler's watchdog rebuilt a loop that had stopped looking.
+
+### Fixes
+- An autopilot reviewer on Copilot or Ollama, which cannot open files or run commands, is now given the run's diff, the item's detail file, the files its verify and Validation name, and the verify result in its prompt, and is told that is all it has — before, it was told to read the branch itself and passed work it had never seen.
+- A run whose reviewer was removed from the team while the worker was still going now ends at the review saying so, instead of waiting twenty minutes for the stall watchdog.
+- Kiteloop no longer holds a CPU core while an agent streams in a chat that shows a long prompt, such as an autopilot run's. A prompt longer than 40 lines shows its first lines and **… N lines — show all**, and a prompt is no longer compared character by character every time the chat redraws.
+- Autonomous scheduling no longer goes quiet after a relaunch until it is switched off and on: a watchdog rebuilds its loop when it has not looked for two check intervals with nothing of its own running.
+- An item refused because an item it `needs:` was not done is looked at again as soon as that item lands, instead of staying refused until its own text changed.
+- A job whose run, verify or commit fails ends `blocked` with the reason and is never started again on its own while its `run:` is unchanged; one left `active` is blocked again. Blocked-item triage leaves jobs to a person. A failed job's Notes name the `commit:` paths it left uncommitted.
+- A blocked reason that quotes a command with a spaced pipe or several lines no longer leaves the item at its old stage.
+- Kiteloop's own uncommitted run notes in `BACKLOG.md` and `backlog/<item>.md` no longer stop a merge that changes the same file: they are set aside for the merge and merged back after it.
+- A `verify:` with a spaced pipe outside quotes is closed up (`a | b` → `a|b`) instead of refused; one inside quotes is refused with advice to write `[|]`.
+- A groomed draft missing a section now says which ("no How section, no Validation criteria") instead of being dropped without a word.
+- An item whose detail gives a job's `run:` gets `flow:job` on its line when it is promoted to ready, and the Definition of Ready refuses one without it instead of running it as an agent item.
+
 ## 0.7.3 — 2026-11-28
 
 ### Added
