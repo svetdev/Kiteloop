@@ -126,6 +126,7 @@ is the XcodeGen spec; transport for the companion's current stage is HTTP inside
 | `test-test-host-hook.sh` | Preflight: runs that hook end to end against a stub `pgrep` — the pattern being right is not the same as the hook denying, and a command laid out across backslash continuations used to slip past |
 | `kiteloop-verify.py` | Headless control harness: smoke, single-run driver, marathon with scorecard |
 | `make-release.sh` | Version- and bundled-resource-drift refusals, changelog extraction, sign → notarize → staple → zip → Sparkle update feed |
+| `check-release-live.sh` | After publishing: the feed offers the version, the zip it names downloads, and its length is the one the feed states; `--dry-run` prints the fetches |
 | `make-sounds.py` | Synthesises the three bundled notification sounds into `Kiteloop/Kiteloop/Resources/Sounds/`; rerun after changing a cue's notes or level |
 | `make-mobile-release.sh` | The phone app to TestFlight: version-drift and credential refusals, archive → export → upload |
 | `verify-map-replay.sh` | Replays the verify-coverage rules against recorded runs |
@@ -135,7 +136,7 @@ is the XcodeGen spec; transport for the companion's current stage is HTTP inside
 | `qa/register-ui-flow.py` | Registers a new QA flow in the `KiteloopUITests` target, so it compiles and runs instead of being silently in no target |
 | `control-forwarder.py` | Binds the Mac's tailnet and LAN addresses and forwards to the loopback-only control server, so a phone on the same tailnet or Wi-Fi can reach it; kept alive across reboots and DHCP lease changes by a LaunchAgent |
 | `install-control-forwarder.sh` | Installs (or `--uninstall`s) that LaunchAgent for real: copies `control-forwarder.py` to `~/.kiteloop/bin`, writes `~/Library/LaunchAgents/ai.kasatkin.kiteloop-forwarder.plist`, and bootouts/bootstraps it through `launchctl`; `--dry-run` prints the plan and touches nothing |
-| `test-check-target-membership.py`, `test-check-repo-map.py`, `test-check-doc-links.py`, `test-run-unit-suite.sh`, `test-kiteloop-verify.py`, `test-run-core-tests.sh`, `test-make-release.sh`, `test-make-mobile-release.sh`, `test-control-forwarder.py`, `test-install-control-forwarder.sh`, `test-verify-map-replay.sh`, `test-check-control-api-docs.py`, `test-check-companion-api-list.py` | The guard suites: each asserts its production script's readers and refusals without building; all are suite preflight steps — `test-install-control-forwarder.sh` against a temp `HOME` and a stub `launchctl` |
+| `test-check-target-membership.py`, `test-check-repo-map.py`, `test-check-doc-links.py`, `test-run-unit-suite.sh`, `test-kiteloop-verify.py`, `test-run-core-tests.sh`, `test-make-release.sh`, `test-check-release-live.sh`, `test-make-mobile-release.sh`, `test-control-forwarder.py`, `test-install-control-forwarder.sh`, `test-verify-map-replay.sh`, `test-check-control-api-docs.py`, `test-check-companion-api-list.py` | The guard suites: each asserts its production script's readers and refusals without building; all are suite preflight steps — `test-install-control-forwarder.sh` against a temp `HOME` and a stub `launchctl` |
 
 ## .github/
 

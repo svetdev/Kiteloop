@@ -116,6 +116,11 @@
 # a release, which is the worst moment to learn the drift check has stopped
 # reading the version.
 #
+# Then scripts/test-check-release-live.sh, which runs
+# scripts/check-release-live.sh against a stand-in curl and asserts that a feed
+# and a download that agree pass, and that a feed without the version, a
+# download that is missing and a length that disagrees are each refused.
+#
 # Then scripts/test-make-mobile-release.sh, which runs
 # scripts/make-mobile-release.sh in a throwaway repo against a stub xcodebuild
 # and asserts its refusals — a missing App Store Connect key or team stops it
@@ -232,8 +237,10 @@
 # and starting no build, test-run-core-tests.sh drives run-core-tests.sh against a stub swift on PATH,
 # test-make-release.sh
 # sources make-release.sh and drives its refusals against a
-# throwaway checkout whose xcodebuild is a stub, test-make-mobile-release.sh
-# does the same for make-mobile-release.sh, test-verify-map-replay.sh
+# throwaway checkout whose xcodebuild is a stub, test-check-release-live.sh
+# drives check-release-live.sh in a throwaway tree whose curl is a stub, so it
+# opens no connection, test-make-mobile-release.sh
+# does the same as test-make-release.sh for make-mobile-release.sh, test-verify-map-replay.sh
 # drives verify-map-replay.sh against fixture repos of its own,
 # test-install-control-forwarder.sh
 # drives install-control-forwarder.sh against a temp HOME with a stub launchctl
@@ -442,6 +449,7 @@ PREFLIGHT=(
   "scripts/test-run-core-tests.sh"
   "scripts/run-core-tests.sh"
   "scripts/test-make-release.sh"
+  "scripts/test-check-release-live.sh"
   "scripts/test-make-mobile-release.sh"
   "scripts/test-verify-map-replay.sh"
   "scripts/test-install-control-forwarder.sh"

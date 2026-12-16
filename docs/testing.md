@@ -90,6 +90,7 @@ scripts/core-package/test-test-move.py
 scripts/test-run-core-tests.sh
 scripts/run-core-tests.sh
 scripts/test-make-release.sh
+scripts/test-check-release-live.sh
 scripts/test-make-mobile-release.sh
 scripts/test-verify-map-replay.sh
 scripts/test-install-control-forwarder.sh
@@ -118,7 +119,7 @@ that had nothing to do with the unit suite. The UI tests still build and are
 still runnable by naming them: `xcodebuild -project Kiteloop.xcodeproj -scheme
 Kiteloop -destination "platform=macOS" -only-testing:KiteloopUITests test`.
 
-The first twenty-three are the preflight, run from the repo root before anything
+The first twenty-five are the preflight, run from the repo root before anything
 is built. A failure in any of them exits with that command's own status, does not
 start xcodebuild, and appends no row to `docs/suite-status.md`: nothing was
 measured.
@@ -504,6 +505,12 @@ and drives the end-to-end cases against a throwaway checkout whose `xcodebuild`
 is a stub, so it builds nothing, signs nothing and talks to no notary service:
 safe on its own or as part of the suite while Kiteloop is running.
 
+`scripts/test-check-release-live.sh` runs `scripts/check-release-live.sh` in a
+throwaway tree with a stand-in `curl` first on `PATH`: a feed and a download that
+agree pass with one line per check, and a feed without the version, a download
+that is missing and a length that disagrees are each refused with what was found
+named. A dry run fetches nothing. It opens no connection.
+
 `scripts/test-verify-map-replay.sh` drives `scripts/verify-map-replay.sh` — the
 tool that replays a repo's `kiteloop-verify.json` against a real diff —
 against fixture repos of its own: a real merge commit, an ordinary commit, a
@@ -679,14 +686,14 @@ the real check against this checkout, quiet and not. It starts no build,
 reads no process list and writes nothing outside a temporary directory, so it
 is safe on its own or as part of the suite while Kiteloop is running.
 
-The twenty-fourth runs from `Kiteloop/`, printing the passed/failed tally and exiting
+The twenty-sixth runs from `Kiteloop/`, printing the passed/failed tally and exiting
 with xcodebuild's status — except when xcodebuild exits 0 having reported no
 tally at all, which the script exits non-zero on its own account: a run that
 matched no tests measured nothing, and handing that back as success is the
 "green because it never ran" reading this preflight exists to prevent. The
 recorded `exit` cell still carries what xcodebuild itself returned, so the row
 stays an instrument reading rather than the script's verdict. Those
-twenty-three spellings are the only ones in the repository.
+twenty-six spellings are the only ones in the repository.
 
 Every finished run appends a line to **`docs/suite-status.md`** — timestamp,
 commit, whether anything under `Kiteloop/` or `scripts/` was uncommitted, the

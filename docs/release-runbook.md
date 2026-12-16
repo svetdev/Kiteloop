@@ -182,11 +182,14 @@ repository** — a key that lands in a commit is a key to revoke.
    for its deploy, and check what installed copies will now read:
 
    ```bash
-   curl -sI https://kasatkin.ai/kiteloop/appcast.xml | head -1
-   curl -s https://kasatkin.ai/kiteloop/appcast.xml | grep -c "Kiteloop-$VERSION.zip"
+   ./scripts/check-release-live.sh
    ```
 
-   `200` and `1`. From here every installed copy is offered the version at its
+   Three `ok` lines: the feed offers the version, the zip it names downloads,
+   and its length is the one the feed states. Anything else is a `REFUSED` line
+   naming what was found. Pass a version to check an older release.
+
+   From here every installed copy is offered the version at its
    next check. To pull a release, revert that commit in the site's checkout:
    copies that have not updated yet stop being offered it.
 
