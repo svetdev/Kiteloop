@@ -3393,6 +3393,7 @@ scripts/core-package/test-test-move.py
 scripts/test-run-core-tests.sh
 scripts/run-core-tests.sh
 scripts/test-make-release.sh
+scripts/test-check-release-live.sh
 scripts/test-make-mobile-release.sh
 scripts/test-verify-map-replay.sh
 scripts/test-install-control-forwarder.sh
