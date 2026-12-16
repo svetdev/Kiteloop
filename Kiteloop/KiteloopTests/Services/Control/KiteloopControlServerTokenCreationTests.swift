@@ -156,11 +156,12 @@ final class KiteloopControlServerTokenCreationTests: XCTestCase {
         XCTAssertEqual(keeper.kept, [slotName: "kept-token"])
     }
 
-    func testRotationIntoAKeeperReplacesWhatItHoldsAndARefusalChangesNothing() throws {
+    func testRotationIntoAKeeperReplacesWhatItHoldsAndARefusalChangesNothing() async throws {
         let keeper = MemorySecrets()
         let slot = SecretSlot.kept(in: keeper, replacing: directory.appending(path: "control-token"))
         let server = KiteloopControlServer(registry: ControlSessionRegistry(), tokenSlot: slot,
                                            operatorToken: "operator")
+        try await eventually("the token to be read") { !server.isWaitingForTokens }
         let first = try XCTUnwrap(keeper.kept[slot.name])
 
         let fresh = try XCTUnwrap(server.regenerateToken())

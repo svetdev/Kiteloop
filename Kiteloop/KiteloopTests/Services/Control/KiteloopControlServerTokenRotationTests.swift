@@ -1,3 +1,4 @@
+import KiteloopTestSupport
 import XCTest
 @testable import Kiteloop
 
@@ -99,10 +100,11 @@ final class KiteloopControlServerTokenRotationTests: XCTestCase {
     /// Rotation is deliberate; birth is not. A server built with no token file
     /// still mints one at 0600 on first use, and reads that same value back on the
     /// next launch instead of minting a second one.
-    func testFirstUseStillMintsAndReusesAToken() throws {
+    func testFirstUseStillMintsAndReusesAToken() async throws {
         let firstUseURL = tokenURL.deletingLastPathComponent().appending(path: "first-use-token")
         let first = KiteloopControlServer(registry: ControlSessionRegistry(), tokenSlot: .file(firstUseURL))
         defer { first.stop() }
+        try await eventually("the first server's tokens") { !first.isWaitingForTokens }
 
         let minted = try String(contentsOf: firstUseURL, encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -115,6 +117,7 @@ final class KiteloopControlServerTokenRotationTests: XCTestCase {
         // replacing it — otherwise every launch would be a silent rotation.
         let second = KiteloopControlServer(registry: ControlSessionRegistry(), tokenSlot: .file(firstUseURL))
         defer { second.stop() }
+        try await eventually("the second server's tokens") { !second.isWaitingForTokens }
         let afterSecondLaunch = try String(contentsOf: firstUseURL, encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         XCTAssertEqual(afterSecondLaunch, minted)

@@ -110,8 +110,9 @@ final class KiteloopControlServer {
     private var http: HTTPServer?
     /// The one credential that authorizes the whole API. `var` because it can be
     /// rotated while the server runs — replacing it here is what makes a
-    /// rotation take effect without a restart.
-    var token: String
+    /// rotation take effect without a restart. Nil until it has been read,
+    /// which nothing waits on: see `readMissingTokens`.
+    var token: String?
     /// The file `token` is read from at launch and written back to on rotation.
     /// Instance state so a test can rotate against a temp file rather than the
     /// developer's real credential.
@@ -123,8 +124,9 @@ final class KiteloopControlServer {
     /// operator's own terminal session does without holding the credential that
     /// can approve its own team's work. Minted the same way as `token`, at
     /// `~/.kiteloop/operator-token`, and not rotatable from here — the file is
-    /// simply re-read, so replacing it on disk is enough to change it.
-    let operatorToken: String
+    /// simply re-read, so replacing it on disk is enough to change it. Nil
+    /// until it has been read, with `token`.
+    var operatorToken: String?
     var runs: [String: RunInfo] = [:]
     /// The starts `POST /v1/runs` is still waiting on a decision for, by
     /// project — what a second request for the same project is refused on.
@@ -293,6 +295,9 @@ final class KiteloopControlServer {
     /// tokens from where the app keeps them (`defaultTokenSlot`,
     /// `defaultOperatorTokenSlot`), rotate `token` back into its own slot, and
     /// start their uptime clock now.
+    ///
+    /// Returns without waiting on a keeper: a token not handed in is read in
+    /// the background, and the server listens once both are here.
     init(
         registry: ControlSessionRegistry,
         token: String? = nil,
@@ -322,8 +327,7 @@ final class KiteloopControlServer {
         self.accessLog = accessLog
         self.fleet = FleetQuiesce(registry: registry)
         self.tokenSlot = tokenSlot
-        self.token = token ?? Self.loadOrCreateToken(in: tokenSlot)
-        self.operatorToken = operatorToken ?? Self.loadOrCreateToken(in: operatorTokenSlot)
+        (self.token, self.operatorToken) = (token, operatorToken)
         self.metricStore = metricStore
         self.metricIndex = metricIndex
         self.groomingLedger = groomingLedger
@@ -352,6 +356,7 @@ final class KiteloopControlServer {
         registry.sittingEnded = { [weak self] projectID, from, to in
             await self?.reportSitting(projectID: projectID, from: from, to: to)
         }
+        readMissingTokens(operatorTokenSlot: operatorTokenSlot)
     }
 
     /// Idempotent: restarts on the given port, applying a changed port if already
@@ -410,6 +415,8 @@ final class KiteloopControlServer {
     }
 
     private func beginListening(port: UInt16) {
+        // `tokensArrived` comes back here for the port still wanted by then.
+        guard !isWaitingForTokens else { return }
         let server = HTTPServer(port: port) { [weak self] request in
             guard let self else { return .error("Server gone", status: 500) }
             return await self.handle(request)
@@ -1140,14 +1147,51 @@ final class KiteloopControlServer {
 
     // MARK: - Token
 
+    /// Whether a token is still being read. The server does not listen until
+    /// both are here, and accepts no credential before it has its own.
+    var isWaitingForTokens: Bool { token == nil || operatorToken == nil }
+
+    /// The line the main window shows while the tokens are outstanding; nil
+    /// once they are here.
+    var keychainWaitNotice: String? {
+        isWaitingForTokens
+            ? "Waiting for Keychain access. The control API starts when it is granted."
+            : nil
+    }
+
+    /// Reads the tokens `init` was not handed, off the main thread: macOS may
+    /// hold a Keychain read until a person answers its dialog, and the window
+    /// has to open meanwhile. On a dispatch queue rather than in a task, since
+    /// a read that waits on a person would hold one of the few threads every
+    /// task shares.
+    private func readMissingTokens(operatorTokenSlot: SecretSlot) {
+        guard isWaitingForTokens else { return }
+        let (token, operatorToken, tokenSlot) = (token, operatorToken, tokenSlot)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let full = token ?? KiteloopControlServer.loadOrCreateToken(in: tokenSlot)
+            let operatorScoped = operatorToken ?? KiteloopControlServer.loadOrCreateToken(in: operatorTokenSlot)
+            Task { @MainActor [weak self] in
+                self?.tokensArrived(token: full, operatorToken: operatorScoped)
+            }
+        }
+    }
+
+    /// Takes the tokens and starts listening, if a port was asked for while
+    /// they were outstanding. A token handed to `init` may have been rotated
+    /// since, so one already held stands.
+    private func tokensArrived(token: String, operatorToken: String) {
+        self.token = self.token ?? token
+        self.operatorToken = operatorToken
+        if let port = desiredPort { beginListening(port: port) }
+    }
+
     /// Where the bearer token lives in a real install: the Keychain, under the
     /// path it used to be a file at — `~/.kiteloop/control-token`, which is
     /// still where it is when nothing installed a keeper.
     ///
     /// `nonisolated`, like `defaultOperatorTokenSlot` and `loadOrCreateToken`
-    /// below it: `ClaudeCodeCLIRuntime.provision` reads the operator token off
-    /// the main actor when building a spawned CLI's environment, and this is the
-    /// same resolution that runs.
+    /// below it: `readMissingTokens` and `ClaudeCodeCLIRuntime.startSession`
+    /// read off the main actor, and this is the same resolution that runs.
     nonisolated static var defaultTokenSlot: SecretSlot { .inHome("control-token") }
 
     /// Where the operator-scoped token lives, beside the full one.
@@ -1164,6 +1208,8 @@ final class KiteloopControlServer {
     ///
     /// Internal rather than private so a test can drive the creation path — and
     /// the path where it cannot be kept — without standing up a server.
+    ///
+    /// Blocks for as long as the keeper does, so never on the main thread.
     nonisolated static func loadOrCreateToken(in slot: SecretSlot) -> String {
         do {
             if let existing = try slot.read(), !existing.isEmpty { return existing }
@@ -1177,6 +1223,11 @@ final class KiteloopControlServer {
                 """)
             return mintToken()
         }
+        // The server's read and an agent's start can both find nothing kept.
+        // One mints and the other takes what it minted.
+        minting.lock()
+        defer { minting.unlock() }
+        if let minted = readExactToken(in: slot), !minted.isEmpty { return minted }
         let token = mintToken()
         do {
             try slot.write(token)
@@ -1205,9 +1256,11 @@ final class KiteloopControlServer {
     /// Returns the new token, or `nil` if it could not be kept — in which case
     /// nothing has changed and the old token still works. Where it is kept is
     /// the only place the token can be read from, so a rotation that landed in
-    /// memory alone would leave a credential nobody could look up.
+    /// memory alone would leave a credential nobody could look up. Nil as well
+    /// while the token is still being read, as there is none to replace yet.
     @discardableResult
     func regenerateToken() -> String? {
+        guard token != nil else { return nil }
         let fresh = Self.mintToken()
         do {
             try tokenSlot.write(fresh)
@@ -1219,6 +1272,10 @@ final class KiteloopControlServer {
         controlLog.info("control token rotated; existing clients must read the token again")
         return fresh
     }
+
+    /// Held while a first token is minted and kept, never over a read that
+    /// could wait on a person: with nothing kept there is nothing to ask about.
+    nonisolated private static let minting = NSLock()
 
     nonisolated static func mintToken() -> String {
         UUID().uuidString + UUID().uuidString.replacingOccurrences(of: "-", with: "")

@@ -428,6 +428,7 @@ struct MainWindow: View {
                     }
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { keychainWaitLine }
         .frame(minWidth: 700, minHeight: 400)
         .focusedSceneValue(\.projectSession, currentSession)
         // Installed here, over both the project view and the start screen, so
@@ -1586,6 +1587,20 @@ struct MainWindow: View {
     }
 
     // MARK: - Start View
+
+    /// Why the control API is not up yet, over whatever the window shows, for
+    /// as long as macOS is asking for Keychain access.
+    @ViewBuilder
+    private var keychainWaitLine: some View {
+        if let notice = controlServer.keychainWaitNotice {
+            Label(notice, systemImage: "key.fill")
+                .font(.callout)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+                .accessibilityIdentifier("keychain-wait-line")
+        }
+    }
 
     private var startView: some View {
         VStack(spacing: 16) {
