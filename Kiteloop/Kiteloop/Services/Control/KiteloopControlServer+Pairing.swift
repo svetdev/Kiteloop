@@ -166,11 +166,12 @@ extension KiteloopControlServer {
     }
 
     func authScope(_ req: HTTPServer.Request) -> AuthScope {
-        guard let header = req.header("Authorization") else { return .none }
+        // No token yet means no request is accepted, a paired phone's included.
+        guard let token, let header = req.header("Authorization") else { return .none }
         // Exact, full-string comparison against both credentials; localhost-scoped
         // so timing isn't a real threat.
         if header == "Bearer \(token)" { return .full }
-        if header == "Bearer \(operatorToken)" { return .operatorScoped }
+        if let operatorToken, header == "Bearer \(operatorToken)" { return .operatorScoped }
         if pairedDevice(req) != nil { return .paired }
         if let scoped = scopedToken(req) { return .scoped(scoped.scope) }
         return .none

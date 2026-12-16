@@ -24,6 +24,9 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
     private let lock = NSLock()
     private var managedProcesses: [String: ManagedProcess] = [:]
     private var pendingSessions: [String: PendingSession] = [:]
+    /// The operator token each pending session's spawn will hand over, by
+    /// session id. None for an agent whose grant does not carry it.
+    private var pendingOperatorTokens: [String: String] = [:]
 
     var activeProcessCount: Int {
         lock.lock()
@@ -360,8 +363,10 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
 
     func startSession(agent: Agent, cwd: URL, strategy: ResumeStrategy, options: SessionOptions) async throws -> AgentSession {
         let sessionID = UUID().uuidString
+        let operatorToken = await Self.readOperatorToken(for: agent)
         lock.withLock {
             pendingSessions[sessionID] = PendingSession(agent: agent, cwd: cwd, strategy: strategy, options: options)
+            pendingOperatorTokens[sessionID] = operatorToken
         }
         return AgentSession(id: sessionID, agentID: agent.id, startedAt: .now)
     }
@@ -462,29 +467,46 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         return env
     }
 
+    /// The operator token `agent`'s grant carries, or nil when it carries none.
+    ///
+    /// Read when the session starts and not in `provision`, which runs inside
+    /// `send` on the main actor: the Keychain may hold the read until a person
+    /// answers its dialog. `KiteloopControlServer.loadOrCreateToken` is the
+    /// same minting path the server reads it through, so this is ordinarily a
+    /// read; it only mints if nothing is kept yet.
+    private static func readOperatorToken(for agent: Agent) async -> String? {
+        guard agent.operatorToolsEnabled else { return nil }
+        let access = agent.controlAccess
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: access.token(
+                    operatorToken: { KiteloopControlServer.loadOrCreateToken(in: KiteloopControlServer.defaultOperatorTokenSlot) },
+                    readToken: { nil }))
+            }
+        }
+    }
+
+    /// The token `startSession` read for this session, handed over once.
+    private func takeOperatorToken(sessionID: String) -> String? {
+        lock.withLock { pendingOperatorTokens.removeValue(forKey: sessionID) }
+    }
+
     /// The operator-tools grant for a spawn, or `nil` when the agent's toggle is
     /// off — in which case its environment carries neither variable at all.
     ///
     /// Reads `~/.kiteloop/global-config.json` fresh at every spawn via
     /// `SpawnTimeConfigRead`, same reasoning as `ClaudeAuthConfig.loadCurrent()`
     /// above it: a port changed in Settings must apply to the next session
-    /// without an app restart. The token itself comes from
-    /// `KiteloopControlServer.loadOrCreateToken`, the same minting path
-    /// `~/.kiteloop/control-token` uses — the operator token is created the
-    /// moment the app's `KiteloopControlServer` is built (at launch, whether or
-    /// not the API is switched on), so this is ordinarily a read; it only mints
-    /// if that file is somehow missing.
+    /// without an app restart. The operator token was read when the session
+    /// started (`readOperatorToken`).
     ///
-    /// An agent whose `controlAccess` is read-only is handed `readToken`'s
-    /// answer in the operator token's place, and no grant at all when there is
-    /// none to hand: it never falls back to the operator token.
-    private static func loadOperatorToolsGrant(access: AgentControlAccess,
+    /// An agent whose `controlAccess` is read-only comes with no
+    /// `operatorToken`: it is handed `readToken`'s answer in its place, and no
+    /// grant at all when there is none to hand.
+    private static func loadOperatorToolsGrant(operatorToken: String?,
                                                readToken: (@Sendable () -> String?)?) -> OperatorToolsGrant? {
         let port = SpawnTimeConfigRead.load()?.controlServerPort
-        let held = access.token(
-            operatorToken: { KiteloopControlServer.loadOrCreateToken(in: KiteloopControlServer.defaultOperatorTokenSlot) },
-            readToken: { readToken?() })
-        guard let token = held else { return nil }
+        guard let token = operatorToken ?? readToken?() else { return nil }
         let resolvedPort = KiteloopControlServer.resolvedPort(port)
         return OperatorToolsGrant(token: token, controlURL: "http://127.0.0.1:\(resolvedPort)/v1")
     }
@@ -502,9 +524,10 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
 
     /// The child's full environment: auth and the spawn overlay, the session
     /// variables and operator-tools grant, then the agent's thinking settings.
-    private func processEnvironment(agent: Agent, auth: ClaudeAuthConfig, cwd: URL, unattended: Bool) -> [String: String] {
+    private func processEnvironment(agent: Agent, auth: ClaudeAuthConfig, cwd: URL, unattended: Bool,
+                                    operatorToken: String?) -> [String: String] {
         let operatorGrant = agent.operatorToolsEnabled
-            ? Self.loadOperatorToolsGrant(access: agent.controlAccess, readToken: readOnlyControlToken)
+            ? Self.loadOperatorToolsGrant(operatorToken: operatorToken, readToken: readOnlyControlToken)
             : nil
         return Self.sessionEnvironment(spawnEnvironment(auth: auth, cwd: cwd),
                                        unattended: unattended,
@@ -518,7 +541,8 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         // Re-read auth config at every spawn so backend/auth changes in Settings
         // apply to new sessions without an app restart.
         let auth = ClaudeAuthConfig.loadCurrent()
-        process.environment = processEnvironment(agent: agent, auth: auth, cwd: cwd, unattended: options.unattended)
+        process.environment = processEnvironment(agent: agent, auth: auth, cwd: cwd, unattended: options.unattended,
+                                                 operatorToken: takeOperatorToken(sessionID: sessionID))
 
         // The note that matches the credential: an agent holding the read
         // token is told the reads only.
@@ -1285,6 +1309,7 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         lock.lock()
         let listener = unpromptedTurnListeners.removeValue(forKey: session.id)
         if pendingSessions.removeValue(forKey: session.id) != nil {
+            pendingOperatorTokens[session.id] = nil
             lock.unlock()
             listener?.continuation.finish()
             return
@@ -1317,6 +1342,7 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         let sessions = managedProcesses
         managedProcesses.removeAll()
         pendingSessions.removeAll()
+        pendingOperatorTokens.removeAll()
         lock.unlock()
 
         for managed in sessions.values {

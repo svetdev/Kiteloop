@@ -241,7 +241,9 @@ next — skips notarizing and stapling, and copies it to `/Applications`
 (`KITELOOP_INSTALL_DIR` overrides where). It refuses before building while
 Kiteloop is running, and with no identity set. `--install-local --dry-run`
 prints what it would run. The copy is not notarized, so it is for this Mac,
-not for sending to anyone.
+not for sending to anyone. A copy signed with a different identity than the one
+that wrote the Keychain items is asked for access once per item, and the window
+now says so while it waits.
 
 ### The phone app on TestFlight
 

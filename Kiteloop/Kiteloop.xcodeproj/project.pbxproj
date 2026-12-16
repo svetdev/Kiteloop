@@ -295,6 +295,7 @@
 		89A155F1BA570FFDE213D0A9 /* WorkflowApprovalBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84886E99829B0C963EA24F6C /* WorkflowApprovalBridge.swift */; };
 		89D9DFA2510D24A7F2EE42F6 /* ProjectDirectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B0FC3149A93DF8A7ABA2E36 /* ProjectDirectionView.swift */; };
 		8A66B71CC09C61B2F4CDA165 /* KiteloopControlServerTokenCreationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAE6A64DD2E67E186F6FF96 /* KiteloopControlServerTokenCreationTests.swift */; };
+		A3D1C7E05B2F4896E1AC7D10 /* KiteloopControlServerKeychainWaitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3D1C7E05B2F4896E1AC7D11 /* KiteloopControlServerKeychainWaitTests.swift */; };
 		8B6879134F722CD4CFEAA18E /* gamma_responds_to_alpha.json in Resources */ = {isa = PBXBuildFile; fileRef = E0DE23A49225EEF6BDD8A7AF /* gamma_responds_to_alpha.json */; };
 		8CE4A95D397EF19F8A5D36B2 /* KiteloopControlServerAskProjectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C721B3E08BD1392E51CCE3CC /* KiteloopControlServerAskProjectTests.swift */; };
 		8D11461819E9FF1DEF26599A /* ChatViewModelSlashCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C41A2A33749E16F19D8759 /* ChatViewModelSlashCommandTests.swift */; };
@@ -986,6 +987,7 @@
 		6C8502565D9B3A7EA4C49B28 /* StrandedWorkSweepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrandedWorkSweepTests.swift; sourceTree = "<group>"; };
 		6CA80360355F979A15A3AD0C /* ChatFlowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatFlowUITests.swift; sourceTree = "<group>"; };
 		6DAE6A64DD2E67E186F6FF96 /* KiteloopControlServerTokenCreationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KiteloopControlServerTokenCreationTests.swift; sourceTree = "<group>"; };
+		A3D1C7E05B2F4896E1AC7D11 /* KiteloopControlServerKeychainWaitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KiteloopControlServerKeychainWaitTests.swift; sourceTree = "<group>"; };
 		6DBB217E9E551DF1E9B713A1 /* WebPreviewTargetBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPreviewTargetBridgeTests.swift; sourceTree = "<group>"; };
 		6ED05827AE77CFBFD4526431 /* ActivityFeedViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityFeedViewModel.swift; sourceTree = "<group>"; };
 		6EEC550F2274F735EA6AA07C /* ProjectInspection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectInspection.swift; sourceTree = "<group>"; };
@@ -2383,6 +2385,7 @@
 				EF05C08AC8068E9473124F74 /* KiteloopControlServerStrandedWorkTests.swift */,
 				C831EFDB78C1D0D42C39ACDB /* KiteloopControlServerTemplatesTests.swift */,
 				6DAE6A64DD2E67E186F6FF96 /* KiteloopControlServerTokenCreationTests.swift */,
+				A3D1C7E05B2F4896E1AC7D11 /* KiteloopControlServerKeychainWaitTests.swift */,
 				D54F3AB15781963104473AE5 /* KiteloopControlServerTokenRotationTests.swift */,
 			);
 			path = Control;
@@ -3421,6 +3424,7 @@
 				BB9E98AACFDEBE1FFEA6BEF9 /* KiteloopControlServerStrandedWorkTests.swift in Sources */,
 				C3D7D11A5BD918998B5B9F16 /* KiteloopControlServerTemplatesTests.swift in Sources */,
 				8A66B71CC09C61B2F4CDA165 /* KiteloopControlServerTokenCreationTests.swift in Sources */,
+				A3D1C7E05B2F4896E1AC7D10 /* KiteloopControlServerKeychainWaitTests.swift in Sources */,
 				D8B3D6A6D5518D687CA64ABE /* KiteloopControlServerTokenRotationTests.swift in Sources */,
 				52A92C90758C923BFB7AA96E /* KnowledgePathResolverTests.swift in Sources */,
 				BA9E6217C6D0EC798061A0F1 /* KnowledgeRecallServiceTests.swift in Sources */,

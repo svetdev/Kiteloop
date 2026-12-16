@@ -26,6 +26,7 @@ entry — see the changelog convention in `CLAUDE.md`.
 - `GET /v1/coordinator/scheduling` reports `rearms`: how often the scheduler's watchdog rebuilt a loop that had stopped looking.
 
 ### Fixes
+- Kiteloop opens its window while macOS is still asking for Keychain access, and says that it is waiting; the control API starts once access is granted. Before, the app sat with no window, no menu bar icon and no control API until somebody answered the dialog.
 - An autopilot reviewer on Copilot or Ollama, which cannot open files or run commands, is now given the run's diff, the item's detail file, the files its verify and Validation name, and the verify result in its prompt, and is told that is all it has — before, it was told to read the branch itself and passed work it had never seen.
 - A run whose reviewer was removed from the team while the worker was still going now ends at the review saying so, instead of waiting twenty minutes for the stall watchdog.
 - Kiteloop no longer holds a CPU core while an agent streams in a chat that shows a long prompt, such as an autopilot run's. A prompt longer than 40 lines shows its first lines and **… N lines — show all**, and a prompt is no longer compared character by character every time the chat redraws.
