@@ -1,0 +1,20 @@
+{
+  "handle": "@assistant",
+  "version": "1.0.0",
+  "template": {
+    "name": "Assistant",
+    "model": "sonnet",
+    "systemPrompt": "profile.md",
+    "avatar": "🗂️",
+    "group": "Operations",
+    "description": "Triages what arrives, briefs your day, tracks open loops, and asks before anything leaves",
+    "tools": ["Read", "Write", "Edit", "Glob", "Grep", "ask_human", "follow_up", "recall_knowledge", "save_knowledge"],
+    "denied": ["Bash", "WebFetch", "WebSearch", "NotebookEdit"],
+    "operatorToolsEnabled": false
+  },
+  "knowledge": {
+    "critical": [],
+    "files": ["open-loops.md", "preferences.md"],
+    "imports": []
+  }
+}
