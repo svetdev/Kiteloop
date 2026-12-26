@@ -6,6 +6,8 @@ import Foundation
 struct NoticesReply: Decodable {
     var notices: [NoticeInfo]?
     var waiting: Int?
+    /// How many notices nobody has opened; absent from a Mac that does not keep it.
+    var unread: Int?
 }
 
 struct NoticeInfo: Decodable, Identifiable, Hashable {
@@ -25,7 +27,10 @@ struct NoticeInfo: Decodable, Identifiable, Hashable {
     var awaitsAcknowledgement: Bool?
     var acknowledgedAt: String?
     var nextReminder: String?
+    /// When it was first opened on a device; nil for one nobody has opened.
+    var openedAt: String?
 
+    var isUnread: Bool { openedAt == nil }
     var isWaiting: Bool { awaitsAcknowledgement == true }
     var isAlarm: Bool { urgency == "alarm" }
 

@@ -255,14 +255,17 @@ extension RoutineRunner {
             return RoutineRehearsal(wouldSend: false, why: refusal.reason, armed: routine.armed,
                                     check: routine.precheck)
         case .success(let target):
-            let budget = budgetRefusal(for: routine, target: target)
+            // As a firing has it: a check sent as it is spends nothing.
+            let budget = routine.sendsCheck ? nil : budgetRefusal(for: routine, target: target)
             let check = await check(routine, in: target.folder)
-            let why = budget ?? check.nothingToDo
+            let quiet = routine.stillQuiet(at: clock(), runs: runs.filter { $0.routine == routine.id })
+            let why = budget ?? check.nothingToDo ?? quiet
             let note = routine.startsFresh ? reported(by: routine) : nil
             return RoutineRehearsal(
                 wouldSend: why == nil, why: why, armed: routine.armed, agentBusy: target.isBusy(),
                 check: routine.precheck, checkOutput: routine.precheck.map { _ in check.output },
-                text: text(for: routine, from: .person, check: check, note: note))
+                // A check sent as it is sends the agent nothing: `checkOutput` is the message.
+                text: routine.sendsCheck ? nil : text(for: routine, from: .person, check: check, note: note))
         }
     }
 }

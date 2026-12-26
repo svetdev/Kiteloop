@@ -9,6 +9,10 @@ struct SpendEndpoints {
     /// The rate-limit reading each open agent last reported — the headroom
     /// token-equivalent spend is drawn from.
     var readings: [AgentActivityEvent.RateLimitInfo] = []
+    /// What a person calls each agent and each routine, by id: a row grouped
+    /// by one is named beside its key.
+    var agentNames: [String: String] = [:]
+    var routineNames: [String: String] = [:]
 
     /// How many days the window covers when the caller doesn't say, and the
     /// most it will cover.
@@ -34,11 +38,28 @@ struct SpendEndpoints {
             "totalUSD": breakdown.totalUSD,
             // Copilot bridge turns: counted beside the dollars, never in them.
             "copilotRequests": breakdown.copilotRequests,
-            "rows": breakdown.rows.map {
-                ["key": $0.key, "costUSD": $0.costUSD, "count": $0.count, "copilotRequests": $0.copilotRequests]
+            "rows": breakdown.rows.map { row -> [String: Any] in
+                var out: [String: Any] = ["key": row.key, "costUSD": row.costUSD, "count": row.count,
+                                          "copilotRequests": row.copilotRequests]
+                if let name = name(of: row.key, by: grouping) { out["name"] = name }
+                return out
             }
         ])
     }
+
+    /// What a person calls the thing a row is grouped by: the agent's or the
+    /// routine's name, and for the turns no routine started, that. Nil for a
+    /// key that is already a name, and for an id nobody goes by any more.
+    func name(of key: String, by grouping: SpendBreakdown.Grouping) -> String? {
+        switch grouping {
+        case .agent: return agentNames[key]
+        case .routine: return key == SpendBreakdown.unknownKey ? Self.noRoutine : routineNames[key]
+        case .project, .model, .day: return nil
+        }
+    }
+
+    /// How the turns no routine started are named: chat, autopilot, Planner.
+    static let noRoutine = "Not started by a routine"
 
     /// What each routine's next run and each project's month will probably
     /// cost. `project` narrows the projections to one root path.

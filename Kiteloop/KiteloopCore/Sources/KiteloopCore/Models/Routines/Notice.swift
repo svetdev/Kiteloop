@@ -69,6 +69,9 @@ package struct Notice: Codable, Equatable, Sendable, Identifiable {
     package var sent: Int
     package var lastSentAt: Date?
     package var acknowledgedAt: Date?
+    /// When the person first opened it, on any device. Nil for one nobody
+    /// has opened — and for every notice kept before this was.
+    package var openedAt: Date?
 
     package init(id: String = UUID().uuidString, at: Date, title: String, text: String, source: String,
                  project: String? = nil, agent: String? = nil, routine: String? = nil, run: String? = nil,
@@ -133,6 +136,7 @@ package struct Notice: Codable, Equatable, Sendable, Identifiable {
         }
         if let remind { out["remind"] = remind.json }
         if let acknowledgedAt { out["acknowledgedAt"] = Self.stamp(acknowledgedAt) }
+        if let openedAt { out["openedAt"] = Self.stamp(openedAt) }
         if let reminderDue { out["nextReminder"] = Self.stamp(reminderDue) }
         return out
     }

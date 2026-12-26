@@ -53,11 +53,20 @@ package struct Routine: Codable, Equatable, Sendable, Identifiable {
     /// print the last time a turn started on it — a list of open pull
     /// requests that has not moved is nothing to say again.
     package var whenChanged: Bool?
+    /// What the person is sent. Nil — every routine saved before there was
+    /// a choice — is the agent's reply.
+    package var send: Send?
+    /// After a firing that said something: how many minutes its schedule and
+    /// its triggers say nothing more. Nil for no such stretch.
+    package var quietFor: Int?
 
     package init(id: String, name: String, project: String, agent: String, prompt: String,
                  trigger: Trigger, precheck: String? = nil, armed: Bool = false, armedAt: Date? = nil,
                  conversation: Conversation? = nil, budget: SpendBudget? = nil, notify: Notify? = nil,
-                 urgency: Notice.Urgency? = nil, remind: Notice.Remind? = nil, whenChanged: Bool? = nil) {
+                 urgency: Notice.Urgency? = nil, remind: Notice.Remind? = nil, whenChanged: Bool? = nil,
+                 send: Send? = nil, quietFor: Int? = nil) {
+        self.send = send
+        self.quietFor = quietFor
         self.urgency = urgency
         self.remind = remind
         self.whenChanged = whenChanged
@@ -86,6 +95,18 @@ package struct Routine: Codable, Equatable, Sendable, Identifiable {
         /// (`RoutineDigest`) and not announced by itself.
         case digest
     }
+
+    /// What a routine sends the person.
+    package enum Send: String, Codable, Sendable, CaseIterable {
+        /// What the agent replies to the prompt.
+        case agent
+        /// What the check printed, as it printed it, with no turn: the agent
+        /// reads it when the person next writes to it.
+        case check
+    }
+
+    /// Whether what its check prints is what the person is sent.
+    package var sendsCheck: Bool { send == .check }
 
     /// Whether its agent is told how to say there is nothing to report.
     package var maySayNothing: Bool { notify == .quiet || notify == .digest }
@@ -177,6 +198,8 @@ package struct Routine: Codable, Equatable, Sendable, Identifiable {
         out["urgency"] = (urgency ?? .normal).rawValue
         if let remind { out["remind"] = remind.json }
         if whenChanged == true { out["whenChanged"] = true }
+        if sendsCheck { out["send"] = Send.check.rawValue }
+        if let quietFor { out["quietFor"] = quietFor }
         return out
     }
 }
@@ -242,6 +265,13 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
     /// What the routine's check printed for a turn that started, as a digest
     /// (`Notice.digest`): what `whenChanged` compares the next check with.
     package var checked: String?
+    /// True for a firing that sent the person what the check printed, with
+    /// no turn of the agent's.
+    package var direct: Bool?
+
+    /// Whether the firing said something to the person: a turn that began
+    /// and did not say it had nothing, or a check sent as it was.
+    package var spoke: Bool { outcome == .started && quiet != true }
 
     package enum Outcome: String, Codable, Sendable {
         /// The turn began; `finishedAt` says when it ended.
@@ -302,6 +332,7 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
         if let digestedAt { out["digestedAt"] = stamp.string(from: digestedAt) }
         if let followUp { out["followUp"] = followUp }
         if let deliveries { out["deliveries"] = deliveries }
+        if direct == true { out["direct"] = true }
         return out
     }
 }

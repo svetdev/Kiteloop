@@ -120,6 +120,8 @@ extension Routine {
         let budget = parseBudget(json["budget"], existing: existing)
         let notify = parseNotify(json["notify"], existing: existing)
         let urgency = parseUrgency(json["urgency"], existing: existing)
+        let send = parseSend(json["send"], existing: existing)
+        let quietFor = parseQuietFor(json, existing: existing)
         let routine = Routine(
             id: id,
             name: json["name"] as? String ?? existing?.name ?? id,
@@ -140,9 +142,12 @@ extension Routine {
             notify: notify.value,
             urgency: urgency.value,
             remind: json.keys.contains("remind") ? Notice.Remind.parse(json["remind"]) : existing?.remind,
-            whenChanged: json["whenChanged"] as? Bool ?? existing?.whenChanged
+            whenChanged: json["whenChanged"] as? Bool ?? existing?.whenChanged,
+            send: send.value,
+            quietFor: quietFor.value
         )
         let problems = routine.problems + conversation.problems + budget.problems + notify.problems + urgency.problems
+            + send.problems + quietFor.problems
         return problems.isEmpty ? .success(routine) : .failure(Refusal(problems: problems))
     }
 
@@ -168,6 +173,35 @@ extension Routine {
         guard let value else { return (existing?.urgency, []) }
         if let level = (value as? String).flatMap(Notice.Urgency.init(rawValue:)) { return (level, []) }
         return (nil, ["\"urgency\" is one of " + Notice.Urgency.allCases.map(\.rawValue).joined(separator: ", ")])
+    }
+
+    /// The `send` a body gives: absent keeps `existing`'s, and a value that
+    /// is neither choice is a problem.
+    private static func parseSend(_ value: Any?, existing: Routine?) -> (value: Send?, problems: [String]) {
+        guard let value else { return (existing?.send, []) }
+        if let send = (value as? String).flatMap(Send.init(rawValue:)) { return (send, []) }
+        return (existing?.send, ["\"send\" is \"agent\" or \"check\""])
+    }
+
+    /// The `quietFor` a body gives: absent keeps `existing`'s, `null` clears
+    /// it, and anything but a number of minutes is a problem.
+    private static func parseQuietFor(_ json: [String: Any], existing: Routine?) -> (value: Int?, problems: [String]) {
+        guard let value = json["quietFor"] else { return (existing?.quietFor, []) }
+        if value is NSNull { return (nil, []) }
+        if let minutes = value as? Int, !(value is Bool) { return (minutes, []) }
+        return (existing?.quietFor, [quietForProblem])
+    }
+
+    static let quietForProblem = "\"quietFor\" is a number of minutes, 1 or more"
+
+    /// Why a firing at `now` says nothing: the routine said something less
+    /// than its `quietFor` minutes ago, as `runs` — its own, oldest first —
+    /// have it. Nil with no such stretch, or outside it.
+    package func stillQuiet(at now: Date, runs: [RoutineRun]) -> String? {
+        guard let quietFor, let last = runs.last(where: { $0.routine == id && $0.spoke }) else { return nil }
+        let minutes = Int(now.timeIntervalSince(last.at) / 60)
+        guard minutes < quietFor else { return nil }
+        return "it said something \(minutes) min ago, inside its quiet \(quietFor) min"
     }
 
     /// The `budget` a body gives: absent keeps `existing`'s, `null` clears it,
@@ -208,6 +242,8 @@ extension Routine {
         var found = remind?.problems ?? []
         if remind != nil, urgency != .alarm { found.append("\"remind\" goes with \"urgency\": \"alarm\"") }
         if whenChanged == true, precheck == nil { found.append("\"whenChanged\" compares what \"precheck\" prints, and there is none") }
+        if sendsCheck, precheck == nil { found.append("\"send\": \"check\" sends what \"precheck\" prints, and there is none") }
+        if let quietFor, quietFor < 1 { found.append(Self.quietForProblem) }
         return found
     }
 

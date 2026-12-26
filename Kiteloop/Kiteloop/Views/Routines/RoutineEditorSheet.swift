@@ -166,6 +166,19 @@ struct RoutineEditorFields: View {
                 .disabled(draft.precheck.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .help("Skips the run when the command prints what it printed the last time a run started — a list of open pull requests that has not moved.")
                 .accessibilityIdentifier("routine-editor-when-changed")
+            Toggle("Send what it prints as the message, without waking the agent", isOn: $draft.sendsCheck)
+                .disabled(draft.precheck.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .help("You are sent the command's output as it is, at no model cost. The agent reads it when you next write to it.")
+                .accessibilityIdentifier("routine-editor-sends-check")
+            HStack(spacing: KiteloopTokens.Spacing.md) {
+                Text("After it says something, stay quiet for")
+                TextField("0", text: $draft.quietFor)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 56)
+                    .accessibilityIdentifier("routine-editor-quiet-for")
+                Text("min")
+            }
+            .help("Scheduled and triggered runs inside that time are skipped. Run now is not. Leave empty for none.")
         }
     }
 

@@ -25,6 +25,37 @@ final class NoticeTests: XCTestCase {
 
     // MARK: - The inbox
 
+    func testANoticeIsUnreadUntilTheMacSaysWhenItWasOpened() throws {
+        let reply = try notices("""
+        {"waiting": 0, "unread": 1, "notices": [
+          {"id": "new", "title": "Humidity", "text": "78%", "source": "routine"},
+          {"id": "seen", "title": "Door", "text": "", "source": "house", "openedAt": "2026-12-26T08:00:00Z"}
+        ]}
+        """)
+        let all = try XCTUnwrap(reply.notices)
+
+        XCTAssertEqual(reply.unread, 1)
+        XCTAssertTrue(all[0].isUnread)
+        XCTAssertFalse(all[1].isUnread)
+    }
+
+    @MainActor
+    func testANoticeAlreadyOpenedIsNotReportedAgain() async throws {
+        let model = NoticesViewModel()
+        model.notices = try XCTUnwrap(notices("""
+        {"notices": [{"id": "seen", "title": "Door", "openedAt": "2026-12-26T08:00:00Z"},
+                     {"id": "new", "title": "Humidity"}]}
+        """).notices)
+        // Nothing listens at this address: a call would only fail, and the row is marked read first.
+        let client = ControlClient(baseURL: "http://127.0.0.1:9", token: "t")
+
+        await model.markOpened(client, "seen")
+        await model.markOpened(client, "new")
+
+        XCTAssertEqual(model.notice("seen")?.openedAt, "2026-12-26T08:00:00Z", "left as the Mac had it")
+        XCTAssertEqual(model.notice("new")?.isUnread, false, "shown as read at once")
+    }
+
     func testANoticeSaysWhoSaidItAndAnAlarmWhereItStands() throws {
         let reply = try notices(listing)
         let all = try XCTUnwrap(reply.notices)

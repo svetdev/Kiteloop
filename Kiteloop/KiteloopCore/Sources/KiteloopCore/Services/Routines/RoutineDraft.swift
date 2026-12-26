@@ -76,6 +76,10 @@ package struct RoutineDraft: Equatable, Sendable {
     package var remindTimes = 3
     /// Whether it sends only when its check prints something new.
     package var whenChanged = false
+    /// Whether what the check prints is sent as it is, with no turn.
+    package var sendsCheck = false
+    /// Minutes of quiet after it says something, as typed; empty for none.
+    package var quietFor = ""
     /// Whether the routine has a budget of its own.
     package var limitsSpend = false
     /// The budget's ceiling in dollars, as typed.
@@ -114,6 +118,8 @@ package struct RoutineDraft: Equatable, Sendable {
         notify = routine.notify ?? .each
         urgency = routine.urgency ?? .normal
         whenChanged = routine.whenChanged ?? false
+        sendsCheck = routine.sendsCheck
+        quietFor = routine.quietFor.map(String.init) ?? ""
         if let remind = routine.remind {
             reminds = true
             remindEvery = remind.every
@@ -248,7 +254,16 @@ package struct RoutineDraft: Equatable, Sendable {
             notify: notify == (existing?.notify ?? .each) ? existing?.notify : notify,
             urgency: urgency == (existing?.urgency ?? .normal) ? existing?.urgency : urgency,
             remind: remind,
-            whenChanged: whenChanged && !check.isEmpty ? true : nil)
+            whenChanged: whenChanged && !check.isEmpty ? true : nil,
+            send: send(existing: existing),
+            quietFor: Int(quietFor.trimmingCharacters(in: .whitespacesAndNewlines)))
+    }
+
+    /// What the routine sends: the check, when it has one and asks for it.
+    /// `agent` written out stays written out; nil already means it.
+    private func send(existing: Routine?) -> Routine.Send? {
+        if sendsCheck, !precheck.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .check }
+        return existing?.send == .agent ? .agent : nil
     }
 
     /// An id for a routine called `name` that none of `taken` has: the name in

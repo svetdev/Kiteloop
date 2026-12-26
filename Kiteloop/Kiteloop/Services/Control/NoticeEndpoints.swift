@@ -20,6 +20,9 @@ struct NoticeEndpoints {
         case .acknowledgeNotice(let id):
             guard let notice = center.acknowledge(id) else { return .error("No notice \(id)", status: 404) }
             return .json(notice.json)
+        case .openNotice(let id):
+            guard let notice = center.open(id) else { return .error("No notice \(id)", status: 404) }
+            return .json(notice.json)
         }
     }
 
@@ -49,7 +52,8 @@ struct NoticeEndpoints {
 
     private func list(_ query: [String: String]) -> HTTPServer.Response {
         let limit = query["limit"].flatMap(Int.init).map { max(1, $0) } ?? Self.defaultLimit
-        let notices = center.recent(limit: limit, waitingOnly: query["waiting"] == "true")
-        return .json(["notices": notices.map(\.json), "waiting": center.waitingCount])
+        let notices = center.recent(limit: limit, waitingOnly: query["waiting"] == "true",
+                                    unreadOnly: query["unread"] == "true")
+        return .json(["notices": notices.map(\.json), "waiting": center.waitingCount, "unread": center.unreadCount])
     }
 }

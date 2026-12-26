@@ -761,3 +761,10 @@ Entry format:
 **Why:** The three built-in replies ("Continue", "Yes, go ahead", "Run the tests") were written for a coding agent and sat under every chat, including one that reports a room's humidity. A reply worth a tap depends on what was just said, and the session already predicts it.
 **Evidence:** `PromptSuggestionTests`, `AgentChatStreamTests.testTheStateGoesOutAgainWithTheSuggestedReplyAndAgainWhenItPasses`; a two-turn trial against Claude Code 2.1.358 returned "Yes, move it to 70%" after the second turn and nothing after the first.
 **Status:** holds
+
+## [2026-12-26] A routine can speak without its agent, and keep quiet after it has
+**Kind:** decision
+**What:** A routine with a check may send what the check printed as the message itself (`send: check`): no turn starts, nothing is spent and no budget has a say. What was sent stands in the agent's chat and is given to the agent under the next message anyone sends it. Separately, `quietFor` skips a routine's scheduled and triggered firings for that many minutes after one that said something; Run now is not held. Neither has a default: a routine says both or has neither.
+**Why:** Two days of use: a one-sentence alert cost a full agent turn each time, and a reading that hovered around its limit produced three messages for one condition. The check already knew what to say, and the fix for the repeats had to be written into one project's own script, where the next monitor would not find it.
+**Evidence:** `RoutineRunnerDirectTests`, `RoutineDirectTests`; the routines' ledger for the two days before, where each alert of one routine cost about half a dollar in token-equivalents.
+**Status:** holds

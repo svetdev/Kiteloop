@@ -83,6 +83,17 @@ final class NoticeCenter {
         return notice
     }
 
+    /// The person opened it: the first time is written down. Nil for no such
+    /// notice; one already opened is answered as it stands. An alarm is not
+    /// acknowledged by being opened.
+    func open(_ id: String) -> Notice? {
+        guard var notice = log.notice(id, now: now()) else { return nil }
+        guard notice.openedAt == nil else { return notice }
+        notice.openedAt = now()
+        keep(notice)
+        return notice
+    }
+
     private func keep(_ notice: Notice) {
         log.append(notice)
         revision += 1
@@ -112,10 +123,13 @@ final class NoticeCenter {
     }
 
     /// The notices kept, newest first.
-    func recent(limit: Int, waitingOnly: Bool = false) -> [Notice] {
+    func recent(limit: Int, waitingOnly: Bool = false, unreadOnly: Bool = false) -> [Notice] {
         let all = log.all(now: now()).reversed()
-        return Array((waitingOnly ? all.filter(\.awaitsAcknowledgement) : Array(all)).prefix(limit))
+        return Array(all.filter { (!waitingOnly || $0.awaitsAcknowledgement) && (!unreadOnly || $0.openedAt == nil) }
+            .prefix(limit))
     }
+
+    var unreadCount: Int { log.all(now: now()).filter { $0.openedAt == nil }.count }
 
     var waitingCount: Int { log.all(now: now()).filter(\.awaitsAcknowledgement).count }
 

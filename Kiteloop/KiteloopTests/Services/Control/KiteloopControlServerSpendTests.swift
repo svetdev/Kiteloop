@@ -62,6 +62,22 @@ final class KiteloopControlServerSpendTests: XCTestCase {
         XCTAssertEqual(copilot["costUSD"] as? Double, 0)
     }
 
+    func testRowsByAgentAndByRoutineCarryTheNameAPersonCallsThem() async throws {
+        ledger.append(SpendRow(at: Date(), source: .routine, project: "/p/a", agent: "A1", routine: "air", costUSD: 2, basis: .usd))
+        ledger.append(SpendRow(at: Date(), source: .chat, project: "/p/a", agent: "gone", costUSD: 1, basis: .usd))
+        let endpoints = SpendEndpoints(ledger: ledger, agentNames: ["A1": "House"], routineNames: ["air": "House air"])
+
+        let agents = await endpoints.answer(["by": "agent", "days": "1"])
+        let routines = await endpoints.answer(["by": "routine", "days": "1"])
+        let byAgent = try XCTUnwrap(json(agents)["rows"] as? [[String: Any]])
+        let byRoutine = try XCTUnwrap(json(routines)["rows"] as? [[String: Any]])
+
+        XCTAssertEqual(byAgent.map { $0["key"] as? String }, ["A1", "gone"])
+        XCTAssertEqual(byAgent.map { $0["name"] as? String }, ["House", nil], "an id nobody goes by has no name")
+        XCTAssertEqual(byRoutine.map { $0["key"] as? String }, ["air", "unknown"])
+        XCTAssertEqual(byRoutine.map { $0["name"] as? String }, ["House air", "Not started by a routine"])
+    }
+
     func testAGroupingNobodyKnowsIs400() async {
         let unknown = await get(["by": "bogus"])
         let missing = await get([:])

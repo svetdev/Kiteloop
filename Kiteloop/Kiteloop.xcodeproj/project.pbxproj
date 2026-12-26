@@ -738,6 +738,7 @@
 		7C2B22C2AC4CE60A415BBB28 /* WorktreesSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34BA4BECF5E8260A7598091 /* WorktreesSheet.swift */; };
 		E355C30FF554BDAFF4FE6C06 /* WorktreesSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F217AE380052AF384AD7BCC /* WorktreesSheetTests.swift */; };
 		4285D12B5E484DC446B1E529 /* RescueRunInitialStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47EDFBA4D49A2F25C59A46D3 /* RescueRunInitialStateTests.swift */; };
+		AADA0EEE9823B413E737FF8E /* RoutineRunnerDirectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA8D530E04AB7263ECD0D772 /* RoutineRunnerDirectTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1491,6 +1492,7 @@
 		B34BA4BECF5E8260A7598091 /* WorktreesSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorktreesSheet.swift; sourceTree = "<group>"; };
 		0F217AE380052AF384AD7BCC /* WorktreesSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorktreesSheetTests.swift; sourceTree = "<group>"; };
 		47EDFBA4D49A2F25C59A46D3 /* RescueRunInitialStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RescueRunInitialStateTests.swift; sourceTree = "<group>"; };
+		CA8D530E04AB7263ECD0D772 /* RoutineRunnerDirectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineRunnerDirectTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2765,6 +2767,7 @@
 		7C5206F7440E16367F8A15A7 /* Routines */ = {
 			isa = PBXGroup;
 			children = (
+				CA8D530E04AB7263ECD0D772 /* RoutineRunnerDirectTests.swift */,
 				3429277E5093EFCC5AEAB458 /* RoutineRunnerTests.swift */,
 				FC6139A376834FAF87A01420 /* RoutineRunnerChangeTests.swift */,
 			);
@@ -3242,6 +3245,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AADA0EEE9823B413E737FF8E /* RoutineRunnerDirectTests.swift in Sources */,
 				4285D12B5E484DC446B1E529 /* RescueRunInitialStateTests.swift in Sources */,
 				E355C30FF554BDAFF4FE6C06 /* WorktreesSheetTests.swift in Sources */,
 				42DEBDC7CEC43FB5EEAE33B8 /* KiteloopControlServerWorktreesTests.swift in Sources */,
@@ -3724,7 +3728,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.7.4;
+				MARKETING_VERSION = 0.7.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "ai.kasatkin.kiteloop$(KITELOOP_QA_SUFFIX)";
 				SDKROOT = macosx;
 			};
@@ -3860,7 +3864,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.7.4;
+				MARKETING_VERSION = 0.7.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "ai.kasatkin.kiteloop$(KITELOOP_QA_SUFFIX)";
 				SDKROOT = macosx;
 			};

@@ -91,6 +91,7 @@ class ChatViewModel {
             if isStreaming && !oldValue {
                 costAtTurnStartUSD = costUSD
                 queuedTurn.began()
+                orchestrator.workSinceQuiet.turnBegan(byRoutine: routineTurnInFlight != nil)
             }
             if !isStreaming && oldValue {
                 queuedTurn.ended()
@@ -569,6 +570,14 @@ class ChatViewModel {
     /// message lives here rather than sixty times over.
     private func postSystem(_ text: String) {
         messages.append(Message(id: UUID(), timestamp: .now, sender: .system, content: .text(text)))
+    }
+
+    /// Keeps what a routine sent the person from its check, with no turn:
+    /// shown in the chat, and given to the agent under the next message
+    /// anyone sends it (`RoutineDirect`).
+    func takeRoutineNote(_ output: String, routine: String) {
+        messages.append(RoutineDirect.message(output, routine: routine, at: .now))
+        saveMessages()
     }
 
     private func postSystemError(_ text: String) {
@@ -1349,6 +1358,7 @@ class ChatViewModel {
         await beginTranscriptTurn()
 
         var messageToSend = await expandSkillInvocation(in: text)
+        if let notes = RoutineDirect.takeNotes(in: &messages) { messageToSend = "\(notes)\n\n\(messageToSend)" }
         let teamContext = buildTeamContext()
         if !teamContext.isEmpty {
             messageToSend = "\(teamContext)\n\n\(messageToSend)"

@@ -18,6 +18,10 @@ package struct Message: Identifiable, Codable {
     /// the routine's and not as something the person typed. Nil on every
     /// other message, and on a chat saved before this was kept.
     package var routine: String? = nil
+    /// True on what a routine sent the person from its check with no turn,
+    /// until the agent has been given it (`RoutineDirect`). Nil on every
+    /// other message.
+    package var awaitsAgent: Bool? = nil
 
     package enum Sender: Codable, Equatable {
         case human

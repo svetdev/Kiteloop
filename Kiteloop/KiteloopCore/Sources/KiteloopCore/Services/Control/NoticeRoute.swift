@@ -8,6 +8,7 @@ package enum NoticeRoute: Equatable, Sendable {
     case notify
     case listNotices
     case acknowledgeNotice(id: String)
+    case openNotice(id: String)
 
     /// Reading is `read`; raising a notice and acknowledging one is `operate`.
     package var scope: ControlScope {
@@ -15,10 +16,13 @@ package enum NoticeRoute: Equatable, Sendable {
     }
 
     /// An alarm waits for the person: an agent that could acknowledge one
-    /// would be silencing it for them.
+    /// would be silencing it for them. Whether they opened a notice is
+    /// theirs to say too: an agent that could would mark unread things read.
     package var answersForThePerson: Bool {
-        if case .acknowledgeNotice = self { return true }
-        return false
+        switch self {
+        case .acknowledgeNotice, .openNotice: return true
+        case .notify, .listNotices: return false
+        }
     }
 }
 
@@ -29,6 +33,7 @@ extension ControlAPISpec {
         case .notify: return notifyDetail()
         case .listNotices: return listNoticesDetail()
         case .acknowledgeNotice: return acknowledgeNoticeDetail()
+        case .openNotice: return openNoticeDetail()
         }
     }
 
@@ -59,6 +64,8 @@ extension ControlAPISpec {
             "sent": described(integer, "How many times it has been pushed, the first included."),
             "awaitsAcknowledgement": described(bool, "True for an alarm nobody has acknowledged."),
             "acknowledgedAt": nullable(["type": "string", "format": "date-time"]),
+            "openedAt": described(nullable(["type": "string", "format": "date-time"]),
+                                  "When the person first opened it on a device; absent for one nobody has opened."),
             "nextReminder": nullable(["type": "string", "format": "date-time"])
         ], required: ["id", "at", "title", "text", "source", "urgency", "sent", "awaitsAcknowledgement"])
     }
@@ -99,12 +106,15 @@ extension ControlAPISpec {
             query: [QueryParameter(name: "limit", required: false, schema: integer,
                                    description: "How many to return, newest first. Defaults to 50."),
                     QueryParameter(name: "waiting", required: false, schema: bool,
-                                   description: "true returns only alarms nobody has acknowledged.")],
+                                   description: "true returns only alarms nobody has acknowledged."),
+                    QueryParameter(name: "unread", required: false, schema: bool,
+                                   description: "true returns only notices nobody has opened.")],
             responses: [
                 Status(code: 200, description: "The notices.", schema: object([
                     "notices": array(of: noticeSchema),
-                    "waiting": described(integer, "How many alarms nobody has acknowledged.")
-                ], required: ["notices", "waiting"]))
+                    "waiting": described(integer, "How many alarms nobody has acknowledged."),
+                    "unread": described(integer, "How many notices nobody has opened.")
+                ], required: ["notices", "waiting", "unread"]))
             ])
     }
 
@@ -119,6 +129,21 @@ extension ControlAPISpec {
             """,
             responses: [
                 Status(code: 200, description: "Acknowledged, or already was.", schema: noticeSchema),
+                errorStatus(404, "No such notice.")
+            ])
+    }
+
+    private static func openNoticeDetail() -> Detail {
+        Detail(
+            id: "openNotice",
+            summary: "Say a notice has been opened",
+            description: """
+            Records when the person first opened a notice, so a list can show what is unread. \
+            It acknowledges nothing: an alarm keeps waiting. A human gate: the operator token \
+            is refused, since an agent that could would mark unread things read.
+            """,
+            responses: [
+                Status(code: 200, description: "Opened, or already was.", schema: noticeSchema),
                 errorStatus(404, "No such notice.")
             ])
     }

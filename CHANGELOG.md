@@ -6,6 +6,17 @@ The version here is the app's `MARKETING_VERSION` (what `/health` reports and
 what the About panel shows). Every build that ships a behavioural change gets an
 entry — see the changelog convention in `CLAUDE.md`.
 
+## 0.7.5 — unreleased
+
+### Added
+- A routine with a check can send you what the check printed as the message itself, without waking its agent (`"send": "check"`, or **Send what it prints as the message** in the routine editor). It costs nothing, and the agent reads what you were sent when you next write to it.
+- A routine can stay quiet for a while after it says something (`"quietFor": 120`, or **stay quiet for** in the routine editor), so a condition that hovers around its limit is one message and not several. Run now is not held.
+- The phone's Inbox marks what you have not opened yet, and `GET /v1/notices` says when each notice was opened and how many are unread.
+
+### Fixes
+- A routine in a project that is not the tab in front no longer sends a second "Agents finished" notification beside its own message.
+- The spend report by agent names each agent beside its id, and by routine names each routine and calls the turns no routine started "Not started by a routine" where it said only "unknown".
+
 ## 0.7.4 — 2026-12-25
 
 ### Added

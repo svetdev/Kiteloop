@@ -112,6 +112,13 @@ final class PushRegistration: NSObject, UNUserNotificationCenterDelegate {
         return (try? await client.post("/v1/notices/\(notice)/acknowledge", [:])) != nil
     }
 
+    /// Tells the Mac a notice has been opened, so its Inbox row reads as
+    /// read on every device. A Mac that cannot be told leaves it unread.
+    nonisolated static func opened(_ notice: String, client: ControlClient?) async {
+        guard let client else { return }
+        _ = try? await client.post("/v1/notices/\(notice)/opened", [:])
+    }
+
     /// What a response to a notification asks for: the Acknowledge button
     /// says the alarm has been seen, and anything else opens what it is about.
     nonisolated static func asksToAcknowledge(action: String, route: PushRoute?) -> String? {
@@ -167,6 +174,8 @@ final class PushRegistration: NSObject, UNUserNotificationCenterDelegate {
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         let route = Self.route(for: response.notification.request.content)
         guard let notice = Self.asksToAcknowledge(action: response.actionIdentifier, route: route) else {
+            // A tap opens what the notification is about, wherever that is.
+            if let tapped = route?.notice { Task { await Self.opened(tapped, client: Self.currentClient()) } }
             return took(route, then: completionHandler)
         }
         Task {

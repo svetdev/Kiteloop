@@ -554,6 +554,7 @@ package enum ControlRouter {
         Row("POST", "/v1/notify")                       { _ in .notices(.notify) },
         Row("GET",  "/v1/notices")                      { _ in .notices(.listNotices) },
         Row("POST", "/v1/notices/:id/acknowledge")      { .notices(.acknowledgeNotice(id: $0[0])) },
+        Row("POST", "/v1/notices/:id/opened")           { .notices(.openNotice(id: $0[0])) },
         Row("GET",  "/v1/todos")                        { _ in .todos(.listTodos) },
         Row("POST", "/v1/todos")                        { _ in .todos(.addTodo) },
         Row("POST", "/v1/todos/:id/done")               { .todos(.todoDone(id: $0[0])) },

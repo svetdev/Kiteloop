@@ -79,6 +79,9 @@ its scope, get **403** before the handler runs:
 - Acknowledging an alarm:
   [`POST /v1/notices/{id}/acknowledge`](#post-v1noticesidacknowledge) — an agent
   that could would be silencing the alarm for you.
+- Saying you opened a notice:
+  [`POST /v1/notices/{id}/opened`](#post-v1noticesidopened) — an agent that
+  could would mark unread things read.
 - Changing an agent's permission mode, which decides whether it asks at all:
   [`POST /v1/agents/mode`](#post-v1agentsmode), and
   [`POST /v1/agents/message`](#post-v1agentsmessage) when the message is
@@ -368,8 +371,9 @@ Status codes used: 200, 201, 202, 400, 401, 403, 404, 409, 413, 422, 500, 503.
 | POST | `/v1/jobs/start` | Start a ready job item now — a [human gate](#human-gates) |
 | POST | `/v1/jobs/cancel` | Stop a running job: SIGTERM to its process group, SIGKILL ten seconds later |
 | POST | `/v1/notify` | Tell the person something now — a Mac banner and a push to every paired phone — with no agent's turn |
-| GET | `/v1/notices?limit=&waiting=` | What the person was told, newest first: routines' firings and what `/v1/notify` raised, and how many alarms wait |
+| GET | `/v1/notices?limit=&waiting=&unread=` | What the person was told, newest first: routines' firings and what `/v1/notify` raised, how many alarms wait and how many notices are unread |
 | POST | `/v1/notices/{id}/acknowledge` | Say an alarm has been seen, which stops its reminders — a [human gate](#human-gates) |
+| POST | `/v1/notices/{id}/opened` | Say a notice has been opened, so a list can show what is unread — a [human gate](#human-gates) |
 | GET | `/v1/todos?project=&all=` | The person's own to-dos in a project: the open ones, the due first |
 | POST | `/v1/todos` | Add something for the person to do — once, by a date, or every time a day comes round |
 | POST | `/v1/todos/{id}/done` | Mark a to-do done |
@@ -2695,6 +2699,12 @@ curl -s -H "$H" "$B/spend?by=project&days=1"
 }
 ```
 
+Grouped by `agent` or by `routine`, a row's `key` is the id and `name` is what
+you call it — the agent's name in a project that is open, the routine's name.
+The turns no routine started — chat, autopilot, Planner — are one row by
+`routine`, with the key `unknown` and the name "Not started by a routine". An
+id nobody goes by any more has no `name`.
+
 | Field | Meaning |
 |---|---|
 | `from`, `to` | The window, ISO 8601: local midnight `days − 1` days ago, through now |
@@ -4769,8 +4779,9 @@ is pushed while the Mac itself is off or asleep — the call is made to this Mac
 What you were told, newest first — a routine's firing (`routine`, `run`) and
 what `/v1/notify` raised — each with what became of its push. `waiting` counts
 the alarms nobody has acknowledged; `?waiting=true` returns only those, and
-`?limit=` (default 50) bounds the list. Notices are kept as long as the
-routines' ledger keeps runs.
+`?limit=` (default 50) bounds the list. `unread` counts the notices nobody has
+opened — one carries `openedAt` once someone has — and `?unread=true` returns
+only those. Notices are kept as long as the routines' ledger keeps runs.
 
 ```bash
 curl -s -H "$H" "$B/notices?waiting=true"
@@ -4786,6 +4797,18 @@ notification, from the Inbox, and from a routine run's sheet.
 
 ```bash
 curl -s -X POST -H "$H" $B/notices/<id>/acknowledge
+```
+
+### POST /v1/notices/{id}/opened
+
+Says a notice has been opened: `openedAt` is recorded the first time, and one
+already opened is answered as it stands; `404` for an id no notice has. It
+acknowledges nothing — an alarm opened still waits. A
+[human gate](#human-gates): the operator token is refused. The phone calls it
+when a notification is tapped and when a notice is opened in the Inbox.
+
+```bash
+curl -s -X POST -H "$H" $B/notices/<id>/opened
 ```
 
 ### GET /v1/todos
@@ -6974,6 +6997,8 @@ letters, digits and hyphens.
 | `conversation` | no | `continues` (the default, and what a routine saved without the field reads as) sends the prompt into the agent's open chat; `fresh` starts the agent a new chat before each run, opened with a line giving the last started run's time and the first line of its reply. An agent mid-turn gets the prompt in its running chat either way. Absent on a replace keeps the routine's choice; any other value is refused with 400. Every routine is returned with it |
 | `budget` | no | The routine's own ceiling: `{"ceilingUSD": 5, "period": "day"}`. `ceilingUSD` is required and above zero; `period` is `day` (the default) or `month`, the Mac's local calendar day or month; `warnAtFraction` is the share of the ceiling at which the budget counts as nearly spent, above 0 and at most 1 (0.8 when absent); `consequence` is `refuse`, which is also what an absent one reads as — `ask` and `pause` are not yet available for routines and are refused with 400. Once the routine's turns have cost `ceilingUSD` in the current day or month, as the spend ledger has them (`GET /v1/spend?by=routine`), a scheduled or webhook firing is recorded `refused` with a reason such as `routine budget $5.00 per day exhausted ($5.20 spent today)`; Run now is never refused. Absent on a replace keeps the routine's budget; `null` clears it. A routine is returned with `budget` only when it has one |
 | `notify` | no | When you hear of a run: `each` (the default), `quiet` or `digest` — see above. A replacement that does not say keeps what it had; any other value is a problem |
+| `send` | no | What you are sent: `agent` (the default), the agent's reply to the prompt; or `check`, what the `precheck` printed, as it printed it. A `check` firing starts no turn and costs nothing, so no budget refuses it; `notify` and `conversation` have no say in it. What was sent stands in the agent's chat, and the agent is given it under the next message anyone sends it — so a reply of yours finds it knowing what you read. `check` needs a `precheck`. A replacement that does not say keeps what it had |
+| `quietFor` | no | Minutes of quiet after a firing that said something — a turn that began, or a check sent as it was. A scheduled or triggered firing inside them is `skipped`, with a `reason` such as `it said something 20 min ago, inside its quiet 120 min`; Run now is not held. A firing skipped this way is not what `whenChanged` compares the next check with, so what is still true when the quiet ends is sent then. Absent on a replacement keeps what it had; `null` clears it |
 | `urgency` | no | How hard what it says tries to be seen: `normal` (the default), `time-sensitive` or `alarm` — as for [`POST /v1/notify`](#post-v1notify). A replacement that does not say keeps what it had |
 | `remind` | no | With `urgency: alarm`: `{"every": 2, "times": 5}`, how a firing nobody acknowledged is pushed again. Absent on a replacement keeps it; `null` clears it |
 | `whenChanged` | no | With a `precheck`: `true` sends only when the check prints something it did not print the last time a turn started on it — a list of open pull requests that has not moved is skipped, recorded as `its check printed what it printed last time` |
@@ -7034,7 +7059,8 @@ curl -s -X POST -H "$H" $B/routines/morning-brief/run
 What the routine would do if its trigger fired now. **Nothing is sent and no
 turn starts**: the routine's agent is looked for, its budgets are asked, and
 its check is run in the project's folder — so a check with side effects has
-them here too. No line is added to the ledger.
+them here too. No line is added to the ledger. A routine inside its `quietFor`
+would not send, and `why` says so.
 
 ```bash
 curl -s -X POST -H "$H" $B/routines/pr-watch/rehearse
@@ -7054,7 +7080,7 @@ curl -s -X POST -H "$H" $B/routines/pr-watch/rehearse
 | `armed` | Whether the routine is armed; an unarmed one that would otherwise send says so in `verdict` |
 | `agentBusy` | The agent is mid-turn, so the prompt would wait behind that turn |
 | `check`, `checkOutput` | The routine's check and what it printed; `checkOutput` is absent when the agent could not be reached, so the check was not run |
-| `text` | What the agent would be sent: the prompt, the check's output, the note a `fresh` chat opens with and the quiet instruction. Absent when the agent cannot be reached. A webhook's body, an event or a watched folder is not in it — a rehearsal has none |
+| `text` | What the agent would be sent: the prompt, the check's output, the note a `fresh` chat opens with and the quiet instruction. Absent when the agent cannot be reached, and for a routine whose `send` is `check`: the agent is sent nothing, and `checkOutput` is what you would read. A webhook's body, an event or a watched folder is not in it — a rehearsal has none |
 
 **Status:** 200 · 401 · 404 (no routine with this id) · 503
 
@@ -7192,6 +7218,8 @@ said it had nothing to report carries `quiet: true`; one whose reply is kept for
 `held: true`, and `digestedAt` once a digest has carried it. A run an event fired carries
 `event`, the event's kind — also when it was refused because a turn the routine started or led to raised the event. A run a
 watched folder fired carries `watch`, the folder as the trigger writes it, whatever its outcome.
+A firing that sent you what the check printed (`send: check`) is `started` with `direct: true`: `reply` and `fullReply` are
+the check's words, `finishedAt` is the moment it was sent, and there is no `costUSD`.
 
 ### POST /v1/hooks/{name}
 

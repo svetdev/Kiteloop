@@ -2006,6 +2006,25 @@ struct MainWindow: View {
         sessions.mapValues { $0.orchestrator.isStreaming }
     }
 
+    private func notifyAgentsFinished(inProject id: String) {
+        guard let name = openProjects.first(where: { $0.id == id })?.rootURL.lastPathComponent else { return }
+        // A run autopilot is driving finishes a turn every few minutes
+        // and each one landed its own row — 648 of them in one project
+        // by 2026-08-15. Those are readings of one thing ("this project
+        // is working, and has just stopped for a moment"), so they roll
+        // up: the newest resolves the one before it. A completion nobody
+        // is driving — a person asked an agent something — carries no
+        // key and stacks exactly as it always has.
+        sessions[id]?.orchestrator.notify(
+            agentID: "",
+            type: .complete,
+            title: "Agents finished in \(name)",
+            body: "A background project's agents completed their work.",
+            rollUpKey: runningProjects.contains(id)
+                ? NotificationItem.runFinishedRollUpKey(projectID: id) : nil
+        )
+    }
+
     private func checkForUnreadCompletions() {
         var nowStreaming = Set<String>()
         for (id, session) in sessions where session.orchestrator.isStreaming {
@@ -2013,25 +2032,12 @@ struct MainWindow: View {
         }
         activeOrchestratorTracker.agentsWorking = !nowStreaming.isEmpty
         let justFinished = previouslyStreaming.subtracting(nowStreaming)
-        for id in justFinished where id != activeProjectID {
+        for id in justFinished {
+            // A routine speaks for its own turn, or keeps quiet on purpose.
+            let onlyRoutines = sessions[id]?.orchestrator.workSinceQuiet.takeWasOnlyRoutines() ?? false
+            guard id != activeProjectID else { continue }
             unreadProjects.insert(id)
-            if let name = openProjects.first(where: { $0.id == id })?.rootURL.lastPathComponent {
-                // A run autopilot is driving finishes a turn every few minutes
-                // and each one landed its own row — 648 of them in one project
-                // by 2026-08-15. Those are readings of one thing ("this project
-                // is working, and has just stopped for a moment"), so they roll
-                // up: the newest resolves the one before it. A completion nobody
-                // is driving — a person asked an agent something — carries no
-                // key and stacks exactly as it always has.
-                sessions[id]?.orchestrator.notify(
-                    agentID: "",
-                    type: .complete,
-                    title: "Agents finished in \(name)",
-                    body: "A background project's agents completed their work.",
-                    rollUpKey: runningProjects.contains(id)
-                        ? NotificationItem.runFinishedRollUpKey(projectID: id) : nil
-                )
-            }
+            if !onlyRoutines { notifyAgentsFinished(inProject: id) }
         }
         previouslyStreaming = nowStreaming
         Task { await refreshNotificationCount() }

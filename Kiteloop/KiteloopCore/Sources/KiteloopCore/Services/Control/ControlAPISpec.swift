@@ -330,6 +330,8 @@ package enum ControlAPISpec {
             "notify": described(string, "When the person hears of a run: each (every finished run, the default), quiet (the agent is told how to say there is nothing to report, and a run that does is announced to nobody) or digest (as quiet, and what it does report waits for the daily digest). Kept as it was when a replacement does not say."),
             "urgency": noticeUrgency,
             "remind": noticeRemind,
+            "send": described(string, "What the person is sent: agent (the default), the agent's reply to the prompt; or check, what the precheck printed, as it printed it, with no turn and at no model cost — the agent reads it under the next message anyone sends it. check needs a precheck. Kept as it was when a replacement does not say."),
+            "quietFor": described(nullable(integer), "Minutes of quiet after a firing that said something: a scheduled or triggered firing inside them is skipped, and Run now is not. Absent on a replacement keeps what it had; null clears it."),
             "whenChanged": described(bool, "With a precheck: send only when it prints something it did not print the last time a turn started on it. Kept as it was when a replacement does not say."),
             "budget": described(nullable(routineBudget), "The routine's own ceiling. Once its turns have cost this much in the current day or month, a scheduled or webhook firing is refused; Run now is not. Absent on a replacement keeps the one it had; null clears it. Returned only for a routine that has one.")
         ]
@@ -355,7 +357,8 @@ package enum ControlAPISpec {
             "deliveries": described(integer, "How many webhook deliveries the run answers, when more than one waited for it."),
             "quiet": described(bool, "True for a turn whose agent said there was nothing to report; nobody was told of it."),
             "held": described(bool, "True for a turn whose reply is kept for the digest."),
-            "digestedAt": described(string, "When a digest carried a held reply, ISO 8601.")
+            "digestedAt": described(string, "When a digest carried a held reply, ISO 8601."),
+            "direct": described(bool, "True for a firing that sent the person what the check printed, with no turn: `reply` and `fullReply` are the check's words.")
         ], required: ["id", "routine", "at", "outcome"])
     }
 

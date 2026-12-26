@@ -123,6 +123,7 @@ final class ControlRouterTests: XCTestCase {
             ("POST", "/v1/notify",              .notices(.notify)),
             ("GET",  "/v1/notices",             .notices(.listNotices)),
             ("POST", "/v1/notices/n1/acknowledge", .notices(.acknowledgeNotice(id: "n1"))),
+            ("POST", "/v1/notices/n1/opened",   .notices(.openNotice(id: "n1"))),
             ("GET",  "/v1/todos",               .todos(.listTodos)),
             ("POST", "/v1/todos",               .todos(.addTodo)),
             ("POST", "/v1/todos/t1/done",       .todos(.todoDone(id: "t1"))),
@@ -365,6 +366,8 @@ final class ControlRouterTests: XCTestCase {
         XCTAssertEqual(ControlRoute.notices(.listNotices).scope, .read)
         XCTAssertEqual(ControlRoute.notices(.notify).scope, .operate)
         XCTAssertEqual(ControlRoute.notices(.acknowledgeNotice(id: "n")).scope, .operate)
+        XCTAssertTrue(ControlRoute.notices(.openNotice(id: "n")).isHumanGate,
+                      "an agent that could would mark unread things read")
         XCTAssertTrue(ControlRoute.notices(.acknowledgeNotice(id: "n")).isHumanGate,
                       "an agent that could acknowledge an alarm would be silencing it")
         XCTAssertFalse(ControlRoute.notices(.notify).isHumanGate)

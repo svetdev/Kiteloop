@@ -35,7 +35,13 @@ struct FleetEndpoints {
         if route == .spendForecast {
             return await SpendEndpoints(ledger: server.spendLedger).forecast(req.query)
         }
-        return await SpendEndpoints(ledger: server.spendLedger, readings: server.rateLimitReadings()).answer(req.query)
+        var agents: [String: String] = [:]
+        for entry in server.registry.openProjects {
+            for agent in entry.session.orchestrator.agents { agents[agent.id] = agent.name }
+        }
+        let routines = Dictionary((server.routines?.routines ?? []).map { ($0.id, $0.name) }) { first, _ in first }
+        return await SpendEndpoints(ledger: server.spendLedger, readings: server.rateLimitReadings(),
+                                    agentNames: agents, routineNames: routines).answer(req.query)
     }
 }
 

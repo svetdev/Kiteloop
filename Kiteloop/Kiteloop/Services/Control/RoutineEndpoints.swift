@@ -201,7 +201,8 @@ extension KiteloopControlServer {
             agentID: agent.id,
             whenQueuedTurnRuns: { chat.queuedTurnObserver = $0 },
             waitsOnPerson: { chat.waitingStatus != nil },
-            followUps: { chat.followUpSetter = $0 }
+            followUps: { chat.followUpSetter = $0 },
+            note: { chat.takeRoutineNote($0, routine: routine.name) }
         ))
     }
 

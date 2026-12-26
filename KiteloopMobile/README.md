@@ -76,8 +76,9 @@ new.
 | GET | `/v1/workspace/changes?project=` | Chat, Projects | What the agents have changed so far, before any gate |
 | GET | `/v1/workspace/file?project=&path=` | Chat, Projects | A file a tool line names, or a folder of the project, read-only |
 | GET | `/v1/preview/screenshot?project=` | Projects | The Mac's web preview, as a picture |
-| GET | `/v1/notices` | Inbox | What the Mac told you, newest first, and how many alarms wait |
+| GET | `/v1/notices` | Inbox | What the Mac told you, newest first, which of it you have not opened, and how many alarms wait |
 | POST | `/v1/notices/{id}/acknowledge` | Inbox, Waiting, Projects, a notification | Say an alarm has been seen: from its notification's button, the Inbox, its row in Waiting, or a routine run's sheet |
+| POST | `/v1/notices/{id}/opened` | Inbox, a notification | Say a notice has been opened: when its notification is tapped, or when it is opened in the Inbox |
 | POST | `/v1/todos/{id}/done` | Waiting | Mark one of your to-dos done, from its row |
 | POST | `/v1/devices/push` | (launch) | This phone's push token, so the Mac can tell it when something needs it |
 | POST | `/v1/devices/activity` | Chat | A turn's Live Activity token, so the Mac moves the lock screen on while the phone sleeps |

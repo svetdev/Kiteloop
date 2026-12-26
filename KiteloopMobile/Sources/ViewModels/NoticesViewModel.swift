@@ -36,6 +36,17 @@ final class NoticesViewModel {
         await refresh(client)
     }
 
+    /// Tells the Mac a notice has been opened, the first time it is, and
+    /// shows it as read at once. One the list does not have yet is told of
+    /// too: a notification is often tapped before the list has it.
+    func markOpened(_ client: ControlClient, _ id: String) async {
+        guard notice(id)?.isUnread != false else { return }
+        if let index = notices.firstIndex(where: { $0.id == id }) {
+            notices[index].openedAt = ISO8601DateFormatter().string(from: Date())
+        }
+        await PushRegistration.opened(id, client: client)
+    }
+
     /// Last in the type, as in `RoutinesViewModel`.
     private func listed(_ client: ControlClient) async throws -> NoticesReply {
         try await client.get("/v1/notices", as: NoticesReply.self)

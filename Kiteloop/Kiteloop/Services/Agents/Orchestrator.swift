@@ -43,6 +43,8 @@ class Orchestrator {
     var personStops = PersonStops()
     /// Settable beyond this file only for `beginUnpromptedTurn`.
     var isStreaming = false
+    /// What started the turns run since the project last went quiet.
+    @ObservationIgnored var workSinceQuiet = WorkSinceQuiet()
     /// The reply each agent's session predicts its person sends next, by
     /// agent id (`PromptSuggestion`): set after a turn, gone when the next
     /// begins or the agent's session changes.

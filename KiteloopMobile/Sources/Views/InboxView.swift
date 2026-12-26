@@ -55,7 +55,13 @@ struct NoticeRow: View {
             Image(systemName: Self.symbol(for: notice))
                 .foregroundStyle(notice.isWaiting ? .red : .secondary)
             VStack(alignment: .leading, spacing: 3) {
-                Text(notice.title ?? "Notice").font(.callout.weight(notice.isWaiting ? .semibold : .regular))
+                HStack(spacing: 6) {
+                    if notice.isUnread {
+                        Circle().fill(.blue).frame(width: 8, height: 8).accessibilityLabel("Unread")
+                    }
+                    Text(notice.title ?? "Notice")
+                        .font(.callout.weight(notice.isWaiting || notice.isUnread ? .semibold : .regular))
+                }
                 if !notice.firstLine.isEmpty {
                     Text(notice.firstLine).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
@@ -104,6 +110,7 @@ struct NoticeSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             // A notification is often tapped before the list has this notice.
             .task {
+                await model.markOpened(client, id)
                 while !Task.isCancelled, model.notice(id) == nil {
                     await model.refresh(client)
                     try? await Task.sleep(for: AgentsViewModel.fallbackInterval)

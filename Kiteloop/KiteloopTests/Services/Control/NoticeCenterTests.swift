@@ -136,6 +136,24 @@ final class NoticeCenterTests: XCTestCase {
         XCTAssertEqual((one.json["notices"] as? [[String: Any]])?.count, 1)
     }
 
+    func testOpeningANoticeIsWrittenDownOnceAndAcknowledgesNothing() async {
+        await center.raise(alarm())
+        await center.raise(Notice(id: "n2", at: now, title: "Second", text: "", source: "s"))
+
+        let opened = await answer(.openNotice(id: "leak"))
+        let again = await answer(.openNotice(id: "leak"))
+        let missing = await answer(.openNotice(id: "nope"))
+        let unread = await answer(.listNotices, query: ["unread": "true"])
+
+        XCTAssertEqual(opened.status, 200)
+        XCTAssertNotNil(opened.json["openedAt"])
+        XCTAssertEqual(again.json["openedAt"] as? String, opened.json["openedAt"] as? String)
+        XCTAssertEqual(opened.json["awaitsAcknowledgement"] as? Bool, true, "an alarm opened still waits")
+        XCTAssertEqual(missing.status, 404)
+        XCTAssertEqual((unread.json["notices"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, ["n2"])
+        XCTAssertEqual(unread.json["unread"] as? Int, 1)
+    }
+
     func testAcknowledgingOverTheAPIAnswersTheNoticeOr404() async {
         await center.raise(alarm())
 

@@ -32,6 +32,9 @@ struct RoutineAgent {
     /// of a routine's turn, and takes it back with nil. Nil for an agent that
     /// cannot set one.
     var followUps: (@MainActor ((@MainActor (String) -> String)?) -> Void)? = nil
+    /// Puts what the routine sent the person from its check into the agent's
+    /// chat, with no turn. Nil for an agent whose chat cannot take one.
+    var note: (@MainActor (String) -> Void)? = nil
 }
 
 /// How a routine's turn ended.
@@ -569,17 +572,8 @@ final class RoutineRunner {
         var run = RoutineRun(routine: routine.id, scheduledFor: source.scheduledFor, at: clock(), outcome: .refused,
                              hook: deliveries.first?.hook, event: source.event?.kind, watch: source.watch,
                              followUp: source.followUp?.note, deliveries: deliveries.count > 1 ? deliveries.count : nil)
-        if source.isAutonomous, let refusal = budgetRefusal(for: routine, target: target) {
-            record(run, refused: refusal)
-            return await notifyOfSchedule(.refused, of: run, from: source, routine: routine, target: target, text: refusal)
-        }
-
-        let check = source.runsCheck ? await check(routine, in: target.folder) : Check()
-        if source.isAutonomous, let nothing = check.nothingToDo {
-            run.outcome = .skipped
-            run.reason = nothing
-            return record(run)
-        }
+        guard let check = await clear(run, of: routine, from: source, target: target) else { return }
+        if routine.sendsCheck, source.runsCheck { return await sendCheck(check, as: run, of: routine, target: target) }
         let project = Self.project(target)
         let chain = loops.sent(routine.id, in: project, cause: source.cause)
         guard !target.isBusy() else {
@@ -604,6 +598,52 @@ final class RoutineRunner {
         }
         await sendAgainOrGiveUp(fail(run, with: turn, target: target), routine, from: source, target: target,
                                 retrying: retrying)
+    }
+
+    /// What stands before a firing says anything: the budgets, for a firing
+    /// that would start a turn; the check; and the quiet the routine keeps
+    /// after it last spoke. Returns what the check said for a firing that
+    /// goes on, and nil for one already written down as refused or skipped.
+    private func clear(_ run: RoutineRun, of routine: Routine, from source: Source,
+                       target: RoutineAgent) async -> Check? {
+        // A check sent as it is starts no turn, so it spends nothing.
+        if source.isAutonomous, !routine.sendsCheck, let refusal = budgetRefusal(for: routine, target: target) {
+            record(run, refused: refusal)
+            await notifyOfSchedule(.refused, of: run, from: source, routine: routine, target: target, text: refusal)
+            return nil
+        }
+        let check = source.runsCheck ? await check(routine, in: target.folder) : Check()
+        let mine = runs.filter { $0.routine == routine.id }
+        guard source.isAutonomous, let nothing = check.nothingToDo ?? routine.stillQuiet(at: run.at, runs: mine) else {
+            return check
+        }
+        var skipped = run
+        skipped.outcome = .skipped
+        skipped.reason = nothing
+        record(skipped)
+        return nil
+    }
+
+    /// Sends the person what the check printed, as it printed it, and leaves
+    /// it in the agent's chat for the agent to read when someone next writes
+    /// to it. No turn starts. A person's own Run now whose check has nothing
+    /// to send is written down as skipped.
+    private func sendCheck(_ check: Check, as started: RoutineRun, of routine: Routine, target: RoutineAgent) async {
+        var run = started
+        guard check.nothingToDo == nil, !check.output.isEmpty else {
+            run.outcome = .skipped
+            run.reason = check.nothingToDo ?? Self.check(status: 0, output: "", timedOut: false).nothingToDo
+            return record(run)
+        }
+        run.outcome = .started
+        run.direct = true
+        run.checked = check.digest
+        run.finishedAt = clock()
+        run.reply = check.output.split(separator: "\n").first.map(String.init)
+        if run.reply != check.output { run.fullReply = check.output }
+        record(run)
+        target.note?(check.output)
+        await notify(.reply, of: run, routine: routine, target: target, text: check.output)
     }
 
     /// After a turn that said nothing: the firing once more, or — when this
