@@ -6,7 +6,7 @@ The version here is the app's `MARKETING_VERSION` (what `/health` reports and
 what the About panel shows). Every build that ships a behavioural change gets an
 entry — see the changelog convention in `CLAUDE.md`.
 
-## 0.7.4 — unreleased
+## 0.7.4 — 2026-12-25
 
 ### Added
 - Every agent is told it runs in Kiteloop and what a routine, a to-do, a notice and a backlog item are, so "remind me" becomes one of those and not a timer in its own session. Operator Tools are on for an agent unless you turn them off; an agent already saved with them off stays off until you turn them on.
