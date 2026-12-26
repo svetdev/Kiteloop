@@ -214,8 +214,9 @@ def functions_from_swiftlint(violations):
 
 def complexities_from_swiftlint(violations):
     """{(abs file, line): cc} — the CRAP join, from the complexity reports alone."""
-    return {(f.path, f.line): f.cc for f in functions_from_swiftlint(violations) if any(
-        CC_RE.search(v.get("reason", "")) for v in violations if os.path.realpath(v.get("file", "")) == f.path and int(v.get("line", 0)) == f.line)}
+    reported = {(os.path.realpath(v.get("file", "")), int(v.get("line", 0)))
+                for v in violations if CC_RE.search(v.get("reason", ""))}
+    return {(f.path, f.line): f.cc for f in functions_from_swiftlint(violations) if (f.path, f.line) in reported}
 
 
 def swiftlint_complexities(roots):
