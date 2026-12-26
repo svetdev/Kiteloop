@@ -118,4 +118,27 @@ final class RoutineModelsTests: XCTestCase {
         XCTAssertEqual(runs[3].timeLine(time: { _ in "08:00" }), "08:00 · $0.20 · event error")
         XCTAssertEqual(runs[4].timeLine(time: { _ in "07:30" }), "07:30", "a stamp with fractional seconds is still read")
     }
+
+    // MARK: - One run, opened from its notification
+
+    private func run(_ json: String) throws -> RoutineRun {
+        try JSONDecoder().decode(RoutineRun.self, from: Data(json.utf8))
+    }
+
+    func testARunsReplyIsReadAParagraphALine() throws {
+        let said = try run(#"{"id":"r1","outcome":"started","finishedAt":"x","reply":"Focus: frames","fullReply":"Focus: frames\n1. Forearm on the neck.\n\n 2. Shrimp."}"#)
+
+        XCTAssertEqual(said.paragraphs, ["Focus: frames", "1. Forearm on the neck.", "2. Shrimp."])
+    }
+
+    func testAOneLineReplyAndARunThatSaidNothingBothRead() throws {
+        XCTAssertEqual(try run(#"{"id":"r1","outcome":"started","reply":"All quiet."}"#).paragraphs, ["All quiet."])
+
+        let failed = try run(#"{"id":"r2","outcome":"failed","reason":"the turn ended with nothing said: Not logged in","told":"sent to 1 phone(s)"}"#)
+        XCTAssertEqual(failed.headline, "Failed")
+        XCTAssertEqual(failed.paragraphs, ["the turn ended with nothing said: Not logged in"])
+        XCTAssertEqual(failed.detail, "the turn ended with nothing said: Not logged in")
+        XCTAssertEqual(failed.told, "sent to 1 phone(s)")
+    }
 }
+

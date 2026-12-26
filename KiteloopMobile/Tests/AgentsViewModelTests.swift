@@ -110,6 +110,22 @@ final class AgentsViewModelTests: XCTestCase {
         XCTAssertTrue(open)
     }
 
+    func testAPromptARoutineSentFoldsToTheRoutinesNameAndAnythingTypedStaysProse() throws {
+        let lines = [
+            #"{"id":"m1","sender":"you","kind":"text","text":"Read the class log.","routine":"Class cue"}"#,
+            #"{"id":"m2","sender":"you","kind":"text","text":"thanks"}"#,
+        ]
+        let messages = try lines.map { try JSONDecoder().decode(TranscriptMessage.self, from: Data($0.utf8)) }
+
+        let rows = TranscriptRow.rows(from: messages)
+
+        guard case .routine(let name, let prompt) = try XCTUnwrap(rows.first).kind else { return XCTFail("a routine row") }
+        XCTAssertEqual(name, "Class cue")
+        XCTAssertEqual(prompt, "Read the class log.")
+        guard case .prose(let sender, _) = try XCTUnwrap(rows.last).kind else { return XCTFail("a prose row") }
+        XCTAssertEqual(sender, "you")
+    }
+
     // MARK: - Hiring
 
     func testAHireAnswerBecomesAnIdleAgentInTheList() throws {
@@ -134,6 +150,34 @@ final class AgentsViewModelTests: XCTestCase {
     func testAQuickReplyAddsToTextAlreadyTypedRatherThanSendingOverIt() {
         XCTAssertEqual(AgentsViewModel.quickReplyAction("Run the tests", draft: "Fix the refund bug.", working: false),
                        .draft("Fix the refund bug. Run the tests"))
+    }
+
+    private func said(_ text: String, by sender: String = "House", kind: String = "text") -> TranscriptMessage {
+        TranscriptMessage(id: UUID().uuidString, sender: sender, kind: kind, text: text)
+    }
+
+    func testAQuestionFromTheAgentOffersYesAndNoBeforeTheMacsList() {
+        let transcript = [said("Do you want me to move the humidity alert to 70%?")]
+        XCTAssertEqual(AgentsViewModel.replyChips(saved: ["Ship it", "Yes"], transcript: transcript), ["Yes", "No", "Ship it"])
+        // A tool call after the question does not hide it.
+        XCTAssertEqual(AgentsViewModel.replyChips(saved: [], transcript: transcript + [said("Read limits.json", kind: "tool")]),
+                       ["Yes", "No"])
+    }
+
+    func testAStatementOrTheirOwnQuestionOffersOnlyTheMacsList() {
+        XCTAssertEqual(AgentsViewModel.replyChips(saved: [], transcript: [said("The humidity alert is now at 70%.")]), [])
+        XCTAssertEqual(AgentsViewModel.replyChips(saved: ["Ship it"], transcript: [said("Is it humid?", by: "you")]), ["Ship it"])
+        XCTAssertEqual(AgentsViewModel.replyChips(saved: [], transcript: []), [])
+    }
+
+    func testTheSessionsOwnSuggestionGoesFirst() throws {
+        let transcript = [said("Do you want me to move the humidity alert to 70%?")]
+        XCTAssertEqual(AgentsViewModel.replyChips(saved: ["Ship it"], transcript: transcript, suggestion: "Yes, move it to 70%"),
+                       ["Yes, move it to 70%", "Yes", "No", "Ship it"])
+        XCTAssertEqual(AgentsViewModel.replyChips(saved: [], transcript: [said("Done.")], suggestion: "Now check the CO2 limit"),
+                       ["Now check the CO2 limit"])
+        let event = try XCTUnwrap(AgentEvent.decode(#"{"type":"state","agent":"a","working":false,"suggestion":"Yes, move it"}"#))
+        XCTAssertEqual(event.suggestion, "Yes, move it")
     }
 
     func testTheMacsListDecodes() throws {

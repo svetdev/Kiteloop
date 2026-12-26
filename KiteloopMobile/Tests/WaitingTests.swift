@@ -60,6 +60,33 @@ final class WaitingTests: XCTestCase {
         XCTAssertEqual(row.projectName, "", "a change that names no open project belongs to none")
     }
 
+    func testAnAlarmIsAcknowledgedHereAndAToDoTickedHere() throws {
+        func row(_ fields: String, project: String = #"{"id": "p", "name": "house"}"#) throws -> AttentionRow {
+            let json = #"{"id": "x", "project": \#(project), "title": "Water on the floor", \#(fields)}"#
+            return try JSONDecoder().decode(AttentionRow.self, from: Data(json.utf8))
+        }
+        let alarm = try row(#""kind": "alarm", "noticeId": "leak", "answer": {"method": "POST", "path": "/v1/elsewhere"}"#)
+        let todo = try row(#""kind": "todo", "todoId": "order-paint""#)
+
+        XCTAssertEqual([alarm.waitingKind, todo.waitingKind], [.alarm, .todo])
+        XCTAssertTrue(alarm.isAnsweredHere && todo.isAnsweredHere)
+        XCTAssertTrue(alarm.needsAnswer && todo.needsAnswer, "both are counted on the badge")
+        XCTAssertNil(alarm.route)
+        let acknowledge = try XCTUnwrap(WaitingViewModel.clearing(alarm))
+        XCTAssertEqual(acknowledge.path, "/v1/notices/leak/acknowledge", "from its id, not from the path the row names")
+        XCTAssertEqual(acknowledge.done, "Water on the floor — acknowledged")
+        let done = try XCTUnwrap(WaitingViewModel.clearing(todo))
+        XCTAssertEqual(done.path, "/v1/todos/order-paint/done")
+        XCTAssertEqual(done.body, ["project": "house"])
+        XCTAssertEqual([alarm.waitingKind.label, todo.waitingKind.label], ["Alarm", "To do"])
+
+        XCTAssertNil(WaitingViewModel.clearing(try row(#""kind": "alarm""#)), "an alarm that names no notice")
+        XCTAssertNil(WaitingViewModel.clearing(try row(#""kind": "todo", "todoId": "t""#, project: #"{"id": "", "name": "Kiteloop"}"#)),
+                     "a to-do with no project has no list to be ticked in")
+        XCTAssertNil(WaitingViewModel.clearing(try row(#""kind": "approval", "noticeId": "leak", "todoId": "t""#)))
+        XCTAssertNil(WaitingViewModel.clearing(try rows()[2]), "a settings change has its own two answers")
+    }
+
     func testAChangeIsAnsweredOnlyThroughTheCallThatAnswersChanges() throws {
         func row(answering path: String) throws -> AttentionRow {
             let json = #"{"id": "x", "kind": "configChange", "project": {"id": "", "name": "Kiteloop"}, "answer": {"method": "POST", "path": "\#(path)"}}"#

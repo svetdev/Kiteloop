@@ -13,6 +13,8 @@ struct ProjectView: View {
     @State private var hiring = false
     @State private var hireName = ""
     @State private var hireModel = ""
+    /// The routine's run a tapped notification asked for.
+    @State private var routineRun: PushRoute?
 
     private var client: ControlClient { ControlClient(baseURL: connection.baseURL, token: connection.token) }
     private var projectGates: [NowViewModel.Gate] { gates.gates.filter { $0.project == model.selected } }
@@ -48,6 +50,11 @@ struct ProjectView: View {
             .onAppear { follow(PushRegistration.shared.pendingRoute) }
             .navigationDestination(isPresented: Binding(get: { agents.chatAgent != nil }, set: { if !$0 { agents.close() } })) {
                 ChatView(model: agents, client: client)
+            }
+            .sheet(isPresented: Binding(get: { routineRun != nil }, set: { if !$0 { routineRun = nil } })) {
+                if let route = routineRun {
+                    RoutineRunSheet(route: route, client: client) { openChat(route) }
+                }
             }
         }
     }
@@ -164,11 +171,19 @@ struct ProjectView: View {
 
     /// A tapped notification: its project, and the agent's chat when it was about one.
     private func follow(_ route: PushRoute?) {
-        guard let route else { return }
+        // A notice that belongs to no chat is the inbox's to open.
+        guard let route, !route.opensNotice else { return }
         PushRegistration.shared.pendingRoute = nil
         model.selected = route.project
         agents.project = route.project
-        guard route.opensChat, let agent = route.agent else { return }
+        if route.opensRun { routineRun = route }
+        if route.opensChat { openChat(route) }
+    }
+
+    /// The chat of the agent a notification was about.
+    private func openChat(_ route: PushRoute) {
+        routineRun = nil
+        guard let agent = route.agent else { return }
         agents.open(client, agent: agents.agents.first { $0.id == agent } ?? AgentInfo(id: agent))
     }
 
@@ -177,6 +192,9 @@ struct ProjectView: View {
         agents.project = model.selected
         await agents.refresh(client)
         await gates.refresh(client)
+        WatchLink.shared.update(WatchContext(
+            baseURL: connection.baseURL, token: connection.token, project: model.selected,
+            agents: agents.agents.map { WatchContext.Agent(id: $0.id, name: $0.name ?? $0.id) }))
     }
 
     private var queueSection: some View {

@@ -3,9 +3,9 @@ import Observation
 
 /// One project's routines, as the Mac lists them, with the moves a phone
 /// makes: arm or disarm one, send its prompt now, rehearse it, choose when
-/// its runs are announced, and take back a follow-up its agent set. Writing
-/// or rewording a routine stays on the Mac, where its trigger, check and
-/// budget are edited.
+/// its runs are announced, take back a follow-up its agent set, and make or
+/// reword one with a daily time. A check, a budget and any other trigger are
+/// edited on the Mac.
 @Observable @MainActor
 final class RoutinesViewModel {
     var project = ""
@@ -117,6 +117,51 @@ final class RoutinesViewModel {
             self.confirmation = "Sent to \(routine.agent ?? "its agent")"
         }
         await loadRuns(client, routine: routine.id)
+    }
+
+    /// Saves what the phone's form holds: a new routine under an id no
+    /// routine on the Mac has, or `id` sent back as the Mac lists it now with
+    /// the form written over it. True when the Mac took it.
+    func save(_ client: ControlClient, _ edit: RoutineEdit, id: String?) async -> Bool {
+        error = nil
+        do {
+            let everything = try await client.data("/v1/routines")
+            let listed = id.flatMap { Self.listedRoutine($0, in: everything) }
+            let target = id ?? RoutineEdit.id(forName: edit.name, taken: Self.ids(in: everything))
+            _ = try await client.put("/v1/routines/\(target)", edit.body(listed: listed, project: project))
+            confirmation = "\(edit.name) saved"
+        } catch {
+            self.error = NowViewModel.refusalText(error)
+            return false
+        }
+        await refresh(client)
+        return true
+    }
+
+    /// One routine as the Mac lists it now, every field, for the form to open on.
+    func listedBody(_ client: ControlClient, _ id: String) async -> [String: Any]? {
+        guard let data = try? await client.data(listPath(client)) else { return nil }
+        return Self.listedRoutine(id, in: data)
+    }
+
+    /// The project's agents by name, for the form's picker.
+    func agentNames(_ client: ControlClient) async -> [String] {
+        let path = client.query("/v1/agents", [("project", project)])
+        let reply = try? await client.data(path)
+        return reply.map { Self.names(in: $0) } ?? []
+    }
+
+    /// Every routine id in a `GET /v1/routines` answer: a new routine must
+    /// take none of them, whichever project holds it.
+    nonisolated static func ids(in data: Data) -> Set<String> {
+        let reply = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return Set((reply?["routines"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String })
+    }
+
+    /// The agents' names in a `GET /v1/agents` answer.
+    nonisolated static func names(in data: Data) -> [String] {
+        let reply = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return (reply?["agents"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
     }
 
     private func act(on routine: RoutineInfo, _ move: () async throws -> Void) async {

@@ -297,7 +297,11 @@ struct AgentTaskInfo: Decodable, Identifiable, Equatable {
     }
 }
 
-struct TranscriptReply: Decodable { var messages: [TranscriptMessage]? }
+struct TranscriptReply: Decodable {
+    var messages: [TranscriptMessage]?
+    /// The reply the agent's session predicts comes next, when it has one.
+    var suggestion: String?
+}
 
 /// One frame of `GET /v1/agents/events`: a transcript message that is new or
 /// changed, or the agent starting or finishing a turn.
@@ -305,6 +309,9 @@ struct AgentEvent: Decodable {
     var type: String?
     var agent: String?
     var working: Bool?
+    /// On a `state` event: the reply the session predicts comes next; absent
+    /// when it has none.
+    var suggestion: String?
     var message: TranscriptMessage?
 
     static func decode(_ line: String) -> AgentEvent? {
@@ -327,6 +334,8 @@ struct TranscriptMessage: Decodable, Identifiable {
     var choices: ChoicesState?
     /// On a file tool's `tool` message: the whole path it touched.
     var path: String?
+    /// On a prompt a routine sent: the routine's name.
+    var routine: String?
     var listID: String { (id ?? UUID().uuidString) }
 }
 

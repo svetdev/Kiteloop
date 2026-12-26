@@ -23,7 +23,7 @@ struct AttentionRow: Decodable, Identifiable, Hashable {
     /// What is waiting, as the Mac names it. A kind this build does not know
     /// is kept as a row that opens its project, rather than dropped.
     enum Kind: String {
-        case approval, question, plan, prompt, stale, configChange, other
+        case approval, question, plan, prompt, stale, configChange, alarm, todo, other
 
         /// The row's label, in a person's words.
         var label: String {
@@ -34,6 +34,8 @@ struct AttentionRow: Decodable, Identifiable, Hashable {
             case .prompt: "Permission"
             case .stale: "Gone quiet"
             case .configChange: "Settings change"
+            case .alarm: "Alarm"
+            case .todo: "To do"
             case .other: "Waiting"
             }
         }
@@ -46,6 +48,8 @@ struct AttentionRow: Decodable, Identifiable, Hashable {
             case .prompt: "hand.raised"
             case .stale: "clock.badge.exclamationmark"
             case .configChange: "gearshape.2"
+            case .alarm: "bell.badge.fill"
+            case .todo: "circle"
             case .other: "bell"
             }
         }
@@ -56,6 +60,8 @@ struct AttentionRow: Decodable, Identifiable, Hashable {
     var project: ProjectRef?
     var itemId: String?
     var agentId: String?
+    var noticeId: String?
+    var todoId: String?
     var title: String?
     var detail: String?
     var since: String?
@@ -82,9 +88,19 @@ struct AttentionRow: Decodable, Identifiable, Hashable {
 
     private static let answerPieces = ["", "v1", "config-changes", "answer"]
 
+    /// The alarm a row stands for, when it is one and says which.
+    var alarmID: String? { waitingKind == .alarm ? noticeId.flatMap { $0.isEmpty ? nil : $0 } : nil }
+
+    /// The to-do a row stands for — only with the project whose list holds it.
+    var todoID: String? {
+        guard waitingKind == .todo, !projectName.isEmpty else { return nil }
+        return todoId.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     /// Whether the row is answered on this screen. A settings change is: it
-    /// has no chat and no item to open, only a yes or a no.
-    var isAnsweredHere: Bool { changeID != nil }
+    /// has no chat and no item to open, only a yes or a no. So are an alarm,
+    /// acknowledged here, and a to-do, ticked here.
+    var isAnsweredHere: Bool { changeID != nil || alarmID != nil || todoID != nil }
 
     /// Whether a person's answer is what it waits on. An item nothing has
     /// touched in a while is worth knowing about, but nothing is held up on

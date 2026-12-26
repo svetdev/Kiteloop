@@ -18,6 +18,7 @@ struct RoutinesView: View {
     @Bindable var connection: ConnectionStore
     let project: String
     @State private var model = RoutinesViewModel()
+    @State private var making = false
 
     private var client: ControlClient { ControlClient(baseURL: connection.baseURL, token: connection.token) }
 
@@ -28,7 +29,7 @@ struct RoutinesView: View {
             List {
                 if model.routines.isEmpty, model.freshness.lastSuccess != nil {
                     ContentUnavailableView("No routines", systemImage: "clock.arrow.2.circlepath",
-                                           description: Text("Make one on the Mac, on \(project)'s Routines page, and it appears here."))
+                                           description: Text("Tap + to make one, or make it on the Mac on \(project)'s Routines page."))
                 }
                 if !model.digest.isEmpty {
                     NavigationLink(value: RoutineDigestRoute(project: project)) {
@@ -45,6 +46,13 @@ struct RoutinesView: View {
         }
         .navigationTitle("Routines — \(project)")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { making = true } label: { Label("New routine", systemImage: "plus") }
+                    .accessibilityIdentifier("routines-new")
+            }
+        }
+        .sheet(isPresented: $making) { RoutineEditView(model: model, client: client, id: nil) }
         .navigationDestination(for: RoutineDetailRoute.self) { route in
             RoutineDetailView(model: model, client: client, id: route.id)
         }
@@ -103,6 +111,7 @@ struct RoutineDetailView: View {
     let id: String
     @State private var confirmingRun = false
     @State private var showsRehearsal = false
+    @State private var editing = false
 
     var body: some View {
         List {
@@ -137,6 +146,12 @@ struct RoutineDetailView: View {
         }
         .navigationTitle(model.routine(id)?.title ?? id)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Edit") { editing = true }.accessibilityIdentifier("routine-edit")
+            }
+        }
+        .sheet(isPresented: $editing) { RoutineEditView(model: model, client: client, id: id) }
         .sheet(isPresented: $showsRehearsal) {
             if let rehearsal = model.rehearsal {
                 RoutineRehearsalSheet(title: model.routine(id)?.title ?? id, rehearsal: rehearsal)

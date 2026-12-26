@@ -52,6 +52,11 @@ struct ChatView: View {
                 }
                 .listStyle(.plain)
                 .scrollDismissesKeyboard(.interactively)
+                // While this chat is on screen a push about its agent adds nothing.
+                .onAppear {
+                    PushRegistration.shared.openChat = model.chatAgent.map { .init(project: model.project, agent: $0.id) }
+                }
+                .onDisappear { PushRegistration.shared.openChat = nil }
                 .onChange(of: model.transcript.count) {
                     proxy.scrollTo(working ? "working" : (model.transcript.last?.listID ?? ""), anchor: .bottom)
                 }
@@ -93,7 +98,7 @@ struct ChatView: View {
                 Text(photoProblem).font(.caption).foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
             }
-            if !model.quickReplies.isEmpty {
+            if !replyChips.isEmpty {
                 quickReplyRow
             }
             HStack {
@@ -176,6 +181,17 @@ struct ChatView: View {
                 Text(sender).font(.caption2).foregroundStyle(.tertiary)
                 MarkdownText(text: text)
             }
+        case .routine(let name, let prompt):
+            // What a routine sent is its standing instructions, the same
+            // every run: one line, with the text a tap away.
+            DisclosureGroup {
+                Text(prompt).font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } label: {
+                Label("Routine · \(name)", systemImage: "clock.arrow.2.circlepath")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("chat-routine-prompt")
         case .tools(let lines):
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(Array(lines.prefix(3).enumerated()), id: \.offset) { _, line in
@@ -231,12 +247,18 @@ struct ChatView: View {
         }
     }
 
-    /// The Mac's one-tap replies: sent at once while the agent is idle, added
-    /// to the draft while it works or once something is typed.
+    private var replyChips: [String] {
+        AgentsViewModel.replyChips(saved: model.quickReplies, transcript: model.transcript,
+                                   suggestion: working ? nil : model.suggestedReply)
+    }
+
+    /// The one-tap replies — Yes and No after a question, then the Mac's
+    /// list: sent at once while the agent is idle, added to the draft while
+    /// it works or once something is typed.
     private var quickReplyRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(model.quickReplies, id: \.self) { reply in
+                ForEach(replyChips, id: \.self) { reply in
                     Button(reply) { Task { await model.useQuickReply(client, reply, working: working) } }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
@@ -324,6 +346,8 @@ struct ToolLine: Equatable {
 struct TranscriptRow: Identifiable {
     enum Kind {
         case prose(sender: String, text: String)
+        /// A prompt a routine sent, folded to the routine's name.
+        case routine(name: String, prompt: String)
         case tools([ToolLine])
         case error(String)
         case plan(messageID: String, text: String, answer: String?)
@@ -378,7 +402,9 @@ struct TranscriptRow: Identifiable {
             case "text":
                 flushTools()
                 if let text = message.text, !text.isEmpty {
-                    rows.append(TranscriptRow(id: message.listID, kind: .prose(sender: message.sender ?? "", text: text)))
+                    let kind: Kind = message.routine.map { .routine(name: $0, prompt: text) }
+                        ?? .prose(sender: message.sender ?? "", text: text)
+                    rows.append(TranscriptRow(id: message.listID, kind: kind))
                 }
             case "error":
                 flushTools()

@@ -33,6 +33,9 @@ final class AgentsViewModel {
     /// The one-tap replies the Mac keeps; empty until a chat opens, or when
     /// they were cleared there.
     var quickReplies: [String] = []
+    /// The reply the agent's session predicts comes next — what Claude Code's
+    /// terminal offers in grey — while the agent waits for one.
+    var suggestedReply: String?
     /// The subagents and background shells the open agent's session has
     /// running, as last read.
     var tasks: [AgentTaskInfo] = []
@@ -55,6 +58,7 @@ final class AgentsViewModel {
         chatAgent = agent
         transcript = []
         streamedWorking = nil
+        suggestedReply = nil
         pollTask?.cancel()
         pollTask = Task {
             if let replies = try? await client.quickReplies() { quickReplies = replies }
@@ -90,6 +94,7 @@ final class AgentsViewModel {
                 live = true
                 error = nil
                 if let working = event.working { streamedWorking = working }
+                if event.type == "state" { suggestedReply = event.suggestion }
                 transcript = Self.applying(event, to: transcript)
                 LiveActivityController.shared.apply(event, agentID: agent.id)
             }
@@ -154,6 +159,24 @@ final class AgentsViewModel {
     enum QuickReplyAction: Equatable {
         case send
         case draft(String)
+    }
+
+    /// The chips above the composer: Yes and No while the agent's last
+    /// message ends in a question — the two answers such a message most often
+    /// wants — then the Mac's own list. A statement gets the list alone, so
+    /// an agent that has only reported something shows no chips unless the
+    /// person wrote some.
+    ///
+    /// The session's own prediction of the next reply goes first when there
+    /// is one: it is written for this conversation, where Yes and No are a
+    /// guess from a question mark.
+    nonisolated static func replyChips(saved: [String], transcript: [TranscriptMessage],
+                                       suggestion: String? = nil) -> [String] {
+        let last = transcript.last { $0.kind == "text" }
+        let asked = last.map { $0.sender != "you" && ($0.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?") } ?? false
+        var own = suggestion.map { [$0] } ?? []
+        if asked { own += ["Yes", "No"].filter { !own.contains($0) } }
+        return own + saved.filter { !own.contains($0) }
     }
 
     nonisolated static func quickReplyAction(_ reply: String, draft: String, working: Bool) -> QuickReplyAction {
@@ -276,6 +299,7 @@ final class AgentsViewModel {
         draft = ""
         self.photo = nil
         sendFailure = nil
+        suggestedReply = nil
         sending = true
         defer { sending = false }
         var body: [String: Any] = ["project": project, "agent": agent.id, "message": text]
@@ -312,6 +336,7 @@ final class AgentsViewModel {
                 client.query("/v1/agents/transcript", [("project", project), ("agent", agent.id), ("limit", String(Self.window))]),
                 as: TranscriptReply.self)
             transcript = reply.messages ?? []
+            suggestedReply = reply.suggestion
             error = nil
         } catch {
             self.error = error.localizedDescription

@@ -25,7 +25,7 @@ struct WaitingView: View {
                     notes
                     if model.count == 0, model.freshness.lastSuccess != nil {
                         ContentUnavailableView("Nothing is waiting on you", systemImage: "checkmark.circle",
-                                               description: Text("Questions, permissions, gates and memory proposals from every project show up here."))
+                                               description: Text("Alarms, questions, permissions, gates, to-dos and memory proposals from every project show up here."))
                     }
                     if !model.asking.isEmpty {
                         Section("Waiting on you") { rows(model.asking) }
@@ -83,7 +83,17 @@ private struct WaitingRow: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 summary
-                if row.isAnsweredHere { answers }
+                if row.changeID != nil { answers }
+                if row.alarmID != nil {
+                    Button("Acknowledge") { Task { await model.clear(client, row) } }
+                        .buttonStyle(.borderedProminent).tint(.red)
+                        .accessibilityIdentifier("waiting-alarm-acknowledge")
+                }
+                if row.todoID != nil {
+                    Button("Mark done") { Task { await model.clear(client, row) } }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("waiting-todo-done")
+                }
             }
         }
     }

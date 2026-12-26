@@ -148,3 +148,109 @@ struct RoutineDigestView: View {
         }
     }
 }
+
+/// One run of a routine, opened from its notification: what the agent said,
+/// a paragraph a line, or why it said nothing — and the chat one tap away
+/// for the tool calls and the prompt behind it.
+struct RoutineRunSheet: View {
+    let route: PushRoute
+    let client: ControlClient
+    let openChat: () -> Void
+    @State private var run: RoutineRun?
+    @State private var problem: String?
+    /// Whether the Mac has not answered yet and the sheet is still asking.
+    @State private var reaching = false
+    /// Whether an alarm's run was acknowledged from this sheet.
+    @State private var acknowledged = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if route.isAlarm, let notice = route.notice, !acknowledged {
+                        Button {
+                            Task { acknowledged = await PushRegistration.acknowledge(notice, client: client) }
+                        } label: {
+                            Label("Acknowledge", systemImage: "checkmark.circle.fill").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
+                        .accessibilityIdentifier("routine-run-acknowledge")
+                    }
+                    if let run {
+                        if run.outcome != "started" {
+                            Label(run.headline, systemImage: "exclamationmark.triangle")
+                                .font(.headline).foregroundStyle(.orange)
+                        }
+                        ForEach(Array(run.paragraphs.enumerated()), id: \.offset) { index, line in
+                            MarkdownText(text: line)
+                                .font(index == 0 && run.outcome == "started" ? .headline : .body)
+                        }
+                        Text(run.timeLine()).font(.caption).foregroundStyle(.secondary)
+                    } else if let problem {
+                        ContentUnavailableView(reaching ? "Connecting to the Mac…" : "Could not load the run",
+                                               systemImage: "wifi.exclamationmark", description: Text(problem))
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+            }
+            .navigationTitle(route.title ?? "Routine")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if route.agent != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Open chat", action: openChat).accessibilityIdentifier("routine-run-open-chat")
+                    }
+                }
+            }
+            .task { await load() }
+        }
+        .accessibilityIdentifier("routine-run-sheet")
+    }
+
+    /// Asks until the Mac answers: a notification is often tapped before the
+    /// phone has reached the Mac, and the run is there once it has.
+    private func load() async {
+        while !Task.isCancelled {
+            let found = await Self.find(route, client: client)
+            run = found.run
+            problem = found.problem
+            reaching = found.unreachable
+            guard found.unreachable else { return }
+            try? await Task.sleep(for: AgentsViewModel.fallbackInterval)
+        }
+    }
+
+    /// What asking the Mac for a run came to; `unreachable` when the Mac did
+    /// not answer at all, which asking again can change.
+    struct Lookup: Equatable {
+        var run: RoutineRun?
+        var problem: String?
+        var unreachable = false
+    }
+
+    /// The run a notification names, out of its routine's newest firings.
+    static func find(_ route: PushRoute, client: ControlClient) async -> Lookup {
+        guard let routine = route.routine, let id = route.run else { return Lookup(problem: "The notification names no run.") }
+        let path = client.query("/v1/routines/runs", [("routine", routine), ("limit", "20")])
+        do {
+            let reply = try await client.get(path, as: RoutineRunsReply.self)
+            guard let run = reply.runs?.first(where: { $0.id == id }) else {
+                return Lookup(problem: "The Mac no longer has this run among the routine's newest.")
+            }
+            return Lookup(run: run)
+        } catch {
+            return Lookup(problem: error.localizedDescription, unreachable: isUnreachable(error))
+        }
+    }
+
+    /// Whether a failure means the Mac did not answer: no connection, or the
+    /// forwarder answering for an app that is not up yet.
+    static func isUnreachable(_ error: Error) -> Bool {
+        if case ControlClient.ClientError.http(let code, _) = error { return (502...504).contains(code) }
+        return error is URLError
+    }
+}

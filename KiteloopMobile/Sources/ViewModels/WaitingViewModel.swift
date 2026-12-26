@@ -46,6 +46,25 @@ final class WaitingViewModel {
                    done: Self.changeConfirmation(title: row.title, approve: approve))
     }
 
+    /// Clears a row that is cleared here: acknowledges an alarm, which stops
+    /// its reminders, or marks a to-do done in its project's list.
+    func clear(_ client: ControlClient, _ row: AttentionRow) async {
+        guard let call = Self.clearing(row) else { return }
+        await send(client, call.path, call.body, done: call.done)
+    }
+
+    /// The call that clears an alarm or a to-do, built from the row's own id
+    /// and never from a path the row names; nil for any other row.
+    nonisolated static func clearing(_ row: AttentionRow) -> (path: String, body: [String: String], done: String)? {
+        if let id = row.alarmID {
+            return ("/v1/notices/\(id)/acknowledge", [:], "\(row.title ?? "The alarm") — acknowledged")
+        }
+        if let id = row.todoID {
+            return ("/v1/todos/\(id)/done", ["project": row.projectName], "\(row.title ?? "The to-do") — done")
+        }
+        return nil
+    }
+
     /// Approves or rejects a memory proposal.
     func answer(_ client: ControlClient, proposal pending: PendingProposal, approve: Bool) async {
         await send(client, approve ? "/v1/memory/proposals/approve" : "/v1/memory/proposals/reject",
@@ -86,7 +105,7 @@ extension AttentionRow {
         case .question, .plan, .prompt:
             info["kind"] = "question"
             info["agent"] = agentId ?? ""
-        case .approval, .stale, .configChange, .other:
+        case .approval, .stale, .configChange, .alarm, .todo, .other:
             info["kind"] = "approval"
         }
         return PushRoute(userInfo: info)

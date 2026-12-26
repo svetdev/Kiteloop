@@ -160,6 +160,10 @@ struct RoutineRun: Decodable, Identifiable, Hashable {
     var reason: String?
     var finishedAt: String?
     var reply: String?
+    /// Everything the agent said, when it said more than its first line.
+    var fullReply: String?
+    /// What became of telling the phone: how many took the push, or why none.
+    var told: String?
     var costUSD: Double?
     var hook: String?
     var event: String?
@@ -184,6 +188,7 @@ struct RoutineRun: Decodable, Identifiable, Hashable {
         case "queued": "Queued behind the agent's turn"
         case "skipped": "Skipped"
         case "refused": "Refused"
+        case "failed": "Failed"
         case "waiting": "Waiting for its agent"
         default: outcome ?? "Unknown"
         }
@@ -196,6 +201,16 @@ struct RoutineRun: Decodable, Identifiable, Hashable {
         let text = outcome == "started" ? reply : reason
         guard let text, !text.isEmpty else { return nil }
         return text
+    }
+
+    /// The run for reading on its own screen: everything the agent said, one
+    /// paragraph a line, or the reason it said nothing. A reply's lines come
+    /// with single breaks, which read as one block; each gets room here.
+    var paragraphs: [String] {
+        let text = outcome == "started" ? (fullReply ?? reply) : reason
+        return (text ?? "").components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
     }
 
     /// Where a reply kept for the digest stands; nil for a run that was not held.

@@ -151,4 +151,23 @@ final class RoutineExtrasTests: XCTestCase {
         XCTAssertEqual(RoutinesView.digestLine(two), "Digest — 2 replies waiting")
         XCTAssertEqual(RoutinesView.digestLine(none), "Digest — delivered")
     }
+
+    // MARK: - A run opened from its notification
+
+    func testARunAskedForBeforeTheMacAnswersIsAskedForAgain() async throws {
+        let route = try XCTUnwrap(PushRoute(userInfo: ["kind": "routine", "project": "vault", "agent": "c1",
+                                                       "routine": "cue", "run": "r-1"]))
+        // Nothing listens on port 1, as when the phone has not reached the Mac yet.
+        let found = await RoutineRunSheet.find(route, client: ControlClient(baseURL: "http://127.0.0.1:1", token: "t"))
+
+        XCTAssertNil(found.run)
+        XCTAssertTrue(found.unreachable, "the sheet keeps asking instead of settling on a failure")
+    }
+
+    func testOnlyAMacThatDidNotAnswerIsAskedAgain() {
+        XCTAssertTrue(RoutineRunSheet.isUnreachable(URLError(.cannotConnectToHost)))
+        XCTAssertTrue(RoutineRunSheet.isUnreachable(ControlClient.ClientError.http(502, "")), "the forwarder, with the app not up yet")
+        XCTAssertFalse(RoutineRunSheet.isUnreachable(ControlClient.ClientError.http(404, "")))
+        XCTAssertFalse(RoutineRunSheet.isUnreachable(ControlClient.ClientError.http(401, "")))
+    }
 }

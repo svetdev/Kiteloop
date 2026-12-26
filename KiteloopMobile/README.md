@@ -63,8 +63,8 @@ new.
 | POST | `/v1/agents/tasks/stop` | Chat | Stop one of them and leave the session going |
 | POST | `/v1/agents` | Projects | Hire an agent into the project |
 | GET | `/v1/routines?project=` | Routines | A project's routines: what fires each, when it next runs, how it last went |
-| GET | `/v1/routines/runs?routine=` | Routines | One routine's last firings; without `routine`, the ledger the Digest page reads the held replies from |
-| PUT | `/v1/routines/{id}` | Routines | Arm or disarm a routine, or change when its runs are announced, sent back whole with that one field changed |
+| GET | `/v1/routines/runs?routine=` | Routines, Projects | One routine's last firings, and the one run a tapped routine notification opens; without `routine`, the ledger the Digest page reads the held replies from |
+| PUT | `/v1/routines/{id}` | Routines | Make a routine, reword one or change its daily time, arm or disarm it, or change when its runs are announced — sent back whole with what the form holds written over it |
 | POST | `/v1/routines/{id}/run` | Routines | Send a routine's prompt now |
 | POST | `/v1/routines/{id}/rehearse` | Routines | What a routine would do if its trigger fired now; nothing is sent |
 | DELETE | `/v1/routines/followups/{id}` | Routines | Take back a follow-up the routine's agent set |
@@ -76,6 +76,9 @@ new.
 | GET | `/v1/workspace/changes?project=` | Chat, Projects | What the agents have changed so far, before any gate |
 | GET | `/v1/workspace/file?project=&path=` | Chat, Projects | A file a tool line names, or a folder of the project, read-only |
 | GET | `/v1/preview/screenshot?project=` | Projects | The Mac's web preview, as a picture |
+| GET | `/v1/notices` | Inbox | What the Mac told you, newest first, and how many alarms wait |
+| POST | `/v1/notices/{id}/acknowledge` | Inbox, Waiting, Projects, a notification | Say an alarm has been seen: from its notification's button, the Inbox, its row in Waiting, or a routine run's sheet |
+| POST | `/v1/todos/{id}/done` | Waiting | Mark one of your to-dos done, from its row |
 | POST | `/v1/devices/push` | (launch) | This phone's push token, so the Mac can tell it when something needs it |
 | POST | `/v1/devices/activity` | Chat | A turn's Live Activity token, so the Mac moves the lock screen on while the phone sleeps |
 | GET | `/v1/fleet/quiesce` | Fleet | Whether the fleet is taking work |
