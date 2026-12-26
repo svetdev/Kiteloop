@@ -263,6 +263,25 @@
 #   ./scripts/run-unit-suite.sh --dry-run   # print the commands, run nothing
 #   ./scripts/run-unit-suite.sh --last      # print the newest record and the drift since
 #   ./scripts/run-unit-suite.sh --flakes    # every test the whole record has decided both ways at one commit
+#   ./scripts/run-unit-suite.sh --preflight # the preflight alone: starts no build, so it runs while Kiteloop is up
+#   ./scripts/run-unit-suite.sh --fresh     # run every preflight check, even one that passed on this exact tree
+#   ./scripts/run-unit-suite.sh --beside-app # run with Kiteloop open: the test host is built as a different app
+#
+# --beside-app builds the XCTest host with KITELOOP_QA_SUFFIX=.tests, so it is
+# ai.kasatkin.kiteloop.tests and not the app that is running — the same split
+# the QA flow makes with .qa (docs/qa-flow.md). Xcode ends a running app only
+# when it is the one it is about to launch, so the Kiteloop that is open is
+# left alone, and this run does not ask whether one is.
+#
+# A preflight check that passes is noted beside the tree it passed on, under
+# .kiteloop/preflight-passed/, and is not run again while the tree is that
+# tree: the same commit, the same uncommitted changes, the same untracked
+# files — this script's own record and the notes themselves left out, since
+# both are written by a run. So a second run after a red test costs the build
+# and the tests, not the preflight a second time; and --preflight, run while
+# Kiteloop is still up, leaves the suite proper only the part that needs the
+# app closed. Any change to any file runs every check again. --fresh runs
+# them all regardless.
 #
 # xcodebuild also has a ceiling, SUITE_TIMEOUT_SECONDS: a run that outlives it
 # is ended by this script rather than left to sit. A wedged build reads exactly
@@ -460,6 +479,55 @@ PREFLIGHT=(
   "scripts/test-check-companion-api-list.py"
   "scripts/test-check-doc-links.py"
 )
+
+# Where a preflight check that passed is noted, and what it is noted against.
+PREFLIGHT_PASSED_RELPATH=".kiteloop/preflight-passed"
+
+# The tree a check ran against, as one hash: the commit, every uncommitted
+# change to a tracked file, and every untracked file git does not ignore, by
+# name and content. The suite's record and the notes of passed checks are left
+# out — a run writes both, and a tree is not a different tree for having been
+# measured. Empty when the tree cannot be read, which reuses nothing.
+suite_tree_id() {
+  local root=$1 head
+  head=$(git -C "$root" rev-parse HEAD 2>/dev/null) || return 0
+  {
+    printf '%s\n' "$head"
+    git -C "$root" diff HEAD --no-ext-diff --binary -- . \
+      ":(exclude)$RECORD_RELPATH" ":(exclude)$PREFLIGHT_PASSED_RELPATH" 2>/dev/null
+    (cd "$root" && git ls-files -o --exclude-standard -z -- . \
+      ":(exclude)$RECORD_RELPATH" ":(exclude)$PREFLIGHT_PASSED_RELPATH" 2>/dev/null |
+      xargs -0 shasum -a 256 2>/dev/null)
+  } | shasum -a 256 | cut -d' ' -f1
+}
+
+# The note a preflight entry's pass is kept in: the entry itself, spelled as a
+# file name.
+preflight_note_path() {
+  printf '%s/%s/%s' "$1" "$PREFLIGHT_PASSED_RELPATH" "$(printf '%s' "$2" | tr -c 'A-Za-z0-9._-' '_')"
+}
+
+# Whether `entry` has already passed on the tree `id` names. What the entry
+# left to be read back — the core package's tally — is printed when it has.
+preflight_passed_on() {
+  local note
+  note=$(preflight_note_path "$1" "$2")
+  [ -n "$3" ] && [ -f "$note" ] && [ "$(sed -n 1p "$note")" = "$3" ] || return 1
+  sed -n 2p "$note"
+}
+
+# Notes that `entry` passed on the tree `id` names, with what is to be read
+# back from it. A note that cannot be written only costs the next run the check.
+note_preflight_pass() {
+  local note
+  [ -n "$3" ] || return 0
+  note=$(preflight_note_path "$1" "$2")
+  mkdir -p "$(dirname "$note")" 2>/dev/null && printf '%s\n%s\n' "$3" "$4" >"$note" 2>/dev/null
+  return 0
+}
+
+# What --beside-app adds to the host's bundle identifier.
+BESIDE_APP_SUFFIX=".tests"
 
 # The unit-test target: what the build is narrowed to, and the prefix the
 # parallel reader below puts on an XCTest case name, since that shape prints the
@@ -2240,15 +2308,27 @@ fi
 dry_run=0
 last=0
 flakes=0
+preflight_only=0
+fresh=0
+beside_app=0
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry_run=1 ;;
     --last) last=1 ;;
     --flakes) flakes=1 ;;
+    --preflight) preflight_only=1 ;;
+    --fresh) fresh=1 ;;
+    --beside-app) beside_app=1 ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'run-unit-suite: unknown option %s\n' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+# The host as another app: the setting goes ahead of the action, where
+# xcodebuild reads a build setting.
+if [ "$beside_app" -eq 1 ]; then
+  XCODEBUILD=("${XCODEBUILD[@]:0:${#XCODEBUILD[@]}-1}" "KITELOOP_QA_SUFFIX=$BESIDE_APP_SUFFIX" test)
+fi
 
 # --dry-run answers before anything else happens: no process list is read, no
 # build starts. It exists to make the command inspectable — the docs quote what
@@ -2298,12 +2378,15 @@ if [ "$flakes" -eq 1 ]; then
 fi
 
 # Two of pgrep's three answers stop here, and only the third — a clean "nothing
-# matched" — is permission to build.
-probe_kiteloop
-case "$(guard_verdict "$guard_status")" in
-  running) refuse_running; exit 1 ;;
-  unknown) refuse_unknown "$guard_status" "$guard_output"; exit 1 ;;
-esac
+# matched" — is permission to build. --preflight builds nothing and launches no
+# test host, so it does not ask: that is what lets it run while Kiteloop is up.
+if [ "$preflight_only" -ne 1 ] && [ "$beside_app" -ne 1 ]; then
+  probe_kiteloop
+  case "$(guard_verdict "$guard_status")" in
+    running) refuse_running; exit 1 ;;
+    unknown) refuse_unknown "$guard_status" "$guard_output"; exit 1 ;;
+  esac
+fi
 
 # Preflight: the checks that decide whether a measurement would mean anything. A
 # .swift file that is not a member of its target is invisible to xcodebuild — it
@@ -2323,8 +2406,16 @@ esac
 # a dash until that entry runs, which is every row this loop could still exit
 # before reaching it.
 core_tally="—"
+# Read once, before the first check: a check that passed is noted against the
+# tree the preflight started on.
+preflight_tree=$(suite_tree_id "$root")
 for preflight_entry in "${PREFLIGHT[@]}"; do
   preflight_argv=($preflight_entry)
+  if [ "$fresh" -ne 1 ] && preflight_kept=$(preflight_passed_on "$root" "$preflight_entry" "$preflight_tree"); then
+    printf 'run-unit-suite: %s — passed on this tree already, not run again.\n' "$preflight_entry"
+    [ "${preflight_argv[0]}" = "scripts/run-core-tests.sh" ] && [ -n "$preflight_kept" ] && core_tally=$preflight_kept
+    continue
+  fi
   if [ "${preflight_argv[0]}" = "scripts/run-core-tests.sh" ]; then
     # Captured rather than left to stream straight to the terminal, so its
     # closing tally line can be read into the row this run will append —
@@ -2343,7 +2434,15 @@ for preflight_entry in "${PREFLIGHT[@]}"; do
       "${preflight_argv[0]}" >&2
     exit "$preflight_status"
   fi
+  preflight_note=""
+  [ "${preflight_argv[0]}" = "scripts/run-core-tests.sh" ] && preflight_note=$core_tally
+  note_preflight_pass "$root" "$preflight_entry" "$preflight_tree" "$preflight_note"
 done
+
+if [ "$preflight_only" -eq 1 ]; then
+  printf '\nrun-unit-suite: the preflight passed — no build was started and nothing was recorded.\n'
+  exit 0
+fi
 
 # What the record will say the suite was measured against, captured before the
 # run rather than after it, so the commit and the clean/dirty state are the tree

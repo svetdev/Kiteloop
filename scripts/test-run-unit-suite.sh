@@ -3206,7 +3206,16 @@ run_guard() {
   rm -f "$guard_repo/$RECORD_RELPATH"
   # And whatever output the last case's run kept, so what is here afterwards is
   # this run's doing rather than the one before it.
+  # Except, for a case that says so, the notes of the checks that passed there:
+  # whether the next run reads them is the thing such a case is about.
+  rm -rf "$tmp/guard-passed-kept"
+  [ -n "${guard_keep_passed:-}" ] && [ -d "$guard_repo/$PREFLIGHT_PASSED_RELPATH" ] &&
+    mv "$guard_repo/$PREFLIGHT_PASSED_RELPATH" "$tmp/guard-passed-kept"
   rm -rf "$guard_repo/.kiteloop"
+  if [ -d "$tmp/guard-passed-kept" ]; then
+    mkdir -p "$guard_repo/.kiteloop"
+    mv "$tmp/guard-passed-kept" "$guard_repo/$PREFLIGHT_PASSED_RELPATH"
+  fi
   # A machine with no caffeinate is a PATH, so it is chosen here: the mirror of
   # /usr/bin without it, the two shims that machine still needs beside it, and
   # the directory the caffeinate shim lives in left out entirely. /bin and the
@@ -4057,6 +4066,99 @@ A line added to the header by test-run-unit-suite." "$grown_out"
 sourced_out=$(. "$help_repo/run-unit-suite.sh" && usage)
 check 'a sourced copy prints the help of the copy, not of whatever sourced it' \
   "$grown_out" "$sourced_out"
+
+# --- A check that passed on this tree is not run again -------------------------
+#
+# Last among the guard cases, because it gives the throwaway repository the one
+# thing the cases above never needed: a commit. A tree is named by its commit
+# and what differs from it, so with no commit there is no tree to have passed
+# on and every run runs everything — which is what every case above saw.
+guard_all_preflight=$(for guard_entry in "${PREFLIGHT[@]}"; do preflight_name "$guard_entry"; printf '\n'; done)
+guard_all_postflight=$(for guard_entry in "${POSTFLIGHT[@]}"; do preflight_name "$guard_entry"; printf '\n'; done)
+printf '.kiteloop/\n' >"$guard_repo/.gitignore"
+git -C "$guard_repo" add -A >/dev/null 2>&1
+git -C "$guard_repo" -c user.name=suite -c user.email=suite@example.invalid \
+  commit -q -m 'first' >/dev/null 2>&1
+
+run_guard 1 ''
+check 'the first run on a tree runs the whole preflight' \
+  "pgrep
+$guard_all_preflight
+xcodebuild
+$guard_all_postflight" "$guard_calls"
+
+guard_keep_passed=1
+run_guard 1 ''
+check 'a second run on the same tree runs none of it again — the build and the postflight only' \
+  "pgrep
+xcodebuild
+$guard_all_postflight" "$guard_calls"
+check_contains 'and says of each check that it had passed already' \
+  'scripts/run-core-tests.sh — passed on this tree already, not run again.' "$guard_out"
+check 'and still leaves a record: the suite ran' 'present' "$(guard_record_state)"
+
+run_guard 1 '' --fresh
+check '--fresh runs every check whatever has passed' \
+  "pgrep
+$guard_all_preflight
+xcodebuild
+$guard_all_postflight" "$guard_calls"
+
+# Any file that was not part of the tree the checks passed on makes it another
+# tree, tracked or not.
+printf 'a row\n' >"$guard_repo/$RECORD_RELPATH.kept"
+run_guard 1 ''
+rm -f "$guard_repo/$RECORD_RELPATH.kept"
+check 'an untracked file that was not there before is a different tree — everything runs' \
+  "pgrep
+$guard_all_preflight
+xcodebuild
+$guard_all_postflight" "$guard_calls"
+
+# A check that failed is not noted, and neither is any after it: the next run
+# on the same tree starts again at the one that failed.
+guard_keep_passed=""
+guard_fail_preflight='scripts/run-core-tests.sh' guard_fail_status=3 run_guard 1 ''
+check 'a failing check stops the run with its own status' 3 "$guard_exit"
+guard_fail_preflight='' guard_fail_status=''
+guard_keep_passed=1
+run_guard 1 ''
+guard_after_failure=$(printf '%s\n' "$guard_all_preflight" | sed -n '/^scripts\/run-core-tests.sh$/,$p')
+check 'the run after a failed check picks up at that check, not past it' \
+  "pgrep
+$guard_after_failure
+xcodebuild
+$guard_all_postflight" "$guard_calls"
+
+# --preflight starts no build and no test host, so it does not ask whether
+# Kiteloop is up — pgrep here would have answered that it is — and what it
+# passes is what the suite proper then has no need to repeat.
+printf 'changed\n' >"$guard_repo/Kiteloop/changed.swift"
+run_guard 0 '' --preflight
+check '--preflight runs the preflight alone, with Kiteloop up, and reads no process list' \
+  "$guard_all_preflight" "$guard_calls"
+check 'and exits 0' 0 "$guard_exit"
+check 'and records nothing: no suite ran' 'absent' "$(guard_record_state)"
+run_guard 1 ''
+check 'and the suite after it goes straight to the build' \
+  "pgrep
+xcodebuild
+$guard_all_postflight" "$guard_calls"
+guard_keep_passed=""
+
+# --beside-app makes the host a different app from the Kiteloop that is open,
+# so it neither asks whether one is nor is stopped by the answer — pgrep here
+# would have said one is running — and the build is handed the suffix that
+# makes the difference, ahead of the action.
+run_guard 0 '' --beside-app
+check '--beside-app runs with Kiteloop up and reads no process list' \
+  "$guard_all_preflight
+xcodebuild
+$guard_all_postflight" "$guard_calls"
+check_contains 'and the host is built under its own bundle identifier' \
+  'KITELOOP_QA_SUFFIX=.tests test' "$(cat "$tmp/guard-xcodebuild-args")"
+run_guard 0 ''
+check 'without it a running Kiteloop still refuses the run' 'pgrep' "$guard_calls"
 
 # --- Every PREFLIGHT entry is named in --help ----------------------------------
 #

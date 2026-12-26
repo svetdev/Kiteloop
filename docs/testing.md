@@ -48,6 +48,9 @@ xcodebuild -project Kiteloop.xcodeproj -scheme Kiteloop -destination "platform=m
 ./scripts/run-unit-suite.sh --dry-run   # print the commands it would run, start nothing
 ./scripts/run-unit-suite.sh --last      # when the suite was last measured, and the drift since
 ./scripts/run-unit-suite.sh --flakes    # every test the whole record has decided both ways at one commit
+./scripts/run-unit-suite.sh --preflight # the preflight alone — starts no build, so it runs while Kiteloop is up
+./scripts/run-unit-suite.sh --fresh     # run every preflight check, even one that passed on this exact tree
+./scripts/run-unit-suite.sh --beside-app # run with Kiteloop open — the test host is built as ai.kasatkin.kiteloop.tests
 ```
 
 A run that did not come back clean keeps its full output — not just the tally —
