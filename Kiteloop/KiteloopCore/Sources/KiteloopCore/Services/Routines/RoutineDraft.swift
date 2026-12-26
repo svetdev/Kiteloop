@@ -58,6 +58,24 @@ package struct RoutineDraft: Equatable, Sendable {
     package var conversation = Routine.Conversation.continues
     /// When the person hears of a run.
     package var notify = Routine.Notify.each
+    /// With a daily time: how many minutes late it may still be sent, as
+    /// typed; empty for however late.
+    package var lateLimit = ""
+    /// One day's changes to a daily time, a line each: a date and a time, or
+    /// a date and `off` — "2026-12-24 08:30", "2026-12-25 off".
+    package var dayChanges = ""
+    /// The days of the month a daily time falls on, in place of weekdays:
+    /// "1, 15, last". Empty for a pattern by the week.
+    package var monthDays = ""
+    /// How hard what it says tries to be seen.
+    package var urgency = Notice.Urgency.normal
+    /// Whether an alarm nobody acknowledged is sent again, how often in
+    /// minutes and how many times.
+    package var reminds = false
+    package var remindEvery = 5
+    package var remindTimes = 3
+    /// Whether it sends only when its check prints something new.
+    package var whenChanged = false
     /// Whether the routine has a budget of its own.
     package var limitsSpend = false
     /// The budget's ceiling in dollars, as typed.
@@ -94,6 +112,13 @@ package struct RoutineDraft: Equatable, Sendable {
         armed = routine.armed
         conversation = routine.conversation ?? .continues
         notify = routine.notify ?? .each
+        urgency = routine.urgency ?? .normal
+        whenChanged = routine.whenChanged ?? false
+        if let remind = routine.remind {
+            reminds = true
+            remindEvery = remind.every
+            remindTimes = remind.times
+        }
         read(routine.trigger)
         if let budget = routine.budget { read(budget) }
     }
@@ -107,6 +132,10 @@ package struct RoutineDraft: Equatable, Sendable {
             event = on
         }
         if let at = trigger.at.flatMap(RoutineSchedule.minuteOfDay) { atMinute = at }
+        lateLimit = trigger.within.map(String.init) ?? ""
+        dayChanges = (trigger.dates ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }
+            .joined(separator: "\n")
+        monthDays = (trigger.monthly ?? []).joined(separator: ", ")
         if let every = trigger.every {
             pattern = .interval
             everyMinutes = every
@@ -144,7 +173,11 @@ package struct RoutineDraft: Equatable, Sendable {
         let named = days == Self.everyDay ? nil : Self.dayOrder.filter(days.contains).map { RoutineSchedule.dayNames[$0 - 1] }
         switch pattern {
         case .daily:
-            return Routine.Trigger(at: Self.clock(atMinute), days: named)
+            let changes = Self.changes(in: dayChanges).dates
+            let monthly = Self.monthDays(in: monthDays)
+            return Routine.Trigger(at: Self.clock(atMinute), days: monthly == nil ? named : nil,
+                                   within: Self.minutes(lateLimit), dates: changes.isEmpty ? nil : changes,
+                                   monthly: monthly)
         case .interval:
             return Routine.Trigger(
                 every: everyMinutes,
@@ -152,6 +185,37 @@ package struct RoutineDraft: Equatable, Sendable {
                 until: untilMinute == Self.lastMinute ? nil : Self.clock(untilMinute),
                 days: named)
         }
+    }
+
+    /// Days of the month as typed — "1, 15, last" — or nil for an empty
+    /// field, which leaves the pattern to the weekdays.
+    static func monthDays(in typed: String) -> [String]? {
+        let days = typed.split { $0 == "," || $0.isWhitespace }.map { $0.lowercased() }
+        return days.isEmpty ? nil : days
+    }
+
+    /// A number of minutes as typed; nil for an empty field, and zero — which
+    /// the schedule refuses — for one that is not a number.
+    static func minutes(_ typed: String) -> Int? {
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : Int(text) ?? 0
+    }
+
+    /// The day changes as a trigger keeps them, and the lines that are not a
+    /// date and a time or `off`.
+    static func changes(in text: String) -> (dates: [String: String], unread: [String]) {
+        var dates: [String: String] = [:]
+        var unread: [String] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            let words = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+            if words.count == 2 { dates[words[0]] = words[1] } else { unread.append(String(line)) }
+        }
+        return (dates, unread)
+    }
+
+    /// How an unacknowledged alarm is sent again, or nil when it is not.
+    package var remind: Notice.Remind? {
+        reminds && urgency == .alarm ? Notice.Remind(every: remindEvery, times: remindTimes) : nil
     }
 
     /// The routine's own budget, or nil for a routine without one. A ceiling
@@ -181,7 +245,10 @@ package struct RoutineDraft: Equatable, Sendable {
             // until the choice is changed: nil already means `continues`.
             conversation: conversation == (existing?.conversation ?? .continues) ? existing?.conversation : conversation,
             budget: budget,
-            notify: notify == (existing?.notify ?? .each) ? existing?.notify : notify)
+            notify: notify == (existing?.notify ?? .each) ? existing?.notify : notify,
+            urgency: urgency == (existing?.urgency ?? .normal) ? existing?.urgency : urgency,
+            remind: remind,
+            whenChanged: whenChanged && !check.isEmpty ? true : nil)
     }
 
     /// An id for a routine called `name` that none of `taken` has: the name in
@@ -207,7 +274,17 @@ package struct RoutineDraft: Equatable, Sendable {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { found.append("Give the routine a name.") }
         if agent.isEmpty { found.append("Choose the agent the prompt goes to.") }
         if prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { found.append("Write the prompt to send.") }
-        return found + triggerProblems + budgetProblems
+        return found + triggerProblems + budgetProblems + (remind?.problems ?? [])
+    }
+
+    /// What is wrong with a daily time's extras: a line of the day changes
+    /// that cannot be read, and whatever the schedule itself refuses in them.
+    private var dailyExtrasProblems: [String] {
+        guard pattern == .daily else { return [] }
+        let unread = Self.changes(in: dayChanges).unread
+        if !unread.isEmpty { return ["Write each day's change as a date and a time or off: 2026-12-24 08:30."] }
+        if case .failure(let refusal) = RoutineSchedule.parse(schedule) { return refusal.problems }
+        return []
     }
 
     /// What is wrong with the trigger. A schedule is checked in the form's
@@ -227,7 +304,7 @@ package struct RoutineDraft: Equatable, Sendable {
             if everyMinutes < 1 { found.append("The interval is at least one minute.") }
             if fromMinute > untilMinute { found.append("The hours end before they start.") }
         }
-        return found
+        return found.isEmpty ? dailyExtrasProblems : found
     }
 
     /// What is wrong with the budget, by the check the control API makes.

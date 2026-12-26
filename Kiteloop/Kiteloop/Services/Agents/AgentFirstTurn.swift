@@ -30,7 +30,7 @@ enum AgentFirstTurn {
         let note = agent.operatorToolsEnabled
             ? agent.controlAccess.note(operatorNote: OperatorToolsKnowledge.note,
                                        readOnlyNote: OperatorToolsKnowledge.readOnlyNote)
-            : ""
+            : OperatorToolsKnowledge.withoutAccessNote
         return [(name: "operatorTools", text: note),
                 (name: "kiteloopTools", text: KiteloopToolSchemas.toolDefinitionsJSON(for: agent) ?? "")]
     }

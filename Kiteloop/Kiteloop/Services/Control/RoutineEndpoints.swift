@@ -36,6 +36,8 @@ struct RoutineEndpoints {
     }
 
     private func listRoutines(project: String?) -> HTTPServer.Response {
+        // A file edited by hand is what the list shows, and what fires next.
+        if routines.adoptEdits() { routines.look() }
         let listed = routines.routines.filter { project == nil || $0.project == project }
         return .json(["routines": listed.map(self.listed)])
     }
@@ -45,6 +47,7 @@ struct RoutineEndpoints {
     private func listed(_ routine: Routine) -> [String: Any] {
         var out = routine.json
         out["when"] = routine.schedule?.words ?? ""
+        out["changes"] = routine.schedule?.changes(from: routines.clock(), calendar: routines.calendar()) ?? []
         out["next"] = routines.next(for: routine).map { ISO8601DateFormatter().string(from: $0) } ?? NSNull()
         out["lastRun"] = routines.lastRun(of: routine.id)?.json ?? NSNull()
         out["followUps"] = routines.followUps.filter { $0.routine == routine.id }.sorted { $0.due < $1.due }.map(\.json)
@@ -179,24 +182,25 @@ extension KiteloopControlServer {
                 chat.inputText = text
                 // Only a turn this send starts is the routine's: text that joins
                 // a running turn's queue is charged as the chat it ends up in.
-                if !wasStreaming { chat.routineTurnInFlight = routine.id }
+                if !wasStreaming {
+                    chat.routineTurnInFlight = routine.id
+                    chat.routineNameInFlight = routine.name
+                }
                 await chat.send(from: .routine)
                 chat.routineTurnInFlight = nil
+                chat.routineNameInFlight = nil
                 // Text that did not join the queue leaves nothing to follow.
                 chat.queuedTurnObserver = nil
                 guard !wasStreaming else { return RoutineTurn(reply: "", costUSD: 0) }
                 let reply = Self.lastAgentReply(in: chat.messages, since: countBefore)
                 return RoutineTurn(reply: reply, costUSD: max(0, chat.costUSD - costBefore),
-                                   agentID: agent.id, model: chat.resolvedModel)
+                                   agentID: agent.id, model: chat.resolvedModel,
+                                   problem: reply.isEmpty ? Self.lastProblem(in: chat.messages, since: countBefore) : nil)
             },
-            startFresh: { await chat.startNewChat() },
+            startFresh: { await chat.startNewChat(routine: routine.name) },
             agentID: agent.id,
             whenQueuedTurnRuns: { chat.queuedTurnObserver = $0 },
-            announce: { reply in
-                guard chat.waitingStatus == nil else { return }
-                PushRelay.shared.turnFinished(project: project.lastPathComponent, agentID: agent.id,
-                                              agentName: agent.name, reply: reply)
-            },
+            waitsOnPerson: { chat.waitingStatus != nil },
             followUps: { chat.followUpSetter = $0 }
         ))
     }

@@ -131,10 +131,11 @@ final class ChatViewModelStoppedAgentSendTests: XCTestCase {
     }
 
     func testCompactOnStoppedAgentWithAStoredSessionStartsItFirst() async throws {
-        try storeSessionID("s-compact")
         let runtime = MockAgentRuntime()
         runtime.events = [Self.result]
         let vm = makeViewModel(runtime: runtime)
+        // What a past turn left: `/compact` needs it before it sends anything.
+        vm.adoptClaudeSessionID("s-compact")
 
         vm.inputText = "/compact"
         await vm.send()
@@ -158,10 +159,10 @@ final class ChatViewModelStoppedAgentSendTests: XCTestCase {
     }
 
     func testRecapCompactAndGoalOnALiveSessionStartNothing() async throws {
-        try storeSessionID("s-live")
         let runtime = MockAgentRuntime()
         runtime.events = [Self.goalCompleteResult]
         let vm = try await makeLiveViewModel(runtime: runtime)
+        vm.adoptClaudeSessionID("s-live")
 
         for command in ["/recap", "/compact", "/goal the tests pass"] {
             vm.inputText = command
@@ -210,15 +211,6 @@ final class ChatViewModelStoppedAgentSendTests: XCTestCase {
         try await orchestrator.startAgent("test-agent", cwd: projectURL)
         runtime.lastSessionOptions = nil
         return ChatViewModel(agentID: "test-agent", projectURL: projectURL, orchestrator: orchestrator)
-    }
-
-    /// The Claude session id a past turn would have left in the project config
-    /// — what `/compact` needs before it sends anything.
-    private func storeSessionID(_ sessionID: String) throws {
-        let project = KiteloopProject(rootURL: projectURL)
-        var config = project.loadConfig()
-        config.agentSessionIDs = ["Test": sessionID]
-        try project.saveConfig(config)
     }
 
     /// A view model over an agent that was added but never started — the state

@@ -33,6 +33,9 @@ final class MockAgentRuntime: AgentRuntime, @unchecked Sendable {
     /// Thrown by every `startSession` while set — a restart that cannot bring
     /// the agent back.
     var startSessionError: Error?
+    /// Session ids this runtime no longer has — what `hasSession` says no to.
+    var lostSessionIDs: Set<String> = []
+    func hasSession(_ sessionID: String) async -> Bool { !lostSessionIDs.contains(sessionID) }
 
     func startSession(agent: Agent, cwd: URL, strategy: ResumeStrategy) async throws -> AgentSession {
         try await startSession(agent: agent, cwd: cwd, strategy: strategy, options: SessionOptions())

@@ -267,6 +267,16 @@ extension KiteloopControlServer {
             .first ?? ""
     }
 
+    /// What the chat showed in place of a reply: the last error or system
+    /// line since the caller's message went in. Nil when it showed none.
+    static func lastProblem(in messages: [Message], since countBefore: Int) -> String? {
+        messages.suffix(from: min(countBefore, messages.count)).reversed().compactMap { msg -> String? in
+            if case .error(let text) = msg.content { return text }
+            if case .system = msg.sender, case .text(let text) = msg.content { return text }
+            return nil
+        }.first
+    }
+
     func agentTranscript(query: [String: String]) -> HTTPServer.Response {
         guard let project = query["project"] else { return .error("Missing ?project=", status: 400) }
         guard let agentRef = query["agent"] else { return .error("Missing ?agent=", status: 400) }
@@ -277,8 +287,12 @@ extension KiteloopControlServer {
             return .error("No agent '\(agentRef)' in this project", status: 404)
         }
         let limit = query["limit"].flatMap(Int.init) ?? Self.transcriptWindow
-        let messages = AgentTranscript.tail(of: entry.session.chatViewModels[agent.id]?.messages ?? [], limit: limit)
-        return .json(["agent": agent.id, "messages": messages])
+        let names = Dictionary(entry.session.orchestrator.agents.map { ($0.id, $0.name) }) { first, _ in first }
+        let messages = AgentTranscript.tail(of: entry.session.chatViewModels[agent.id]?.messages ?? [], limit: limit,
+                                            agentName: { names[$0] ?? $0 })
+        var answer: [String: Any] = ["agent": agent.id, "messages": messages]
+        if let suggestion = entry.session.orchestrator.suggestedReplies[agent.id] { answer["suggestion"] = suggestion }
+        return .json(answer)
     }
 
     // MARK: - Steering an agent from the phone
@@ -499,8 +513,10 @@ extension KiteloopControlServer {
         let after = query["after"].flatMap(UUID.init(uuidString:))
         let limit = query["limit"].flatMap(Int.init) ?? Self.transcriptWindow
         let agentID = agent.id
+        let names = Dictionary(entry.session.orchestrator.agents.map { ($0.id, $0.name) }) { first, _ in first }
         return .sse(keepAlive: 15) { writer in
-            await AgentChatStream.run(vm, agentID: agentID, after: after, limit: limit, writer: writer)
+            await AgentChatStream.run(vm, agentID: agentID, after: after, limit: limit,
+                                      agentName: { names[$0] ?? $0 }, writer: writer)
         }
     }
 }

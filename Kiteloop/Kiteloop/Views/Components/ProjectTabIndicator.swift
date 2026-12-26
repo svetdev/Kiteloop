@@ -51,9 +51,10 @@ extension ProjectTabIndicator {
 private extension WaitingOnYou.Row {
     var clearedByAPerson: Bool {
         switch gate {
-        case .approval, .question: return true
-        // A held change is answered on its own card, not on a tab.
-        case .stale, .configChange: return false
+        case .approval, .question, .alarm: return true
+        // A held change is answered on its own card, not on a tab; a to-do
+        // is the person's own list, which a tab does not shout about.
+        case .stale, .configChange, .todo: return false
         }
     }
 }

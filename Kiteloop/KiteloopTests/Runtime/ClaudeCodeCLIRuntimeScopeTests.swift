@@ -321,6 +321,12 @@ final class ClaudeCodeCLIRuntimeScopeTests: XCTestCase {
     /// with the call that started them — without the flag the chat has only a
     /// subagent's tool calls to draw under its `Agent` row.
     func testEverySpawnForwardsSubagentText() {
+        XCTAssertEqual(ClaudeCodeCLIRuntime.suggestionArguments(unattended: false, offered: true), ["--prompt-suggestions"],
+                       "a session a person talks to predicts their next reply")
+        XCTAssertEqual(ClaudeCodeCLIRuntime.suggestionArguments(unattended: true, offered: true), [],
+                       "an unattended run has nobody to offer one")
+        XCTAssertEqual(ClaudeCodeCLIRuntime.suggestionArguments(unattended: false, offered: false), [],
+                       "a CLI that does not list the flag would refuse to start with it")
         let args = ClaudeCodeCLIRuntime.streamProtocolArguments
         XCTAssertTrue(args.contains("--forward-subagent-text"))
         XCTAssertTrue(args.contains("--print"), "the flag only works with --print")

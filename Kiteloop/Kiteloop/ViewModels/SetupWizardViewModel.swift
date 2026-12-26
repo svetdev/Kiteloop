@@ -187,10 +187,11 @@ class SetupWizardViewModel {
     }
 
     /// The packages the wizard ticks before the person has chosen anything:
-    /// every one except those that turn Operator tools on or carry
-    /// `follow_up`. A package holding control API credentials, or one that can
+    /// every one except those that state Operator tools on or carry
+    /// `follow_up`. A package built around the control API, or one that can
     /// wake itself later, is listed, and joins the team only when the person
-    /// ticks it themselves.
+    /// ticks it themselves. A package that says nothing of Operator tools has
+    /// them as every agent does, and is ticked.
     nonisolated static func preselectedAgentIDs(among packages: [AgentPackage]) -> Set<String> {
         Set(packages.filter { $0.template.operatorToolsEnabled != true && $0.template.tools?.contains("follow_up") != true }
             .map { $0.handle.replacingOccurrences(of: "@", with: "") })

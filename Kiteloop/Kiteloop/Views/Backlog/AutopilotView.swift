@@ -1187,12 +1187,7 @@ struct AutopilotView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Divider()
-            ScrollView {
-                Text(output)
-                    .font(.system(size: 10, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            ToolOutputText(text: output, fontSize: 10, maxHeight: nil)
         }
         .padding(10)
         .frame(width: 560, height: 380)

@@ -635,30 +635,15 @@ struct MessageListContainer: View {
             PanelEmptyState(.chatMessages)
                 .accessibilityIdentifier("chat-empty-state")
         } else if isTranscriptMode {
-            TranscriptView(messages: viewModel.messages)
+            TranscriptView(messages: viewModel.messages,
+                           streamingMessageID: isStreaming ? Self.lastAgentTextID(in: viewModel.messages) : nil)
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 4) {
-                        let resultsByCallID = Dictionary(
-                            viewModel.messages.compactMap { message -> (String, Message.ToolResult)? in
-                                guard case .toolResult(let result) = message.content else { return nil }
-                                return (result.toolCallID, result)
-                            },
-                            uniquingKeysWith: { _, last in last }
-                        )
-                        let lastAgentTextID = viewModel.messages.last(where: {
-                            if case .text = $0.content, case .agent = $0.sender { return $0.parentToolUseID == nil }
-                            return false
-                        })?.id
-                        let displayed = viewModel.messages.filter { Self.shouldDisplay($0) }
-                        let drawing = RowDrawing(
-                            results: resultsByCallID,
-                            children: SubagentChild.byParent(in: viewModel.messages, results: resultsByCallID),
-                            dayMarkers: Self.dayMarkers(for: displayed),
-                            cursorMessageID: isStreaming ? lastAgentTextID : nil,
-                            terminal: ChatView.usesTerminalLook(for: viewModel.messages))
-                        ForEach(chatRows(displayed, drawing: drawing)) { chatRow in
+                        let list = listContent()
+                        let drawing = list.drawing
+                        ForEach(list.rows) { chatRow in
                             switch chatRow {
                             case .message(let message):
                                 DayMarker(label: drawing.dayMarkers[message.id])
@@ -799,10 +784,81 @@ struct MessageListContainer: View {
         var terminal = false
     }
 
-    /// The list's rows: the displayed messages, with runs of tool calls folded
-    /// unless the person turned that off.
-    private func chatRows(_ displayed: [Message], drawing: RowDrawing) -> [ChatRow] {
-        Self.chatRows(displayed, drawing: drawing, folding: foldToolCalls, running: runningCallIDs(in: displayed))
+    /// The list's rows as last worked out, and what they were worked out
+    /// from. Not observed: it is read and written inside one pass of `body`.
+    final class RowCache {
+        struct Key: Equatable {
+            let chat: ObjectIdentifier
+            let shape: Int
+            let folding: Bool
+        }
+
+        var key: Key?
+        var displayed: [Message] = []
+        var drawing = RowDrawing()
+        var running: Set<String> = []
+        var rows: [ChatRow] = []
+    }
+
+    @State private var rowCache = RowCache()
+
+    /// The rows to draw and what they are drawn with.
+    ///
+    /// Working these out is several passes over the whole conversation, and
+    /// `body` runs on every streamed chunk, so they are kept until something
+    /// they depend on moves: the list itself (`messagesShape`), the fold
+    /// setting, or which calls are still running. A chunk moves none of
+    /// those — it changes one reply's text, and that one row is swapped in.
+    private func listContent() -> (rows: [ChatRow], drawing: RowDrawing) {
+        MainThreadWork.shared.measure("chat rows", size: viewModel.messages.count) {
+            let cache = rowCache
+            let key = RowCache.Key(chat: ObjectIdentifier(viewModel), shape: viewModel.messagesShape, folding: foldToolCalls)
+            let moved = cache.key != key
+            if moved {
+                cache.key = key
+                cache.displayed = viewModel.messages.filter { Self.shouldDisplay($0) }
+                cache.drawing = Self.rowDrawing(for: viewModel.messages, displayed: cache.displayed)
+            }
+            let running = runningCallIDs(in: cache.displayed)
+            if moved || running != cache.running {
+                cache.running = running
+                cache.rows = Self.chatRows(cache.displayed, drawing: cache.drawing, folding: foldToolCalls, running: running)
+            }
+            var drawing = cache.drawing
+            drawing.cursorMessageID = isStreaming ? Self.lastAgentTextID(in: viewModel.messages) : nil
+            return (Self.rows(cache.rows, showing: viewModel.streamedMessageID, from: viewModel.messages), drawing)
+        }
+    }
+
+    /// `rows` with the reply a streamed chunk was last written into shown as
+    /// it stands in `messages` now.
+    static func rows(_ rows: [ChatRow], showing streamedID: UUID?, from messages: [Message]) -> [ChatRow] {
+        guard let streamedID, let current = messages.last(where: { $0.id == streamedID }) else { return rows }
+        return ChatRow.replacing(current, in: rows)
+    }
+
+    /// Everything about the rows that comes from the conversation alone.
+    static func rowDrawing(for messages: [Message], displayed: [Message]) -> RowDrawing {
+        let results = Dictionary(
+            messages.compactMap { message -> (String, Message.ToolResult)? in
+                guard case .toolResult(let result) = message.content else { return nil }
+                return (result.toolCallID, result)
+            },
+            uniquingKeysWith: { _, last in last }
+        )
+        return RowDrawing(
+            results: results,
+            children: SubagentChild.byParent(in: messages, results: results),
+            dayMarkers: dayMarkers(for: displayed),
+            terminal: ChatView.usesTerminalLook(for: messages))
+    }
+
+    /// The agent's newest own text — the reply a running turn is writing.
+    static func lastAgentTextID(in messages: [Message]) -> UUID? {
+        messages.last(where: {
+            if case .text = $0.content, case .agent = $0.sender { return $0.parentToolUseID == nil }
+            return false
+        })?.id
     }
 
     static func chatRows(_ displayed: [Message], drawing: RowDrawing, folding: Bool, running: Set<String>) -> [ChatRow] {

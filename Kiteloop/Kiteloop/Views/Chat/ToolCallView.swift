@@ -1,3 +1,4 @@
+import AppKit
 import KiteloopCore
 import SwiftUI
 
@@ -139,17 +140,8 @@ struct ToolCallView: View {
 
             if let result, !result.output.isEmpty {
                 Divider()
-                ScrollView {
-                    Text(result.output)
-                        .font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                }
-                .frame(maxHeight: 200)
-                .modifier(ToolOutputCopyOverlay(result: result))
+                ToolOutputText(text: result.output, color: .secondaryLabelColor)
+                    .modifier(ToolOutputCopyOverlay(result: result))
             }
         }
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.5))
@@ -450,19 +442,107 @@ struct ToolResultView: View {
             }
 
             if isExpanded {
-                ScrollView {
-                    Text(result.output)
-                        .font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                }
-                .frame(maxHeight: 200)
-                .background(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+                ToolOutputText(text: result.output)
+                    .background(Color(nsColor: .controlBackgroundColor).opacity(0.5))
                 .modifier(ToolOutputCopyOverlay(result: result))
             }
+        }
+    }
+}
+
+/// A tool's output in a box that scrolls, as tall as the output up to
+/// `maxHeight` and no taller.
+///
+/// An AppKit text view rather than a `Text` in a `ScrollView`: a `Text` lays
+/// out every line of its string before the first is drawn, so unfolding a
+/// megabyte of build log held the main thread for the whole megabyte to fill
+/// a box two hundred points tall. This lays out what the box shows, and the
+/// rest as it is scrolled to.
+struct ToolOutputText: NSViewRepresentable {
+    let text: String
+    var color: NSColor = .labelColor
+    var fontSize: CGFloat = NSFont.preferredFont(forTextStyle: .caption2).pointSize
+    /// Nil for a box that takes whatever height it is given.
+    var maxHeight: CGFloat? = 200
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = PassThroughScrollView()
+        let textView = Self.makeTextView()
+        scrollView.documentView = textView
+        scrollView.hasVerticalScroller = true
+        scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
+        Self.show(text, in: textView, font: font, color: color)
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        guard let textView = scrollView.documentView as? NSTextView, textView.string != text else { return }
+        Self.show(text, in: textView, font: font, color: color)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
+        guard let maxHeight, let width = proposal.width, width.isFinite, width > 0,
+              let textView = nsView.documentView as? NSTextView else { return nil }
+        return CGSize(width: width, height: Self.height(of: textView, atWidth: width, upTo: maxHeight))
+    }
+
+    private var font: NSFont { .monospacedSystemFont(ofSize: fontSize, weight: .regular) }
+
+    static func makeTextView() -> NSTextView {
+        let textView = NSTextView()
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.drawsBackground = false
+        textView.isRichText = false
+        textView.textContainerInset = NSSize(width: 12, height: 6)
+        textView.textContainer?.lineFragmentPadding = 0
+        textView.textContainer?.widthTracksTextView = true
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        // What makes a long output cheap: lines are laid out as they come into view.
+        textView.layoutManager?.allowsNonContiguousLayout = true
+        return textView
+    }
+
+    static func show(_ text: String, in textView: NSTextView, font: NSFont, color: NSColor) {
+        textView.textStorage?.setAttributedString(
+            NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color]))
+    }
+
+    /// The box's height for `textView`'s text wrapped at `width`: the text's
+    /// own height while that is under `limit`, and `limit` from there on.
+    /// Only as much text as `limit` could show is laid out to find out.
+    static func height(of textView: NSTextView, atWidth width: CGFloat, upTo limit: CGFloat) -> CGFloat {
+        guard let layoutManager = textView.layoutManager, let container = textView.textContainer,
+              let storage = textView.textStorage else { return limit }
+        let inset = textView.textContainerInset
+        // The container follows the text view's width, so the view is given
+        // the width being asked about before anything is measured.
+        textView.setFrameSize(NSSize(width: width, height: textView.frame.height))
+        container.size = NSSize(width: max(width - inset.width * 2, 1), height: .greatestFiniteMagnitude)
+        let box = NSRect(x: 0, y: 0, width: container.size.width, height: limit)
+        layoutManager.ensureLayout(forBoundingRect: box, in: container)
+        let glyphs = layoutManager.glyphRange(forBoundingRect: box, in: container)
+        let shown = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        guard NSMaxRange(shown) >= storage.length else { return limit }
+        let used = layoutManager.boundingRect(forGlyphRange: glyphs, in: container)
+        return min(limit, ceil(used.maxY) + inset.height * 2)
+    }
+}
+
+/// A scroll view that hands the wheel to whatever is behind it when its own
+/// content has nowhere to go, so a short output under the pointer does not
+/// stop the chat from scrolling.
+final class PassThroughScrollView: NSScrollView {
+    override func scrollWheel(with event: NSEvent) {
+        let contentHeight = documentView?.frame.height ?? 0
+        if contentHeight <= contentView.bounds.height {
+            nextResponder?.scrollWheel(with: event)
+        } else {
+            super.scrollWheel(with: event)
         }
     }
 }

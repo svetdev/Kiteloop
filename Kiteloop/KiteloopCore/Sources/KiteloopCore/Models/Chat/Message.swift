@@ -14,6 +14,10 @@ package struct Message: Identifiable, Codable {
     /// agent's own words, on every other message — a tool call carries its
     /// parent on `ToolCall` — and on a chat saved before this was kept.
     package var parentToolUseID: String?
+    /// On a prompt a routine sent: the routine's name. The chat draws it as
+    /// the routine's and not as something the person typed. Nil on every
+    /// other message, and on a chat saved before this was kept.
+    package var routine: String? = nil
 
     package enum Sender: Codable, Equatable {
         case human

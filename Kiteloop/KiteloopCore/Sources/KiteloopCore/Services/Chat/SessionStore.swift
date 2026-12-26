@@ -51,8 +51,30 @@ package final class SessionStore {
         sessions[agentID] ?? []
     }
 
-    package func createSession(agentID: String) -> ChatSession {
-        let session = ChatSession(agentID: agentID)
+    /// The chat `agentID` comes back to: its newest that a person started. A
+    /// routine's run is newer for a while after it fires, and is not this.
+    package func openSession(for agentID: String) -> ChatSession? {
+        sessions(for: agentID).first { $0.routine == nil }
+    }
+
+    /// Moves what the project config kept — one CLI session id per agent
+    /// *name* — onto the chats, which is where a session id is kept now. The
+    /// id under a name was written by whichever agent of that name answered
+    /// last, so it goes to that agent's newest chat: the newest among them
+    /// all. A name no agent carries is dropped.
+    package func adopt(sessionIDsByName: [String: String], agents: [(id: String, name: String)]) {
+        for (name, sessionID) in sessionIDsByName where !sessionID.isEmpty {
+            let newest = agents.filter { $0.name == name }
+                .compactMap { sessions(for: $0.id).first }
+                .max { $0.lastMessageAt < $1.lastMessageAt }
+            guard var chat = newest, chat.claudeSessionID != sessionID else { continue }
+            chat.claudeSessionID = sessionID
+            updateSession(chat)
+        }
+    }
+
+    package func createSession(agentID: String, routine: String? = nil) -> ChatSession {
+        let session = ChatSession(agentID: agentID, routine: routine)
         sessions[agentID, default: []].insert(session, at: 0)
         save(agentID: agentID)
         return session

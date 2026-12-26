@@ -31,6 +31,11 @@ final class RoutineRunnerTests: XCTestCase {
     /// The replies the person was told of, and what answers a `follow_up`
     /// call while a routine's turn runs.
     private var announced: [String] = []
+    /// Everything the person was told of, the reply's notice among them;
+    /// what telling them answers; and whether the turn stopped to ask.
+    private var notices: [RoutineNotice] = []
+    private var told: String?
+    private var waitsOnPerson = false
     private var followUp: (@MainActor (String) -> String)?
     private var digests: [String] = []
 
@@ -74,8 +79,13 @@ final class RoutineRunnerTests: XCTestCase {
                 startFresh: { self.calls.append("fresh") },
                 agentID: self.agentIDs[routine.id],
                 whenQueuedTurnRuns: { self.queuedTurn = $0 },
-                announce: { self.announced.append($0) },
+                waitsOnPerson: { self.waitsOnPerson },
                 followUps: { self.followUp = $0 }))
+        }
+        runner.tell = { [unowned self] notice in
+            self.notices.append(notice)
+            if notice.kind == .reply { self.announced.append(notice.text) }
+            return self.told
         }
         runner.deliverDigest = { [unowned self] title, body in self.digests.append("\(title)\n\(body)") }
         runner.charge = { [unowned self] cost, _, attribution in
@@ -1370,5 +1380,143 @@ final class RoutineRunnerTests: XCTestCase {
 
         XCTAssertEqual(runner.routines.first?.armedAt, date(16, 6))
         XCTAssertEqual(store.routines().first?.armedAt, date(16, 6))
+    }
+
+    // MARK: - Telling the person
+
+    func testAReplyIsToldUnderTheRoutinesNameWithItsRunAndWhatBecameOfItIsKept() async throws {
+        told = "sent to 1 phone(s)"
+        agentIDs["brief"] = "chief-1"
+        let runner = try runner([brief()])
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+
+        let run = try XCTUnwrap(runner.lastRun(of: "brief"))
+        let notice = try XCTUnwrap(notices.first)
+        XCTAssertEqual(notices.count, 1)
+        XCTAssertEqual(notice.title, "Morning brief")
+        XCTAssertEqual(notice.body, "Three things today.")
+        XCTAssertEqual(notice.info, ["kind": "routine", "project": "vault", "routine": "brief", "run": run.id,
+                                     "outcome": "reply", "agent": "chief-1"])
+        XCTAssertEqual(run.told, "sent to 1 phone(s)")
+        XCTAssertEqual(store.runs(now: now).last?.told, "sent to 1 phone(s)")
+        XCTAssertEqual(runner.runs.count, 1, "the run is marked, not written again")
+    }
+
+    func testAReplyOfSeveralLinesIsKeptWholeAndOneLineIsNotKeptTwice() async throws {
+        let runner = try runner([brief()])
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+        XCTAssertEqual(runner.lastRun(of: "brief")?.fullReply, "Three things today.\nFirst…")
+
+        turn = RoutineTurn(reply: "All quiet.", costUSD: 0)
+        now = date(17, 7)
+        for firing in runner.look() { await firing.value }
+        XCTAssertEqual(runner.lastRun(of: "brief")?.reply, "All quiet.")
+        XCTAssertNil(runner.lastRun(of: "brief")?.fullReply)
+    }
+
+    func testAScheduledPromptThatJoinsAQueueAndOneABudgetRefusesAreBothTold() async throws {
+        busy = true
+        let runner = try runner([brief()])
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+        XCTAssertEqual(notices.map(\.kind), [.queued])
+        XCTAssertEqual(notices.first?.title, "Morning brief — queued")
+
+        busy = false
+        runner.budgetRefusal = { _ in "daily budget $5.00 exhausted" }
+        now = date(17, 7)
+        for firing in runner.look() { await firing.value }
+        XCTAssertEqual(notices.map(\.kind), [.queued, .refused])
+        XCTAssertEqual(notices.last?.text, "daily budget $5.00 exhausted")
+        XCTAssertEqual(announced, [])
+    }
+
+    // MARK: - A limit on lateness
+
+    private func cue(within: Int?) -> Routine {
+        Routine(id: "cue", name: "Class cue", project: "/Users/someone/vault", agent: "Chief", prompt: "What to drill.",
+                trigger: .init(at: "07:00", within: within), armed: true)
+    }
+
+    func testAnOccurrenceFoundPastItsLimitIsSkippedSaidAndNotSentLater() async throws {
+        let runner = try runner([cue(within: 30)])
+        now = date(16, 9)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(sent, [])
+        let run = try XCTUnwrap(runner.lastRun(of: "cue"))
+        XCTAssertEqual(run.outcome, .skipped)
+        XCTAssertEqual(run.reason, "it fell due 120 min ago, past its limit of 30 min")
+        XCTAssertEqual(run.scheduledFor, date(16, 7))
+        XCTAssertEqual(notices.map(\.title), ["Class cue — skipped"])
+        XCTAssertEqual(notices.first?.project, "vault", "the folder's name, as the phone names a project")
+        XCTAssertEqual(notices.first?.keepFor, 30 * 60)
+
+        XCTAssertTrue(runner.look().isEmpty, "skipped once")
+        XCTAssertEqual(runner.nextWake, date(17, 7))
+    }
+
+    func testAnOccurrenceInsideItsLimitIsSentAndOneWithNoLimitHoweverLate() async throws {
+        let limited = try runner([cue(within: 30)])
+        now = date(16, 7, 20)
+        for firing in limited.look() { await firing.value }
+        XCTAssertEqual(sent, ["What to drill."])
+
+        store = RoutineStore(directory: try makeTemporaryDirectory(prefix: "routine-runner"))
+        now = date(16, 6)
+        let unlimited = try runner([cue(within: nil)])
+        now = date(17, 5)
+        for firing in unlimited.look() { await firing.value }
+        XCTAssertEqual(sent.count, 2)
+        XCTAssertEqual(unlimited.lastRun(of: "cue")?.outcome, .started)
+    }
+
+    // MARK: - A turn that said nothing
+
+    func testATurnThatSaidNothingIsSentOnceMoreAndASecondSilenceIsFailedAndTold() async throws {
+        turn = RoutineTurn(reply: "", costUSD: 0, problem: "Failed to start session: not logged in\nmore")
+        let runner = try runner([brief(conversation: .fresh)])
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(sent.count, 2, "once more, and no third time")
+        XCTAssertEqual(runner.runs.map(\.outcome), [.failed, .failed])
+        let run = try XCTUnwrap(runner.lastRun(of: "brief"))
+        XCTAssertEqual(run.reason, "the turn ended with nothing said: Failed to start session: not logged in")
+        XCTAssertEqual(run.finishedAt, date(16, 7))
+        XCTAssertEqual(notices.map(\.kind), [.failed], "told once, after the second")
+        XCTAssertEqual(notices.first?.run, run.id)
+        XCTAssertEqual(RoutineHealth.attention(routines: runner.routines, lastRun: runner.lastRun).map(\.severity),
+                       [.error])
+        XCTAssertTrue(runner.look().isEmpty, "the occurrence is not owed again")
+    }
+
+    func testASecondSendingThatAnswersIsAnOrdinaryRun() async throws {
+        turn = RoutineTurn(reply: "", costUSD: 0)
+        duringTurn = { [unowned self] in
+            if self.sent.count == 2 { self.turn = RoutineTurn(reply: "Here it is.", costUSD: 0.1) }
+        }
+        let runner = try runner([brief()])
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(runner.runs.map(\.outcome), [.failed, .started])
+        XCTAssertEqual(runner.runs.first?.reason, "the turn ended with nothing said")
+        XCTAssertEqual(notices.map(\.kind), [.reply])
+        XCTAssertEqual(announced, ["Here it is."])
+    }
+
+    func testATurnThatStoppedToAskThePersonIsNotAFailureAndHasItsOwnNotice() async throws {
+        turn = RoutineTurn(reply: "", costUSD: 0)
+        waitsOnPerson = true
+        let runner = try runner([brief()])
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(runner.lastRun(of: "brief")?.outcome, .started)
+        XCTAssertEqual(notices, [])
     }
 }

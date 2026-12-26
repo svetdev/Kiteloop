@@ -209,8 +209,8 @@ final class PackInstallPlanTests: XCTestCase {
         let plan = try plan()
 
         XCTAssertTrue(plan.callouts.contains(
-            "Agent Scout asks for Operator tools: it would hold the control API's operator token."))
-        XCTAssertTrue(plan.account.contains("• Agent Scout asks for Operator tools"))
+            "Agent Scout gets Operator tools: it would hold the control API's operator token."))
+        XCTAssertTrue(plan.account.contains("• Agent Scout gets Operator tools"))
     }
 
     func testAnAgentAskingForReadOnlyOperatorToolsSaysWhichCredential() throws {
@@ -218,7 +218,7 @@ final class PackInstallPlanTests: XCTestCase {
         try writeAgent(#", "operatorToolsEnabled": true, "controlAccess": "read""#)
 
         XCTAssertTrue(try plan().callouts.contains(
-            "Agent Scout asks for Operator tools: it would hold a read-only control API token."))
+            "Agent Scout gets Operator tools: it would hold a read-only control API token."))
     }
 
     func testAnAgentAskingForAModeThatIsNotTheProjectsIsCalledOut() throws {
@@ -238,7 +238,7 @@ final class PackInstallPlanTests: XCTestCase {
         let plan = try plan(target(mode: "plan"))
 
         XCTAssertEqual(plan.agents.first?.permissionMode, "plan")
-        XCTAssertFalse(plan.callouts.contains { $0.hasPrefix("Agent") })
+        XCTAssertFalse(plan.callouts.contains { $0.contains("permission mode") })
     }
 
     func testAnAgentAskingForTheProjectsOwnModeIsNotCalledOut() throws {

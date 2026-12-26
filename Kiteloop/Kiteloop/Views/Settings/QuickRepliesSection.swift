@@ -18,7 +18,7 @@ struct QuickRepliesSection: View {
                     .disabled(QuickReplies.list(from: text) == QuickReplies.effective(globalConfigStore.config))
                 Spacer()
             }
-            Text("One per line. The phone shows them above its chat: tapping one sends it, or queues it while the agent is working. Save an empty list to show none.")
+            Text("One per line. The phone shows them above its chat: tapping one sends it, or queues it while the agent is working. With none, the phone offers only Yes and No, when the agent has just asked a question.")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }

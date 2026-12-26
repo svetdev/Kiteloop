@@ -1,19 +1,38 @@
 import Foundation
 
-/// The one line a phone shows for a tool call — the tool's name and what it
-/// was pointed at — the way Claude Code's own transcript reads
-/// (`Bash(git status)`, `Read(Services/Foo.swift)`), instead of a bare `Bash`
-/// repeated ten times. The input is the tool's JSON, kept short and on one
-/// line; a tool this doesn't know keeps its name alone.
+/// The one line a phone shows for a tool call, in a person's words: what was
+/// done and to what — `Edited Services/Foo.swift`, `Searched for retryLimit` —
+/// not the tool's own name, which means nothing to someone who has not used
+/// Claude Code (`Bash` is its shell). A shell call that says what it is for
+/// reads as that sentence alone. The input is the tool's JSON, kept short and
+/// on one line; a tool this doesn't know keeps its name.
 package enum ToolCallSummary {
     /// Longest summary worth a phone row.
     package static let maxLength = 80
 
-    /// `"<name> — <summary>"`, or `"<name>"` when the input says nothing worth
-    /// a summary.
+    /// What a known tool did, as the words that go before what it was pointed
+    /// at, and what the line reads as when the input names nothing.
+    private static let wording: [String: (verb: String, bare: String)] = [
+        "Bash": ("Ran:", "Ran a command"),
+        "Read": ("Read", "Read a file"), "Write": ("Wrote", "Wrote a file"),
+        "Edit": ("Edited", "Edited a file"), "MultiEdit": ("Edited", "Edited a file"),
+        "NotebookEdit": ("Edited", "Edited a notebook"),
+        "Grep": ("Searched for", "Searched the files"), "Glob": ("Looked for files named", "Looked for files"),
+        "Agent": ("Asked a helper:", "Asked a helper"), "Task": ("Asked a helper:", "Asked a helper"),
+        "WebFetch": ("Opened", "Opened a web page"), "WebSearch": ("Searched the web for", "Searched the web"),
+        "Skill": ("Used the skill", "Used a skill"),
+    ]
+
+    /// The line for one call. A shell call's own description is the whole
+    /// line; a tool outside the table reads `"<name> — <summary>"`, or its
+    /// name alone.
     package static func line(name: String, input: String) -> String {
-        guard let summary = summary(name: name, input: input) else { return name }
-        return "\(name) — \(summary)"
+        let summary = summary(name: name, input: input)
+        guard let words = wording[name] else { return summary.map { "\(name) — \($0)" } ?? name }
+        guard let summary else { return words.bare }
+        if name == "Bash", let description = fields(of: input)?["description"],
+           !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return summary }
+        return "\(words.verb) \(summary)"
     }
 
     /// The part of the input a person would read, by tool: what Bash ran (its

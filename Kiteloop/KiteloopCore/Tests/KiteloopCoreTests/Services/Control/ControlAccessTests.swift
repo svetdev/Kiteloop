@@ -21,6 +21,7 @@ final class ControlAccessTests: XCTestCase {
         ("POST", "/v1/outcomes/proposals/approve"),
         ("POST", "/v1/outcomes/proposals/reject"),
         ("POST", "/v1/jobs/start"),
+        ("POST", "/v1/notices/:id/acknowledge"),
     ]
 
     /// The gates there were before those: approving an item or a run, landing a branch.

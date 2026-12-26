@@ -177,7 +177,8 @@ struct TerminalMessageRow: View {
         HStack(alignment: .top, spacing: 8) {
             Text(TerminalStyle.replyMark).font(TerminalStyle.font).foregroundStyle(.primary)
             HStack(alignment: .lastTextBaseline, spacing: 0) {
-                SelectableMarkdownView(markdown: text, monospaced: true, onBranchFromHere: onBranchFromHere)
+                SelectableMarkdownView(markdown: text, monospaced: true, isStreaming: showStreamingCursor,
+                                       onBranchFromHere: onBranchFromHere)
                     .fixedSize(horizontal: false, vertical: true)
                 if showStreamingCursor { BlinkingCursor() }
             }

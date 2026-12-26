@@ -13,6 +13,8 @@ package protocol AgentChatSource: AnyObject {
     var pendingHumanToolCallID: String? { get }
     /// Whether a plan card waits for an answer.
     var hasOpenPlanCard: Bool { get }
+    /// The reply the agent's session predicts comes next, while it waits.
+    var suggestedReply: String? { get }
 }
 
 extension AgentChatSource {
@@ -32,15 +34,21 @@ extension AgentChatSource {
 package enum AgentChatStream {
 
     package static func run(_ vm: some AgentChatSource, agentID: String, after: UUID?, limit: Int,
+                    agentName: @escaping (String) -> String = { $0 },
                     writer: HTTPServer.SSEWriter) async {
-        var tracker = AgentTranscript.Tracker(messages: Array(vm.messages.suffix(limit)), after: after)
+        var tracker = AgentTranscript.Tracker(messages: Array(vm.messages.suffix(limit)), after: after,
+                                              agentName: agentName)
         var lastWorking: Bool?
+        var lastSuggestion: String?
         let signal = ChangeSignal()
         writer.whenClosed { Task { @MainActor in signal.close() } }
         while !writer.isClosed && !signal.isClosed {
-            if vm.isStreaming != lastWorking {
+            if vm.isStreaming != lastWorking || vm.suggestedReply != lastSuggestion {
                 lastWorking = vm.isStreaming
-                send(["type": "state", "agent": agentID, "working": vm.isStreaming], to: writer)
+                lastSuggestion = vm.suggestedReply
+                var state: [String: Any] = ["type": "state", "agent": agentID, "working": vm.isStreaming]
+                if let suggestion = vm.suggestedReply { state["suggestion"] = suggestion }
+                send(state, to: writer)
             }
             for message in tracker.changes(in: Array(vm.messages.suffix(limit))) {
                 send(["type": "message", "agent": agentID, "message": message], to: writer)
@@ -48,6 +56,7 @@ package enum AgentChatStream {
             withObservationTracking {
                 _ = vm.messages
                 _ = vm.isStreaming
+                _ = vm.suggestedReply
             } onChange: {
                 Task { @MainActor in signal.fire() }
             }

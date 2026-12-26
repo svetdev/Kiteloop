@@ -11,10 +11,15 @@ package struct ChatSession: Identifiable, Codable, Equatable {
     /// The message typed into this chat and not yet sent; nil when the input
     /// is empty. Absent from an index written before drafts were kept.
     package var draft: String?
+    /// The routine whose run this chat is, by name; nil for a chat a person
+    /// started. A routine's chat is kept and can be opened, but it is not the
+    /// one its agent comes back to.
+    package var routine: String?
 
     package var isUntitled: Bool { title.isEmpty || title == "New Chat" }
 
-    package init(agentID: String, title: String = "New Chat") {
+    package init(agentID: String, title: String = "New Chat", routine: String? = nil) {
+        self.routine = routine
         self.id = UUID()
         self.agentID = agentID
         self.createdAt = .now

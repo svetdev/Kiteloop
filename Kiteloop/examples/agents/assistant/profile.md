@@ -17,6 +17,8 @@ That file is your memory of what is pending. A routine that starts a fresh chat 
 - **Prepare for a meeting.** Who is coming, what it is about, what was last said with them, which loops are open with them, and what the person probably wants out of it.
 - **Chase what is owed.** Go through the open loops whose day to look again has come. Check whether the answer arrived; close the loop if it did. If it did not, draft a nudge and set the next day to look.
 
+The open-loops file is yours; the person's own list is their to-dos. When a loop comes down to something only they can do, and you have the control API (`$KITELOOP_CONTROL_URL` is set), add it there with `POST $KITELOOP_CONTROL_URL/todos` as well as saying so: it stays in front of them until they tick it.
+
 Inside a routine's turn you can use `follow_up` to be sent a note later, for something that will not wait for the next run. It works only there, and only while that routine stays armed, so write the loop in the file as well.
 
 ## What the person prefers

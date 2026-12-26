@@ -169,6 +169,7 @@ struct RoutineCard: View {
         case .queued: return "last prompt queued behind a turn"
         case .skipped: return "last skipped — \(run.reason ?? "its check found nothing")"
         case .refused: return "last refused — \(run.reason ?? "no reason given")"
+        case .failed: return "last failed — \(run.reason ?? "the turn ended with nothing said")"
         case .waiting: return "waiting — \(run.reason ?? "its agent cannot be reached")"
         }
     }
@@ -176,16 +177,21 @@ struct RoutineCard: View {
     /// A past run on its own line: what the agent said for one that ran, and
     /// otherwise why it did not, with what it cost when it cost anything.
     static func historyLine(for run: RoutineRun) -> String {
-        let what: String
-        switch run.outcome {
-        case .started: what = cause(of: run) + spoken(in: run)
-        case .queued: what = "Queued behind a turn"
-        case .skipped: what = "Skipped — \(run.reason ?? "its check found nothing")"
-        case .refused: what = "Refused — \(run.reason ?? "no reason given")"
-        case .waiting: what = "Waiting — \(run.reason ?? "its agent cannot be reached")"
-        }
+        let what = happened(in: run)
         guard let cost = run.costUSD, cost > 0 else { return what }
         return "\(what) · \(String(format: "$%.2f", cost))"
+    }
+
+    /// What became of a run, before what it cost.
+    private static func happened(in run: RoutineRun) -> String {
+        switch run.outcome {
+        case .started: return cause(of: run) + spoken(in: run)
+        case .queued: return "Queued behind a turn"
+        case .skipped: return "Skipped — \(run.reason ?? "its check found nothing")"
+        case .refused: return "Refused — \(run.reason ?? "no reason given")"
+        case .failed: return "Failed — \(run.reason ?? "the turn ended with nothing said")"
+        case .waiting: return "Waiting — \(run.reason ?? "its agent cannot be reached")"
+        }
     }
 
     /// A turn that ran, as what the agent said — or, when it said nothing
@@ -211,12 +217,12 @@ struct RoutineCard: View {
     }
 
     /// The dot beside a run: green for a turn that ran, orange for one held up
-    /// or skipped, red for one refused, grey for a routine that has never run.
+    /// or skipped, red for one refused or failed, grey for a routine that has never run.
     static func tint(of run: RoutineRun?) -> Color {
         switch run?.outcome {
         case .started: return .green
         case .queued, .skipped, .waiting: return .orange
-        case .refused: return .red
+        case .refused, .failed: return .red
         case nil: return .secondary
         }
     }

@@ -31,7 +31,7 @@ final class AgentPackageTests: XCTestCase {
         XCTAssertEqual(template.mcpServers, [])
         XCTAssertEqual(template.skills, [])
         XCTAssertEqual(template.description, "")
-        XCTAssertFalse(template.operatorToolsEnabled)
+        XCTAssertTrue(template.operatorToolsEnabled)
         XCTAssertEqual(template.controlAccess, .whenUnstated)
     }
 

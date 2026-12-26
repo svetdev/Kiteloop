@@ -4,8 +4,11 @@ import KiteloopSettings
 /// The phone's one-tap replies, kept on the Mac so every paired phone offers
 /// the same ones (`GET /v1/quick-replies`, edited in Settings → Control API).
 package enum QuickReplies {
-    /// What a list never set reads as: the replies a phone sends most.
-    package static let starters = ["Continue", "Yes, go ahead", "Run the tests"]
+    /// What a list never set reads as: none. A reply worth a tap depends on
+    /// who the agent is — "Run the tests" means nothing to one that watches a
+    /// room's air — so the list is the person's to write, and the phone
+    /// offers Yes and No by itself when the agent has just asked something.
+    package static let starters: [String] = []
 
     /// The list in effect: the saved one, else the starters.
     package static func effective(_ config: GlobalConfig) -> [String] {

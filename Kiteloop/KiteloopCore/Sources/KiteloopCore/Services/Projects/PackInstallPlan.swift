@@ -269,7 +269,7 @@ extension PackInstallPlan {
         /// a control API credential, or a mode that is not the project's.
         private mutating func callOut(_ agent: PackInspection.Agent) {
             if let credential = agent.credential {
-                callouts.append("Agent \(agent.name) asks for Operator tools: it would hold \(credential).")
+                callouts.append("Agent \(agent.name) gets Operator tools: it would hold \(credential).")
             }
             if let mode = agent.permissionMode, mode != target.defaultPermissionMode {
                 callouts.append("Agent \(agent.name) asks for permission mode \(mode); "

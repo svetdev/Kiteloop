@@ -115,7 +115,7 @@ nothing "corrects" it.
 
 ## Agents, and the one thing they can never do
 
-Any agent can be granted **Operator tools**: a scoped token
+Every agent has **Operator tools** unless you turn them off for it: a scoped token
 (kept in the Keychain) injected into its environment, authorizing
 the whole control API — read every instrument, tweak configs, set
 priorities, start runs, steer a run in flight — **except the three endpoints

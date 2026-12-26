@@ -1,6 +1,6 @@
 import Foundation
 import KiteloopCore
-import Darwin
+import MetricKit
 
 final class HealthMonitor: @unchecked Sendable {
     static let shared = HealthMonitor()
@@ -9,6 +9,23 @@ final class HealthMonitor: @unchecked Sendable {
         let id: UInt64
         let timestamp: Date
         let durationMs: Double
+        /// The measured main-thread work that ran while the probe waited, the
+        /// costliest first; empty when none of the measured sites ran.
+        var work: [MainThreadWork.Share] = []
+
+        /// What filled the stall, as the log line and the Health tab say it.
+        var cause: String { MainThreadWork.summary(of: work, hitchMilliseconds: durationMs) }
+    }
+
+    /// What the agents' processes cost together: every `claude` this app
+    /// started and everything those started in turn.
+    struct AgentProcesses: Equatable {
+        let count: Int
+        let memoryMB: Double
+        /// Processors kept busy since the reading before this one.
+        let cores: Double
+
+        var text: String { String(format: "%.0f MB · %.1f cores", memoryMB, cores) }
     }
 
     struct Snapshot {
@@ -21,6 +38,8 @@ final class HealthMonitor: @unchecked Sendable {
         let agentWorking: Int
         let agentIdle: Int
         let agentCrashed: Int
+        /// Nil until the first reading, and when the app has started no agent.
+        var agentProcesses: AgentProcesses?
 
         /// What the Health tab's memory gauge shows, and whether it reads as
         /// healthy. A reading nobody could take stays unknown rather than
@@ -104,12 +123,25 @@ final class HealthMonitor: @unchecked Sendable {
     private var _cachedAgentIdle = 0
     private var _cachedAgentCrashed = 0
     private var probeScheduler = ProbeScheduler()
+    private var agentRootPIDs: (() -> [pid_t])?
+    private var _agentProcesses: AgentProcesses?
+    private var lastAgentReading: (usage: ProcessUsage.Reading, at: DispatchTime)?
+    private var ticksSinceSample = 0
+    /// A sample line goes to the log once in this many one-second ticks: often
+    /// enough to see memory climb over a sitting, rare enough to leave the log
+    /// to everything else.
+    static let ticksPerSample = 60
 
     private init() {}
 
-    func start(subprocessCountProvider: @escaping () -> Int, orchestratorProvider: @escaping @MainActor () -> Orchestrator?) {
+    func start(
+        subprocessCountProvider: @escaping () -> Int,
+        agentRootPIDs: @escaping () -> [pid_t] = { [] },
+        orchestratorProvider: @escaping @MainActor () -> Orchestrator?
+    ) {
         lock.lock()
         self.subprocessCountProvider = subprocessCountProvider
+        self.agentRootPIDs = agentRootPIDs
         self.orchestratorProvider = orchestratorProvider
         lock.unlock()
 
@@ -132,16 +164,18 @@ final class HealthMonitor: @unchecked Sendable {
         let idle = _cachedAgentIdle
         let crashed = _cachedAgentCrashed
         let countProvider = subprocessCountProvider
+        let agentProcesses = _agentProcesses
         lock.unlock()
 
         return Snapshot(
-            processMemoryMB: Self.residentMemoryMB(),
+            processMemoryMB: Self.processMemoryMB(),
             activeSubprocessCount: countProvider?() ?? 0,
             mainThreadLatencyMs: latency,
             hitches: hitches,
             agentWorking: working,
             agentIdle: idle,
-            agentCrashed: crashed
+            agentCrashed: crashed,
+            agentProcesses: agentProcesses
         )
     }
 
@@ -162,9 +196,13 @@ final class HealthMonitor: @unchecked Sendable {
                 guard let self else { return }
                 let elapsed = Double(DispatchTime.now().uptimeNanoseconds - sent.uptimeNanoseconds) / 1_000_000
                 self.lock.withLock { self.probeScheduler.probeCompleted() }
-                self.recordLatency(elapsed)
+                // Drained on every probe, hitch or not, so the work a hitch
+                // is reported with is the work of its own window.
+                self.recordLatency(elapsed, work: MainThreadWork.shared.drain())
             }
         }
+        readAgentProcesses(now: sent)
+        logSampleWhenDue()
 
         lock.lock()
         let provider = orchestratorProvider
@@ -187,33 +225,151 @@ final class HealthMonitor: @unchecked Sendable {
         }
     }
 
-    private func recordLatency(_ ms: Double) {
+    func recordLatency(_ ms: Double, work: [MainThreadWork.Share] = []) {
         lock.lock()
         _latestLatencyMs = ms
-        if ms >= Self.hitchThresholdMs {
-            _nextHitchID &+= 1
-            let hitch = Hitch(id: _nextHitchID, timestamp: Date(), durationMs: ms)
-            _hitches.append(hitch)
-            if _hitches.count > hitchCapacity {
-                _hitches.removeFirst(_hitches.count - hitchCapacity)
-            }
-            lock.unlock()
-            kiteloopLog("Main thread hitch: \(Int(ms))ms", category: "health", level: .error)
-        } else {
-            lock.unlock()
+        guard ms >= Self.hitchThresholdMs else { return lock.unlock() }
+        _nextHitchID &+= 1
+        let hitch = Hitch(id: _nextHitchID, timestamp: Date(), durationMs: ms, work: work)
+        _hitches.append(hitch)
+        if _hitches.count > hitchCapacity {
+            _hitches.removeFirst(_hitches.count - hitchCapacity)
+        }
+        lock.unlock()
+        kiteloopLog(Self.hitchLine(hitch), category: "health", level: .error)
+    }
+
+    /// `Main thread hitch: 744ms — markdown render 520ms ×3 (182 KB); 224ms elsewhere`.
+    static func hitchLine(_ hitch: Hitch) -> String {
+        "Main thread hitch: \(Int(hitch.durationMs))ms — \(hitch.cause)"
+    }
+
+    /// What the agents' process trees cost as of this tick. Off the main
+    /// thread — the timer's queue — since it is a system call per process.
+    private func readAgentProcesses(now: DispatchTime) {
+        let roots = lock.withLock { agentRootPIDs }?() ?? []
+        let pids = ProcessUsage.processes(inTrees: roots)
+        let usage = pids.compactMap(ProcessUsage.reading(of:)).reduce(.zero, +)
+        lock.withLock {
+            _agentProcesses = Self.agentProcesses(count: pids.count, usage: usage, since: lastAgentReading, now: now)
+            lastAgentReading = (usage, now)
         }
     }
 
-    /// Resident size of this process, or `nil` when `task_info` refused to answer.
-    static func residentMemoryMB() -> Double? {
-        var info = mach_task_basic_info()
-        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size) / 4
-        let result = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
-            }
+    /// The reading the snapshot carries: nil with no agent process running,
+    /// and no processor figure until there is an earlier reading to measure from.
+    static func agentProcesses(
+        count: Int, usage: ProcessUsage.Reading,
+        since earlier: (usage: ProcessUsage.Reading, at: DispatchTime)?, now: DispatchTime
+    ) -> AgentProcesses? {
+        guard count > 0 else { return nil }
+        let cores = earlier.map {
+            ProcessUsage.coresUsed(from: $0.usage, to: usage,
+                                   wallSeconds: Double(now.uptimeNanoseconds - $0.at.uptimeNanoseconds) / 1_000_000_000)
+        } ?? 0
+        return AgentProcesses(count: count, memoryMB: usage.footprintMB, cores: cores)
+    }
+
+    private func logSampleWhenDue() {
+        let due = lock.withLock {
+            ticksSinceSample += 1
+            guard ticksSinceSample >= Self.ticksPerSample else { return false }
+            ticksSinceSample = 0
+            return true
         }
-        guard result == KERN_SUCCESS else { return nil }
-        return Double(info.resident_size) / (1024 * 1024)
+        if due { kiteloopLog(Self.sampleLine(snapshot()), category: "health") }
+    }
+
+    /// One reading of everything the monitor watches, as a log line — the
+    /// history the live gauges do not keep, in the log that is already
+    /// rotated and pruned: `Sample: app 312 MB, 3 agent processes 993 MB
+    /// 0.4 cores, main thread 4 ms, 2 working`.
+    static func sampleLine(_ snapshot: Snapshot) -> String {
+        let agents = snapshot.agentProcesses.map {
+            "\($0.count) agent process\($0.count == 1 ? "" : "es") "
+                + String(format: "%.0f MB %.1f cores", $0.memoryMB, $0.cores)
+        } ?? "no agent processes"
+        return "Sample: app \(snapshot.memoryGauge.text), \(agents), "
+            + "main thread \(snapshot.latencyGauge.text), \(snapshot.agentWorking) working"
+    }
+
+    /// This process's memory footprint — the figure Activity Monitor shows —
+    /// or `nil` when the kernel refused to answer.
+    static func processMemoryMB() -> Double? {
+        ProcessUsage.own()?.footprintMB
+    }
+}
+
+/// Keeps what macOS itself records about this app's hangs, processor overuse
+/// and crashes.
+///
+/// The monitor above times a stall and names the measured work inside it; it
+/// cannot say where an unmeasured one was. MetricKit can: a hang diagnostic
+/// carries the main thread's call stack. Each payload the system delivers is
+/// written as it came, JSON, beside the hang samples under
+/// `~/.kiteloop/diagnostics`, and a line in the log says it arrived.
+final class SystemDiagnostics: NSObject, MXMetricManagerSubscriber, Sendable {
+    static let shared = SystemDiagnostics()
+
+    static var defaultDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appending(path: ".kiteloop/diagnostics")
+    }
+
+    private let directory: URL
+
+    init(directory: URL = SystemDiagnostics.defaultDirectory) {
+        self.directory = directory
+    }
+
+    func start() {
+        MXMetricManager.shared.add(self)
+    }
+
+    func didReceive(_ payloads: [MXDiagnosticPayload]) {
+        for payload in payloads {
+            let kept = Self.keep(payload.jsonRepresentation(), receivedAt: Date(), in: directory)
+            kiteloopLog(Self.receiptLine(hangs: payload.hangDiagnostics?.count ?? 0,
+                                         cpuExceptions: payload.cpuExceptionDiagnostics?.count ?? 0,
+                                         crashes: payload.crashDiagnostics?.count ?? 0,
+                                         keptAt: kept?.lastPathComponent),
+                        category: "health", level: .error)
+        }
+    }
+
+    /// Writes one payload as `metrickit-YYYYMMDD-HHMMSS.json` (UTC) in
+    /// `directory`, made if it is not there; a second payload in the same
+    /// second gets `-2`, and so on. Nil when it could not be written.
+    static func keep(_ payload: Data, receivedAt: Date, in directory: URL) -> URL? {
+        let files = FileManager.default
+        try? files.createDirectory(at: directory, withIntermediateDirectories: true)
+        let stem = "metrickit-" + stamp(receivedAt)
+        var url = directory.appending(path: stem + ".json")
+        var copy = 2
+        while files.fileExists(atPath: url.path(percentEncoded: false)) {
+            url = directory.appending(path: "\(stem)-\(copy).json")
+            copy += 1
+        }
+        do {
+            try payload.write(to: url, options: .withoutOverwriting)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    private static func stamp(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        return formatter.string(from: date)
+    }
+
+    static func receiptLine(hangs: Int, cpuExceptions: Int, crashes: Int, keptAt: String?) -> String {
+        func counted(_ count: Int, _ one: String, _ many: String) -> String { "\(count) \(count == 1 ? one : many)" }
+        let kinds = [counted(hangs, "hang", "hangs"),
+                     counted(cpuExceptions, "CPU exception", "CPU exceptions"),
+                     counted(crashes, "crash", "crashes")].joined(separator: ", ")
+        return "System diagnostics received: \(kinds) — " + (keptAt.map { "kept as \($0)" } ?? "could not be kept")
     }
 }

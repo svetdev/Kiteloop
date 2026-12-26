@@ -35,8 +35,9 @@ required: `handle` (`@name`, matching `^@[a-z0-9-]+$`), `version` (semver),
 file's path, e.g. `profile.md`) — and `knowledge`, with its `critical`, `files`
 and `imports` lists. There is no `id`; the handle is the identity. `avatar`,
 `group`, a one-line `description` and the rest are optional —
-`operatorToolsEnabled: true` among them, which turns Operator tools on for the
-agent, off when absent; the setup wizard lists such a package unticked. Beside
+`operatorToolsEnabled` among them: Operator tools are on for the agent when it
+is absent, and `false` turns them off; the setup wizard lists a package that
+states `true` unticked. Beside
 it, `controlAccess: "read"` hands the agent a token that can only read the
 control API in place of the operator token (`"operator"`, the default when
 absent); an agent that reports and never acts should ask for it. The app decodes

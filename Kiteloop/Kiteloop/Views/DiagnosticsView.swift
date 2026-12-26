@@ -359,6 +359,11 @@ private struct DiagnosticsHealthView: View {
                 color: .blue
             )
             GaugeCard(
+                title: "Agent Processes",
+                value: snapshot.agentProcesses?.text ?? "—",
+                color: .blue
+            )
+            GaugeCard(
                 title: "Main Thread",
                 value: snapshot.latencyGauge.text,
                 color: latencyColor(snapshot.latencyGauge.level)
@@ -421,6 +426,11 @@ private struct DiagnosticsHealthView: View {
                                 .foregroundStyle(hitch.durationMs > 1000 ? .red : .orange)
                                 .frame(width: 80, alignment: .trailing)
                             hitchBar(hitch.durationMs)
+                            Text(hitch.cause)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                                .help(hitch.cause)
                         }
                         .font(.system(.caption, design: .monospaced))
                         .padding(.horizontal, 8)

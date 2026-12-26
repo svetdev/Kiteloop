@@ -248,7 +248,7 @@ final class AgentCodableTests: XCTestCase {
         XCTAssertEqual(agent.crossAgentAccess, [])
         XCTAssertFalse(agent.thinkingEnabled)
         XCTAssertFalse(agent.canAcceptDelegation)
-        XCTAssertFalse(agent.operatorToolsEnabled)
+        XCTAssertTrue(agent.operatorToolsEnabled)
         XCTAssertEqual(agent.state, .idle)
         XCTAssertNil(agent.avatar)
         XCTAssertNil(agent.runtimeKind)
@@ -294,7 +294,7 @@ final class AgentCodableTests: XCTestCase {
         XCTAssertEqual(agent.permissionMode, "auto")
         XCTAssertEqual(agent.state, .idle)
         XCTAssertEqual(agent.tools, [])
-        XCTAssertFalse(agent.operatorToolsEnabled)
+        XCTAssertTrue(agent.operatorToolsEnabled)
         XCTAssertNil(agent.avatar)
         XCTAssertNotNil(UUID(uuidString: agent.id))
     }

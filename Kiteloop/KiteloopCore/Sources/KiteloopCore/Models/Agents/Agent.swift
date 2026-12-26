@@ -31,9 +31,10 @@ package struct Agent: Identifiable, Codable, Equatable {
     package var mcpConfigPath: String?
     /// Grants this agent the operator-scoped control-API token at spawn — its
     /// environment carries `KITELOOP_OPERATOR_TOKEN` and `KITELOOP_CONTROL_URL`,
-    /// plus a bundled knowledge note on how to use them. Off by default: this is
-    /// the same consent pattern as autonomous work, since the token authorizes
-    /// everything the control API does except resolving the human gate.
+    /// plus a bundled knowledge note on how to use them. On unless a person
+    /// turned it off (`AgentControlAccess.enabledWhenUnstated`): the token
+    /// authorizes everything the control API does except resolving the human
+    /// gates, and what changes configuration waits on the person's approval.
     package var operatorToolsEnabled: Bool
     /// Which credential that grant is: the operator token, or a token that can
     /// only read (`AgentControlAccess`). Decides nothing while the grant is off.
@@ -79,7 +80,7 @@ package struct Agent: Identifiable, Codable, Equatable {
         return .claude
     }
 
-    package init(id: String, name: String, model: String, systemPrompt: String, tools: [String], denied: [String], permissionMode: String, subscriptions: [String] = [], mcpServers: [String] = [], skills: [String] = [], avatar: String? = nil, group: String? = nil, effort: String? = nil, maxBudgetUSD: Double? = nil, thinkingEnabled: Bool = false, thinkingBudget: Int? = nil, crossAgentAccess: [String] = [], canAcceptDelegation: Bool = false, runtimeKind: String? = nil, workspacePath: String? = nil, mcpConfigPath: String? = nil, operatorToolsEnabled: Bool = false, asideOfAgentID: String? = nil, state: AgentState) {
+    package init(id: String, name: String, model: String, systemPrompt: String, tools: [String], denied: [String], permissionMode: String, subscriptions: [String] = [], mcpServers: [String] = [], skills: [String] = [], avatar: String? = nil, group: String? = nil, effort: String? = nil, maxBudgetUSD: Double? = nil, thinkingEnabled: Bool = false, thinkingBudget: Int? = nil, crossAgentAccess: [String] = [], canAcceptDelegation: Bool = false, runtimeKind: String? = nil, workspacePath: String? = nil, mcpConfigPath: String? = nil, operatorToolsEnabled: Bool = AgentControlAccess.enabledWhenUnstated, asideOfAgentID: String? = nil, state: AgentState) {
         self.id = id
         self.name = name
         self.model = model
@@ -106,7 +107,7 @@ package struct Agent: Identifiable, Codable, Equatable {
         self.state = state
     }
 
-    package init(name: String, model: String, systemPrompt: String, tools: [String], denied: [String], permissionMode: String, subscriptions: [String] = [], mcpServers: [String] = [], skills: [String] = [], avatar: String? = nil, group: String? = nil, effort: String? = nil, maxBudgetUSD: Double? = nil, thinkingEnabled: Bool = false, thinkingBudget: Int? = nil, crossAgentAccess: [String] = [], canAcceptDelegation: Bool = false, runtimeKind: String? = nil, mcpConfigPath: String? = nil, operatorToolsEnabled: Bool = false) {
+    package init(name: String, model: String, systemPrompt: String, tools: [String], denied: [String], permissionMode: String, subscriptions: [String] = [], mcpServers: [String] = [], skills: [String] = [], avatar: String? = nil, group: String? = nil, effort: String? = nil, maxBudgetUSD: Double? = nil, thinkingEnabled: Bool = false, thinkingBudget: Int? = nil, crossAgentAccess: [String] = [], canAcceptDelegation: Bool = false, runtimeKind: String? = nil, mcpConfigPath: String? = nil, operatorToolsEnabled: Bool = AgentControlAccess.enabledWhenUnstated) {
         self.id = UUID().uuidString
         self.name = name
         self.model = model
@@ -194,7 +195,7 @@ package struct Agent: Identifiable, Codable, Equatable {
         runtimeKind = try container.decodeIfPresent(String.self, forKey: .runtimeKind)
         workspacePath = try container.decodeIfPresent(String.self, forKey: .workspacePath)
         mcpConfigPath = try container.decodeIfPresent(String.self, forKey: .mcpConfigPath)
-        operatorToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .operatorToolsEnabled) ?? false
+        operatorToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .operatorToolsEnabled) ?? AgentControlAccess.enabledWhenUnstated
         controlAccess = try container.decodeIfPresent(AgentControlAccess.self, forKey: .controlAccess) ?? .whenUnstated
         contextCompactPercent = try container.decodeIfPresent(Int.self, forKey: .contextCompactPercent)
         budget = try container.decodeIfPresent(SpendBudget.self, forKey: .budget)

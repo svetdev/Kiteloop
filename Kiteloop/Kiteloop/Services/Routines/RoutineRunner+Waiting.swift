@@ -15,6 +15,8 @@ struct RoutineKept {
     var waitingOn: Set<String> = []
     var digestTime: RoutineDigestTime?
     var deliverDigest: RoutineDigestDelivery?
+    var tell: RoutineTelling?
+    var morning: RoutineMorning?
 
     /// Kept beside the routines, in `directory`.
     init(directory: URL) {
@@ -26,6 +28,16 @@ struct RoutineKept {
 /// The time of day the digest is delivered, `HH:mm`; nil, or a time that does
 /// not parse, is `RoutineDigest.defaultTime`.
 typealias RoutineDigestTime = @MainActor () -> String?
+/// Tells the person of a firing, wherever they are, and answers what became
+/// of telling them; nil when nobody could be told.
+typealias RoutineTelling = @MainActor (RoutineNotice) async -> String?
+
+/// What else the digest's time of day sets going — the morning's push of
+/// to-dos — handed the moment and the digest's schedule on every look.
+typealias RoutineMorning = @MainActor (Date, RoutineSchedule) -> Void
+
+/// Who hears the routines whenever they are read or saved.
+typealias RoutinesHeard = @MainActor ([Routine]) -> Void
 /// Hands the person the digest: a title and a line per report.
 typealias RoutineDigestDelivery = @MainActor (_ title: String, _ body: String) -> Void
 
@@ -47,6 +59,16 @@ extension RoutineRunner {
         set { kept.deliverDigest = newValue }
     }
 
+    var tell: RoutineTelling? {
+        get { kept.tell }
+        set { kept.tell = newValue }
+    }
+
+    var morning: RoutineMorning? {
+        get { kept.morning }
+        set { kept.morning = newValue }
+    }
+
     /// Replaces the follow-ups not yet sent, on file as in memory.
     func keep(_ next: [RoutineFollowUp]) {
         kept.followUps = next
@@ -62,6 +84,7 @@ extension RoutineRunner {
         let fired = inbox.routinesWaiting.compactMap { drainInbox(for: $0) }
             + followUps.filter { $0.due <= now }.sorted { $0.due < $1.due }.compactMap { fire($0, now: now) }
         deliverDigestIfDue(now: now)
+        morning?(now, digestSchedule)
         return fired
     }
 
@@ -70,7 +93,8 @@ extension RoutineRunner {
     func waitingWakes(after now: Date) -> [Date] {
         let armed = Set(routines.filter(\.armed).map(\.id))
         var wakes = followUps.filter { armed.contains($0.routine) }.map { max($0.due, now) }
-        if !RoutineDigest.pending(runs).isEmpty,
+        // With a morning to set going, the digest's time is a wake every day.
+        if morning != nil || !RoutineDigest.pending(runs).isEmpty,
            let digest = digestSchedule.nextOccurrence(after: now, calendar: calendar()) {
             wakes.append(digest)
         }

@@ -36,6 +36,10 @@ struct ProjectSessionContext {
 @MainActor
 @Observable
 final class ProjectSession {
+    /// The selection that shows the project's Overview page: what a project
+    /// opens to. The other pages' ids are the window's own.
+    static let overviewScreenID = "__overview__"
+
     let project: KiteloopProject
     let projectURL: URL
     let orchestrator: Orchestrator
@@ -191,14 +195,14 @@ final class ProjectSession {
             selectedPermissionMode: selectedPermissionMode
         )
         let agentCwd = agentWorkingDirectory(project: project, url: url, context: context)
+        session.adoptSessionIDsKeptByName(config)
         // An agent the person stopped before the app last quit opens stopped.
         if let problem = orch.loadStoppedAgents(from: project.stoppedAgentsURL) { onError?(problem) }
         orch.personStops.openChat = { [weak session] agentID in _ = session?.chatViewModel(for: agentID) }
         await session.startAgents(agentsToStart.filter { !orch.isStoppedByPerson($0.0.id) }, cwd: agentCwd)
 
-        if let firstAgent = orch.agents.first {
-            session.selectedAgentID = firstAgent.id
-        }
+        // A project opens to its Overview; a chat is one click from there.
+        session.selectedAgentID = ProjectSession.overviewScreenID
 
         await orch.skillRegistry.reload()
         await orch.skillRegistry.startWatching()
@@ -392,7 +396,7 @@ final class ProjectSession {
             agent.workspacePath = team.workspacePaths[agent.id]
             agent.mcpConfigPath = team.mcpConfigPaths[agent.id]
             orch.addAgent(agent)
-            return (agent, config.agentSessionIDs?[agent.name])
+            return (agent, nil)
         }
     }
 
@@ -424,20 +428,45 @@ final class ProjectSession {
         return KiteloopProject.workspacesDir(orgName: orgName)
     }
 
+    /// A project config written before a chat kept its own session id holds
+    /// one per agent name. They are moved onto the chats once and the map
+    /// dropped: left behind, it would be read again as it goes stale.
+    func adoptSessionIDsKeptByName(_ config: ProjectConfig) {
+        guard let kept = config.agentSessionIDs, !kept.isEmpty else { return }
+        sessionStore.adopt(sessionIDsByName: kept, agents: orchestrator.agents.map { ($0.id, $0.name) })
+        var config = config
+        config.agentSessionIDs = nil
+        do {
+            try project.saveConfig(config)
+        } catch {
+            sessionLog.error("could not drop the per-name session ids from the project config: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     /// Spawn every agent concurrently, then build each view model here on the
     /// main actor as its agent comes up. Awaiting each task individually means
     /// one agent failing to start doesn't abandon the others.
-    private func startAgents(_ agentsToStart: [(Agent, String?)], cwd agentCwd: URL) async {
+    func startAgents(_ agentsToStart: [(Agent, String?)], cwd agentCwd: URL) async {
         let orch = orchestrator
-        let startTasks: [(String, Task<Void, Error>)] = agentsToStart.map { agent, resumeID in
+        let store = sessionStore
+        // Each agent comes back to its own open chat, and resumes the session
+        // that chat holds if the runtime still has it. Whether it does is the
+        // task's answer, so the chat can say when it has gone.
+        let startTasks: [(String, Task<Bool, Error>)] = agentsToStart.map { agent, _ in
             (agent.id, Task { @MainActor in
+                let saved = store.openSession(for: agent.id)?.claudeSessionID
+                let resumeID = await orch.resumable(saved, for: agent.id)
                 try await orch.startAgent(agent.id, cwd: agentCwd, resumeSessionID: resumeID)
+                return saved?.isEmpty == false && resumeID == nil
             })
         }
         for (agentID, task) in startTasks {
             do {
-                try await task.value
-                chatViewModels[agentID] = makeChatViewModel(agentID: agentID, projectURL: agentCwd)
+                let sessionGone = try await task.value
+                let chat = makeChatViewModel(agentID: agentID, projectURL: agentCwd)
+                chatViewModels[agentID] = chat
+                // Takes the dead id off the chat and says so there.
+                if sessionGone { _ = await chat.sessionToResume() }
             } catch {
                 let name = orch.agents.first { $0.id == agentID }?.name ?? agentID
                 onError?("\(name) failed to start in \(projectURL.lastPathComponent): \(error.localizedDescription)")

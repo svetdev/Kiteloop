@@ -167,6 +167,12 @@ class GlobalConfigStore {
         save()
     }
 
+    /// Whether Kiteloop holds the Mac awake. The default is stored as unset.
+    func setKeepAwake(_ choice: KeepAwake) {
+        config.keepAwake = choice == .never ? nil : choice
+        save()
+    }
+
     /// The time of day the routines' digest is delivered, `HH:mm`. The
     /// default is stored as unset.
     func setRoutineDigestAt(_ time: String) {

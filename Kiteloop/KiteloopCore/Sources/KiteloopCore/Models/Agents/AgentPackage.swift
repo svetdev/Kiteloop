@@ -104,7 +104,7 @@ extension AgentPackage {
             avatar: template.avatar,
             group: template.group,
             runtimeKind: template.runtimeKind,
-            operatorToolsEnabled: template.operatorToolsEnabled ?? false
+            operatorToolsEnabled: template.operatorToolsEnabled ?? AgentControlAccess.enabledWhenUnstated
         )
     }
 }

@@ -22,7 +22,7 @@ struct AgentEditorSheet: View {
     /// could not be reached.
     @State private var pulledModels: [String]?
     @State private var permissionMode: String = Agent.defaultPermissionMode
-    @State private var operatorToolsEnabled: Bool = false
+    @State private var operatorToolsEnabled: Bool = AgentControlAccess.enabledWhenUnstated
     @State private var controlAccess: AgentControlAccess = .whenUnstated
     @State private var autoCompactEnabled: Bool = false
     @State private var autoCompactPercent: Int = 80
@@ -107,7 +107,7 @@ struct AgentEditorSheet: View {
 
                 Section("Operator Tools") {
                     Toggle("Operator Tools", isOn: $operatorToolsEnabled)
-                        .help("Grants this agent the operator-scoped control-API token at spawn (KITELOOP_OPERATOR_TOKEN, KITELOOP_CONTROL_URL) plus a knowledge note on using it. Authorized for the whole control API except the two approve endpoints, which stay a human's call. Off by default.")
+                        .help("Grants this agent the operator-scoped control-API token at spawn (KITELOOP_OPERATOR_TOKEN, KITELOOP_CONTROL_URL) plus a knowledge note on using it. Authorized for the whole control API except the two approve endpoints, which stay a human's call. On unless you turn it off; off, the agent is still told how Kiteloop works and that it cannot act on it.")
                         .accessibilityIdentifier("agent-editor-operator-tools-toggle")
                     Picker("Access", selection: $controlAccess) {
                         Text("Operator").tag(AgentControlAccess.operatorToken)

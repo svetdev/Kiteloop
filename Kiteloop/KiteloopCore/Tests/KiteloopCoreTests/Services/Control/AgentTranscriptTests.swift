@@ -156,6 +156,21 @@ final class AgentTranscriptTests: XCTestCase {
         XCTAssertEqual(answered["answers"] as? [String], ["Tea"])
     }
 
+    func testAnAgentsMessageIsHeadedWithItsNameNotItsID() throws {
+        let id = "4EEF0340-6569-46C2-B832-50BD7D620E8E"
+        let names = [id: "House"]
+        let reply = text("Humidity is 72%", from: .agent(id))
+
+        XCTAssertEqual(AgentTranscript.message(reply, agentName: { names[$0] ?? $0 })?["sender"] as? String, "House")
+        XCTAssertEqual(AgentTranscript.tail(of: [reply], limit: 5, agentName: { names[$0] ?? $0 }).first?["sender"] as? String,
+                       "House")
+        var tracker = AgentTranscript.Tracker(messages: [], after: nil, agentName: { names[$0] ?? $0 })
+        XCTAssertEqual(tracker.changes(in: [reply]).first?["sender"] as? String, "House")
+        // An id no teammate has reads as given.
+        XCTAssertEqual(AgentTranscript.message(text("hi", from: .agent("guest")), agentName: { names[$0] ?? $0 })?["sender"] as? String,
+                       "guest")
+    }
+
     func testAFileToolCarriesItsWholePath() throws {
         let call = Message.ToolCall(id: "t1", name: "Edit", input: #"{"file_path":"/Users/me/project/src/ledger/refund.ts"}"#)
         let msg = Message(id: UUID(), timestamp: .now, sender: .agent("Builder"), content: .toolCall(call))
@@ -173,5 +188,17 @@ final class AgentTranscriptTests: XCTestCase {
                           content: .approval(Message.ApprovalRequest(id: "t", action: "rm -rf", tool: "Bash")))
 
         XCTAssertNil(AgentTranscript.message(msg))
+    }
+
+    func testAPromptARoutineSentNamesItsRoutineAndNothingElseDoes() throws {
+        var prompt = text("Read the class log and say what to drill.", from: .human)
+        XCTAssertNil(AgentTranscript.message(prompt)?["routine"])
+
+        prompt.routine = "Class cue"
+        XCTAssertEqual(AgentTranscript.message(prompt)?["routine"] as? String, "Class cue")
+        XCTAssertEqual(AgentTranscript.message(prompt)?["sender"] as? String, "you")
+
+        let kept = try JSONDecoder().decode(Message.self, from: JSONEncoder().encode(prompt))
+        XCTAssertEqual(kept.routine, "Class cue", "the mark survives the chat being saved")
     }
 }

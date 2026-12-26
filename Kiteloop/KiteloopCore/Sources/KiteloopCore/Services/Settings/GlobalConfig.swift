@@ -84,6 +84,9 @@ package struct GlobalConfig: Codable, Sendable {
     /// routines that asked for the digest reported since the last one
     /// (`RoutineDigest`). Nil is the shipped default, `RoutineDigest.defaultTime`.
     package var routineDigestAt: String?
+    /// Whether Kiteloop holds the Mac awake (`KeepAwake`). Nil is the shipped
+    /// default: never.
+    package var keepAwake: KeepAwake?
 
     /// The memberwise init, spelled out: a `package` type's synthesised one is
     /// internal to the package, and the app constructs this.

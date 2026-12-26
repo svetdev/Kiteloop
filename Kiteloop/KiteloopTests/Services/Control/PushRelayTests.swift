@@ -118,6 +118,119 @@ final class PushRelayTests: XCTestCase {
         XCTAssertEqual(PushRelay.push(for: done)?.info["kind"], "finished")
         XCTAssertNil(PushRelay.push(for: NotificationItem(agentID: "", type: .error, title: "x", body: "y")))
     }
+
+    // MARK: - A routine's firing
+
+    private func notice(within: Int?) -> RoutineNotice {
+        let routine = Routine(id: "cue", name: "Class cue", project: "vault", agent: "Chief", prompt: "p",
+                              trigger: .init(at: "07:00", within: within))
+        return RoutineNotice(kind: .reply, routine: routine, run: "run-1", project: "vault", agent: "chief-1",
+                             text: "Three things.\nFirst…")
+    }
+
+    func testARoutinesPushCarriesItsNameItsRunAndSaysHowManyPhonesTookIt() async throws {
+        await register("aa11")
+
+        let told = await relay.routine(notice(within: nil))
+
+        XCTAssertEqual(told, "sent to 1 phone(s)")
+        let body = try XCTUnwrap(sent.all.first?.httpBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let alert = try XCTUnwrap((json["aps"] as? [String: Any])?["alert"] as? [String: String])
+        XCTAssertEqual(alert, ["title": "Class cue", "body": "Three things."])
+        XCTAssertEqual(json["kind"] as? String, "routine")
+        XCTAssertEqual(json["run"] as? String, "run-1")
+        XCTAssertEqual(json["routine"] as? String, "cue")
+        XCTAssertNil(sent.all.first?.value(forHTTPHeaderField: "apns-expiration"))
+    }
+
+    func testARoutineWithALimitOnLatenessIsPushedPatientlyAndExpiresWithIt() async {
+        await register("aa11")
+        relay.now = { Date(timeIntervalSince1970: 1_000_000) }
+        let patience = Patience()
+        let sent = sent
+        relay.patientTransport = { request, seconds in
+            patience.set(seconds)
+            sent.record(request)
+            return (200, Data())
+        }
+
+        let told = await relay.routine(notice(within: 30))
+
+        XCTAssertEqual(told, "sent to 1 phone(s)")
+        XCTAssertEqual(patience.seconds, 1800)
+        XCTAssertEqual(sent.all.first?.value(forHTTPHeaderField: "apns-expiration"), "1001800")
+    }
+
+    final class Patience: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: TimeInterval?
+        func set(_ seconds: TimeInterval) { lock.withLock { value = seconds } }
+        var seconds: TimeInterval? { lock.withLock { value } }
+    }
+
+    func testARoutinesPushThatCouldNotGoSaysWhy() async {
+        let none = await relay.routine(notice(within: nil))
+        XCTAssertEqual(none, "not sent — no phone is paired for notifications")
+
+        await register("aa11")
+        sent.status = 500
+        let refused = await relay.routine(notice(within: nil))
+        XCTAssertEqual(refused, "not sent — the push service took it for none of 1 phone(s)")
+
+        key = nil
+        let keyless = await relay.routine(notice(within: nil))
+        XCTAssertEqual(keyless, "not sent — No push key is set, so phones get no notifications.")
+    }
+
+    // MARK: - Notices
+
+    func testANoticeIsPushedAtItsUrgencyAndSaysWhatBecameOfIt() async throws {
+        await register("aa11")
+        let alarm = Notice(id: "leak", at: .now, title: "Water on the floor", text: "Basement.", source: "house",
+                           urgency: .alarm)
+
+        let told = await relay.notice(alarm)
+
+        XCTAssertEqual(told, "sent to 1 phone(s)")
+        let body = try XCTUnwrap(sent.all.first?.httpBody)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let aps = try XCTUnwrap(object["aps"] as? [String: Any])
+        XCTAssertEqual(aps["interruption-level"] as? String, "time-sensitive")
+        XCTAssertEqual(aps["category"] as? String, "alarm")
+        XCTAssertEqual(object["notice"] as? String, "leak")
+    }
+
+    func testAPushThatNeverReachedTheServiceIsTriedOnceMore() async {
+        await register("aa11")
+        let sent = sent
+        let attempts = SentRequests()
+        relay.transport = { request in
+            attempts.record(request)
+            if attempts.all.count == 1 { throw URLError(.networkConnectionLost) }
+            sent.record(request)
+            return (200, Data())
+        }
+
+        let delivered = await relay.send(title: "t", body: "b", info: [:])
+
+        XCTAssertEqual(delivered, 1)
+        XCTAssertEqual(attempts.all.count, 2)
+    }
+
+    func testAPushThatFailsTwiceIsNotDelivered() async {
+        await register("aa11")
+        let attempts = SentRequests()
+        relay.transport = { request in
+            attempts.record(request)
+            throw URLError(.networkConnectionLost)
+        }
+
+        let delivered = await relay.send(title: "t", body: "b", info: [:])
+
+        XCTAssertEqual(delivered, 0)
+        XCTAssertEqual(attempts.all.count, 2, "once more, and no more than that")
+    }
 }
 
 /// `POST /v1/devices/push` refusing what is not a push token. The shared relay

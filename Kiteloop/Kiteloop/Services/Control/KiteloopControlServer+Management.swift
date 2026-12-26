@@ -128,8 +128,11 @@ extension KiteloopControlServer {
         let (entry, agent) = try agent(fields)
         try refuseMidTurn(agent)
         try refuseIfARunUses(agent, in: entry)
+        // The chat it was in is the one it comes back to.
+        let resume = await entry.session.chatViewModels[agent.id]?.sessionToResume()
         entry.session.orchestrator.stopAgent(agent.id)
-        try await entry.session.orchestrator.startAgent(agent.id, cwd: entry.session.project.rootURL)
+        try await entry.session.orchestrator.startAgent(
+            agent.id, cwd: entry.session.project.rootURL, resumeSessionID: resume)
         return .json(["agent": agent.id, "running": true])
     }
 

@@ -44,10 +44,23 @@ package struct Routine: Codable, Equatable, Sendable, Identifiable {
     /// When the person hears of a run. Nil — every routine saved before
     /// there was a choice — is each run, as it finishes.
     package var notify: Notify?
+    /// How hard what it says tries to be seen, and how an alarm nobody
+    /// acknowledged is sent again. Nil — every routine saved before there
+    /// was a choice — is an ordinary notification.
+    package var urgency: Notice.Urgency?
+    package var remind: Notice.Remind?
+    /// With a check: send only when the check prints something it did not
+    /// print the last time a turn started on it — a list of open pull
+    /// requests that has not moved is nothing to say again.
+    package var whenChanged: Bool?
 
     package init(id: String, name: String, project: String, agent: String, prompt: String,
                  trigger: Trigger, precheck: String? = nil, armed: Bool = false, armedAt: Date? = nil,
-                 conversation: Conversation? = nil, budget: SpendBudget? = nil, notify: Notify? = nil) {
+                 conversation: Conversation? = nil, budget: SpendBudget? = nil, notify: Notify? = nil,
+                 urgency: Notice.Urgency? = nil, remind: Notice.Remind? = nil, whenChanged: Bool? = nil) {
+        self.urgency = urgency
+        self.remind = remind
+        self.whenChanged = whenChanged
         self.id = id
         self.name = name
         self.project = project
@@ -113,9 +126,25 @@ package struct Routine: Codable, Equatable, Sendable, Identifiable {
         /// whose direct entries fire the routine when one is added, removed
         /// or replaced. Nil for a routine nothing on disk fires.
         package var watch: String?
+        /// With `at`: how many minutes late an occurrence may still be sent.
+        /// One found later than that — the app was closed, the Mac asleep —
+        /// is skipped and said to be. Nil sends it however late.
+        package var within: Int?
+        /// One day's change to the pattern, by date (`yyyy-MM-dd`, the Mac's
+        /// own): a time of day that stands for that date alone, whether or
+        /// not `days` holds its weekday, or `off` for a date with none.
+        package var dates: [String: String]?
+        /// With `at`: the days of the month it falls on — a number, `1` to
+        /// `31`, or `last` — in place of `days`. A month too short for a
+        /// number has no occurrence on it. Nil for a pattern by the week.
+        package var monthly: [String]?
 
         package init(at: String? = nil, every: Int? = nil, from: String? = nil,
-                     until: String? = nil, days: [String]? = nil, on: String? = nil, watch: String? = nil) {
+                     until: String? = nil, days: [String]? = nil, on: String? = nil, watch: String? = nil,
+                     within: Int? = nil, dates: [String: String]? = nil, monthly: [String]? = nil) {
+            self.monthly = monthly
+            self.within = within
+            self.dates = dates
             self.at = at
             self.every = every
             self.from = from
@@ -145,6 +174,9 @@ package struct Routine: Codable, Equatable, Sendable, Identifiable {
         out["conversation"] = (conversation ?? .continues).rawValue
         if let budget { out["budget"] = budget.json }
         out["notify"] = (notify ?? .each).rawValue
+        out["urgency"] = (urgency ?? .normal).rawValue
+        if let remind { out["remind"] = remind.json }
+        if whenChanged == true { out["whenChanged"] = true }
         return out
     }
 }
@@ -159,6 +191,9 @@ extension Routine.Trigger {
         if let days { out["days"] = days }
         if let on { out["on"] = on }
         if let watch { out["watch"] = watch }
+        if let within { out["within"] = within }
+        if let dates, !dates.isEmpty { out["dates"] = dates }
+        if let monthly { out["monthly"] = monthly }
         return out
     }
 }
@@ -178,6 +213,11 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
     package var finishedAt: Date?
     /// The first line of what the agent said.
     package var reply: String?
+    /// Everything the agent said, when it said more than that line.
+    package var fullReply: String?
+    /// What became of telling the person: how many phones took the push, or
+    /// why none did. Nil for a run nobody was told of.
+    package var told: String?
     package var costUSD: Double?
     /// The webhook that fired it; nil for a scheduled run or one started by hand.
     package var hook: String?
@@ -199,6 +239,9 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
     /// How many webhook deliveries the run answers, when more than one
     /// waited for it (`RoutineInbox`).
     package var deliveries: Int?
+    /// What the routine's check printed for a turn that started, as a digest
+    /// (`Notice.digest`): what `whenChanged` compares the next check with.
+    package var checked: String?
 
     package enum Outcome: String, Codable, Sendable {
         /// The turn began; `finishedAt` says when it ended.
@@ -210,6 +253,9 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
         /// The day's budget, the routine's own, or a person's own Run now with nobody to send
         /// it to; `reason` says which. Final: the occurrence is not retried.
         case refused
+        /// The turn began and ended with nothing said: the session did not
+        /// start, or died. `reason` says what the chat showed.
+        case failed
         /// The agent could not be reached — its project is not open, the
         /// fleet is held. The occurrence stays owed and runs when it can.
         case waiting
@@ -245,6 +291,8 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
         if let reason { out["reason"] = reason }
         if let finishedAt { out["finishedAt"] = stamp.string(from: finishedAt) }
         if let reply { out["reply"] = reply }
+        if let fullReply { out["fullReply"] = fullReply }
+        if let told { out["told"] = told }
         if let costUSD { out["costUSD"] = costUSD }
         if let hook { out["hook"] = hook }
         if let event { out["event"] = event }

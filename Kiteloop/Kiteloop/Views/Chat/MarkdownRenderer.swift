@@ -21,68 +21,149 @@ struct MarkdownRenderer {
 
     @MainActor
     static func render(_ markdown: String, isDark: Bool) -> NSAttributedString {
-        let baseFont = NSFont.systemFont(ofSize: 14)
-        let textColor = NSColor.labelColor
-        let result = NSMutableAttributedString()
+        let result = NSMutableAttributedString(attributedString: renderUntrimmed(markdown, isDark: isDark))
+        trimTrailingNewlines(result)
+        return result
+    }
 
+    /// The same render, paid for block by block: a block `cache` already holds
+    /// is taken from it, so a reply that grows by a chunk costs the block the
+    /// chunk landed in and not the whole reply — every code block above it
+    /// through the highlighter again, thirty times a second.
+    ///
+    /// While `isStreaming`, a code block the reply has not closed yet is drawn
+    /// as plain monospace: highlighting it on every chunk is the cost of the
+    /// whole block per chunk, and it is highlighted once, when its closing
+    /// fence arrives or the stream ends. The cache is left holding this
+    /// render's blocks and no others, so its size is the reply's.
+    @MainActor
+    static func render(_ markdown: String, isDark: Bool, cache: BlockCache, isStreaming: Bool = false) -> NSAttributedString {
+        let blocks = blocks(of: markdown)
+        let result = NSMutableAttributedString()
+        var kept: [BlockCache.Key: NSAttributedString] = [:]
+        for (index, block) in blocks.enumerated() {
+            let highlightsOpenFence = !(isStreaming && index == blocks.count - 1)
+            let key = BlockCache.Key(text: block, isDark: isDark, highlightsOpenFence: highlightsOpenFence)
+            let rendered = cache.entries[key] ?? cache.counting {
+                renderUntrimmed(block, isDark: isDark, highlightsOpenFence: highlightsOpenFence)
+            }
+            kept[key] = rendered
+            result.append(rendered)
+        }
+        cache.entries = kept
+        trimTrailingNewlines(result)
+        return result
+    }
+
+    /// What each block of one reply last rendered to. A block is keyed by its
+    /// own text, so a hit is right by construction: the same text under the
+    /// same appearance renders the same.
+    final class BlockCache {
+        struct Key: Hashable {
+            let text: String
+            let isDark: Bool
+            let highlightsOpenFence: Bool
+        }
+
+        fileprivate(set) var entries: [Key: NSAttributedString] = [:]
+        /// How many blocks were rendered rather than found here — what a
+        /// streamed reply costs, counted instead of timed.
+        private(set) var freshRenders = 0
+
+        fileprivate func counting(_ render: () -> NSAttributedString) -> NSAttributedString {
+            freshRenders += 1
+            return render()
+        }
+    }
+
+    /// `markdown` cut where one block's render cannot depend on the next: after
+    /// each blank line that is outside a code block and a table. Rendering the
+    /// blocks one by one and joining them gives what rendering the whole gives —
+    /// the cut is made by the scan the renderer itself walks the lines with.
+    static func blocks(of markdown: String) -> [String] {
+        let lines = markdown.components(separatedBy: "\n")
+        var blocks: [String] = []
+        var blockStart = 0
+        var i = 0
+        while i < lines.count {
+            let (piece, end) = nextPiece(in: lines, at: i)
+            i = end
+            if case .blank = piece {
+                blocks.append(lines[blockStart..<end].joined(separator: "\n"))
+                blockStart = end
+            }
+        }
+        if blockStart < lines.count { blocks.append(lines[blockStart...].joined(separator: "\n")) }
+        return blocks
+    }
+
+    /// One block-level construct, as the scan finds it.
+    private enum Piece {
+        case table(rows: [String])
+        /// `isClosed` is false for a fence the text ends inside.
+        case fence(indent: String, language: String, code: [String], isClosed: Bool)
+        case blank
+        case line(String)
+    }
+
+    /// The construct that starts at line `i`, and the index of the first line after it.
+    private static func nextPiece(in lines: [String], at i: Int) -> (piece: Piece, end: Int) {
+        if let table = tableBlock(in: lines, from: i) {
+            return (.table(rows: table.rows), table.end)
+        }
+        // A fence at column zero, or indented under a list item
+        if let fence = fenceMarker(lines[i]) {
+            var end = i + 1
+            while end < lines.count, fenceMarker(lines[end]) == nil { end += 1 }
+            let isClosed = end < lines.count
+            return (.fence(indent: fence.indent, language: fence.language,
+                           code: Array(lines[(i + 1)..<end]), isClosed: isClosed),
+                    isClosed ? end + 1 : end)
+        }
+        if lines[i].trimmingCharacters(in: .whitespaces).isEmpty { return (.blank, i + 1) }
+        return (.line(lines[i]), i + 1)
+    }
+
+    /// The render before its trailing newlines are trimmed — what a block
+    /// contributes to the document it is part of.
+    @MainActor
+    private static func renderUntrimmed(_ markdown: String, isDark: Bool, highlightsOpenFence: Bool = true) -> NSAttributedString {
+        let baseFont = NSFont.systemFont(ofSize: 14)
+        let result = NSMutableAttributedString()
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineSpacing = 3
         paragraphStyle.paragraphSpacing = 6
 
         let lines = markdown.components(separatedBy: "\n")
         var i = 0
-
         while i < lines.count {
-            let line = lines[i]
-
-            // Markdown table block
-            if let table = tableBlock(in: lines, from: i) {
-                i = table.end
-                result.append(renderTable(table.rows, isDark: isDark))
+            let (piece, end) = nextPiece(in: lines, at: i)
+            i = end
+            switch piece {
+            case .table(let rows):
+                result.append(renderTable(rows, isDark: isDark))
                 result.append(NSAttributedString(string: "\n", attributes: [.font: baseFont]))
-                continue
-            }
-
-            // Fenced code block, at column zero or indented under a list item
-            if let fence = fenceMarker(line) {
-                var codeLines: [String] = []
-                i += 1
-                while i < lines.count, fenceMarker(lines[i]) == nil {
-                    codeLines.append(lines[i])
-                    i += 1
-                }
-                if i < lines.count { i += 1 }
-
-                let code = stripping(fence.indent, from: codeLines).joined(separator: "\n")
-                result.append(highlightCode(code, language: fence.language.isEmpty ? nil : fence.language, isDark: isDark))
+            case .fence(let indent, let language, let codeLines, let isClosed):
+                let code = stripping(indent, from: codeLines).joined(separator: "\n")
+                result.append(highlightCode(code, language: language.isEmpty ? nil : language, isDark: isDark,
+                                            highlights: isClosed || highlightsOpenFence))
                 result.append(NSAttributedString(string: "\n\n"))
-                continue
-            }
-
-            // Empty line → paragraph break
-            if line.trimmingCharacters(in: .whitespaces).isEmpty {
+            case .blank:
+                // Empty line → paragraph break
                 result.append(NSAttributedString(string: "\n", attributes: [.font: baseFont]))
-                i += 1
-                continue
-            }
-
-            let parsed = parseLine(line, baseFont: baseFont, textColor: textColor, paragraphStyle: paragraphStyle, isDark: isDark)
-            result.append(parsed)
-            result.append(NSAttributedString(string: "\n", attributes: [.font: baseFont]))
-            i += 1
-        }
-
-        // Trim trailing newlines
-        while result.length > 0 {
-            let last = result.attributedSubstring(from: NSRange(location: result.length - 1, length: 1)).string
-            if last == "\n" {
-                result.deleteCharacters(in: NSRange(location: result.length - 1, length: 1))
-            } else {
-                break
+            case .line(let line):
+                result.append(parseLine(line, baseFont: baseFont, textColor: .labelColor, paragraphStyle: paragraphStyle, isDark: isDark))
+                result.append(NSAttributedString(string: "\n", attributes: [.font: baseFont]))
             }
         }
-
         return result
+    }
+
+    private static func trimTrailingNewlines(_ text: NSMutableAttributedString) {
+        let string = text.string as NSString
+        var length = string.length
+        while length > 0, string.character(at: length - 1) == 0x0A { length -= 1 }
+        text.deleteCharacters(in: NSRange(location: length, length: string.length - length))
     }
 
     private static func parseLine(_ line: String, baseFont: NSFont, textColor: NSColor, paragraphStyle: NSParagraphStyle, isDark: Bool) -> NSAttributedString {
@@ -544,11 +625,11 @@ struct MarkdownRenderer {
     }
 
     @MainActor
-    private static func highlightCode(_ code: String, language: String?, isDark: Bool) -> NSAttributedString {
+    private static func highlightCode(_ code: String, language: String?, isDark: Bool, highlights: Bool = true) -> NSAttributedString {
         let bgColor = isDark ? NSColor(white: 0.15, alpha: 1.0) : NSColor(white: 0.95, alpha: 1.0)
         let codeFont = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
 
-        let highlightr = sharedHighlighter
+        let highlightr = highlights ? sharedHighlighter : nil
         highlightr?.setTheme(to: isDark ? "atom-one-dark" : "atom-one-light")
 
         let highlighted: NSAttributedString
@@ -563,7 +644,10 @@ struct MarkdownRenderer {
         let mutable = NSMutableAttributedString(attributedString: highlighted)
         let fullRange = NSRange(location: 0, length: mutable.length)
         mutable.addAttribute(.backgroundColor, value: bgColor, range: fullRange)
-        mutable.addAttribute(codeBlockKey, value: code, range: fullRange)
+        // A block still being written goes without its Copy Code value: that
+        // value is the whole block, so it would differ on every character with
+        // every chunk, and the text view could keep none of what it had laid out.
+        if highlights { mutable.addAttribute(codeBlockKey, value: code, range: fullRange) }
         // The highlighter gives colour only. Its fonts would italicize an untagged
         // block it guesses is Markdown, so `_careful_` came back as emphasis.
         mutable.addAttribute(.font, value: codeFont, range: fullRange)

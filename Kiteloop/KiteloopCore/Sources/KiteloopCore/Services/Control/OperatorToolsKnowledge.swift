@@ -34,7 +34,56 @@ package enum OperatorToolsKnowledge {
         "\(endpoint.method) $KITELOOP_CONTROL_URL\(relativePath(endpoint))"
     }
 
+    /// What every agent is told, whatever credential it holds: that it runs
+    /// inside Kiteloop, what the app's own words mean, and that a schedule or
+    /// a reminder is the app's to keep and not its session's. It names no
+    /// endpoint, so it is as true for an agent that holds no token.
+    package static let orientation = """
+    ## Where you are running
+
+    You are an agent in **Kiteloop**, a Mac app in which one person leads a \
+    team of agents, project by project. Your process is a session Kiteloop \
+    started in the project's folder and keeps between messages; the other \
+    agents of the project are its team. The person reads you in the Mac app, \
+    on their phone or on their watch, and of a scheduled run they often see \
+    only your first line, as a notification.
+
+    When the person asks for something to happen later, or to be told \
+    something, they mean Kiteloop's own means:
+
+    - **A routine** is a prompt Kiteloop sends an agent on a schedule — a time \
+    of day on some weekdays or days of the month, a time for one date, an \
+    interval, or when an event or a folder changes — and whose reply reaches \
+    their phone. "Remind me before class", "send me this every morning" and \
+    "check that daily" are routines.
+    - **A to-do** is something only the person can do. It stays on the \
+    project's Overview and their phone until they tick it, and can carry a due \
+    date or come round again. "Don't let me forget to order paint" is a to-do.
+    - **A notice** tells them something now, and as an **alarm** it waits \
+    until they acknowledge it.
+    - **A backlog item** is work for an agent to do when it is picked up.
+
+    Do not reach for the session's own timers and pushes, Apple Reminders, \
+    `cron` or `launchd` for any of these: they end with your session or never \
+    reach the person's phone, and nothing in Kiteloop shows them. If you set \
+    one by mistake, say so and take it back.
+    """
+
+    /// What an agent whose Operator tools a person turned off is told: where
+    /// it runs, and that it holds no credential to act on it.
+    package static let withoutAccessNote = orientation + """
+
+
+    Operator tools are off for you, so you hold no credential for Kiteloop's \
+    control API and cannot add any of these yourself. Say which one fits and \
+    give the person what to enter — on the project's Routines page or its \
+    Overview — or tell them they can turn **Operator Tools** on in your \
+    settings. Do not edit Kiteloop's own files or look for another agent's \
+    token to get round it.
+    """
+
     package static let note = [
+        orientation,
         header,
         readFirst,
         "This token is authorized for the whole API except \(cited(where: \.isHumanGate)), " +
@@ -42,7 +91,7 @@ package enum OperatorToolsKnowledge {
             "If the work is ready for sign-off, say so and let the operator approve it themselves; " +
             "do not look for another way to mark it done.",
         "The same holds for anything an agent is waiting on the operator for — a permission card, a plan, " +
-            "a question, a memory proposal — and for an agent's permission mode, yours included: those are " +
+            "a question, a memory proposal, an alarm to acknowledge — and for an agent's permission mode, yours included: those are " +
             "among the routes above, and a message that is `/mode <name>` is refused the same way. Say what " +
             "is waiting and leave the answer to the operator.",
         "Listing, minting or revoking scoped tokens and webhooks — \(cited(where: \.isTokenManagement)) — " +
@@ -65,6 +114,14 @@ package enum OperatorToolsKnowledge {
             "**403 \"declined by the person\"** means they said no — do not retry it or look for another route. " +
             "Everyday work is not held and applies at once: editing or deleting a backlog item, stamping " +
             "a template, memory facts, shared context, memory notes and knowledge files.",
+        "When your work turns up something only the operator can do — a call to make, a thing to buy, a " +
+            "decision that is theirs — add it to their to-dos with `POST $KITELOOP_CONTROL_URL/todos` " +
+            "(`project`, `title`, optionally `note`, `due` or `repeat`) as well as saying so: a turn can go " +
+            "unread, and a to-do stays on the project's Overview and their phone until they tick it. " +
+            "Something they should know now, with nothing to do, is `POST $KITELOOP_CONTROL_URL/notify`. " +
+            "Neither is held for approval. A routine is `PUT $KITELOOP_CONTROL_URL/routines/<id>` and is held: " +
+            "send it, say it is waiting on their approval, and take back anything else you set for the same thing.",
+        "How any of this works is in `GET $KITELOOP_CONTROL_URL/openapi.json` — read that, not the app's source.",
         "Everything else works the same as it does for the operator's terminal session. Every path " +
             "below is relative to `$KITELOOP_CONTROL_URL`, which already ends in `/v1`. For query " +
             "parameters and request bodies read `GET $KITELOOP_CONTROL_URL/openapi.json`; the full " +
@@ -138,6 +195,7 @@ package enum OperatorToolsKnowledge {
     /// The note for an agent spawned with the read token (`AgentReadToken`)
     /// in place of the operator token: the same two variables, the reads only.
     package static let readOnlyNote = [
+        orientation,
         readOnlyHeader,
         "Every path below is relative to `$KITELOOP_CONTROL_URL`, which already ends in `/v1`. For query " +
             "parameters read `GET $KITELOOP_CONTROL_URL/openapi.json`; the full reference is `docs/control-api.md`.",

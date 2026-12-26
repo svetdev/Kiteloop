@@ -1,5 +1,6 @@
 import CryptoKit
 import XCTest
+@testable import KiteloopRoutines
 @testable import KiteloopCore
 @testable import KiteloopControl
 
@@ -99,5 +100,28 @@ final class APNsTests: XCTestCase {
 
     private func decode(_ part: String) -> [String: Any]? {
         data(part).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
+    // MARK: - Urgency
+
+    private func aps(_ urgency: Notice.Urgency) throws -> [String: Any] {
+        let data = APNs.payload(title: "t", body: "b", info: ["notice": "n1"], urgency: urgency)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(object["notice"] as? String, "n1")
+        return try XCTUnwrap(object["aps"] as? [String: Any])
+    }
+
+    func testAnOrdinaryPushAsksForNothingSpecial() throws {
+        let aps = try aps(.normal)
+
+        XCTAssertNil(aps["interruption-level"])
+        XCTAssertNil(aps["category"])
+    }
+
+    func testATimeSensitivePushSaysSoAndAnAlarmCarriesItsCategoryToo() throws {
+        XCTAssertEqual(try aps(.timeSensitive)["interruption-level"] as? String, "time-sensitive")
+        XCTAssertNil(try aps(.timeSensitive)["category"])
+        XCTAssertEqual(try aps(.alarm)["interruption-level"] as? String, "time-sensitive")
+        XCTAssertEqual(try aps(.alarm)["category"] as? String, APNs.alarmCategory)
     }
 }

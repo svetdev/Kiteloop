@@ -51,6 +51,10 @@ package enum ControlRoute: Equatable {
     case outcomes(OutcomeRoute)
     /// A project's `flow:job` items: list, start, cancel.
     case jobs(JobRoute)
+    /// Telling the person something directly, what they were told, and an
+    /// alarm acknowledged.
+    case notices(NoticeRoute)
+    case todos(TodoRoute)
 
     // Backlog + history
     case listBacklog
@@ -258,6 +262,8 @@ package enum ControlRoute: Equatable {
             return outcome.answersForThePerson
         case .jobs(let job):
             return job.answersForThePerson
+        case .notices(let notice):
+            return notice.answersForThePerson
         default: return false
         }
     }
@@ -309,6 +315,10 @@ package enum ControlRoute: Equatable {
             return outcome.scope
         case .jobs(let job):
             return job.scope
+        case .notices(let notice):
+            return notice.scope
+        case .todos(let todo):
+            return todo.scope
         }
     }
 
@@ -358,7 +368,12 @@ package enum ControlRoute: Equatable {
              .outcomes,
              // A job is a backlog item's run; starting one by hand is a human
              // gate, refused rather than held.
-             .jobs:
+             .jobs,
+             // A notice tells the person something; it changes nothing the
+             // app does.
+             .notices,
+             // A to-do is the person's own list.
+             .todos:
             return false
         case .manage(let managed):
             return managed.changesConfiguration
@@ -535,6 +550,16 @@ package enum ControlRouter {
         Row("GET",  "/v1/jobs")                         { _ in .jobs(.listJobs) },
         Row("POST", "/v1/jobs/start")                   { _ in .jobs(.startJob) },
         Row("POST", "/v1/jobs/cancel")                  { _ in .jobs(.cancelJob) },
+
+        Row("POST", "/v1/notify")                       { _ in .notices(.notify) },
+        Row("GET",  "/v1/notices")                      { _ in .notices(.listNotices) },
+        Row("POST", "/v1/notices/:id/acknowledge")      { .notices(.acknowledgeNotice(id: $0[0])) },
+        Row("GET",  "/v1/todos")                        { _ in .todos(.listTodos) },
+        Row("POST", "/v1/todos")                        { _ in .todos(.addTodo) },
+        Row("POST", "/v1/todos/:id/done")               { .todos(.todoDone(id: $0[0])) },
+        Row("POST", "/v1/todos/:id/reopen")             { .todos(.reopenTodo(id: $0[0])) },
+        Row("DELETE", "/v1/todos/:id")                  { .todos(.removeTodo(id: $0[0])) },
+        Row("GET",  "/v1/overview")                     { _ in .todos(.overview) },
 
         Row("GET",  "/v1/coordinator/refill")   { _ in .getCoordinatorRefill },
         Row("PUT",  "/v1/coordinator/refill")   { _ in .setCoordinatorRefill },

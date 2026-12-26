@@ -2,8 +2,9 @@ import Foundation
 
 /// Which control API credential an agent with Operator tools on is spawned
 /// with — `controlAccess` in an agent package's template and on the agent.
-/// It decides nothing for an agent whose Operator tools are off: that agent
-/// carries no credential at all.
+/// It decides nothing for an agent whose Operator tools were turned off: that
+/// agent carries no credential at all, and is still told where it runs
+/// (`OperatorToolsKnowledge.withoutAccessNote`).
 package enum AgentControlAccess: String, Codable, Sendable, CaseIterable {
     /// The operator token: the whole API except the human gates and token
     /// management. What every agent had before the key existed, so it is what
@@ -15,6 +16,11 @@ package enum AgentControlAccess: String, Codable, Sendable, CaseIterable {
 
     /// What an agent or package that carries no `controlAccess` gets.
     package static let whenUnstated = AgentControlAccess.operatorToken
+
+    /// Whether an agent or package that says nothing of Operator tools has
+    /// them: it does. An agent is told how Kiteloop works and can use it
+    /// unless a person turned that off for it.
+    package static let enabledWhenUnstated = true
 
     /// A value this build does not know decodes as the narrowest access: a
     /// misspelt `"read"` must not be the reason an agent holds the operator

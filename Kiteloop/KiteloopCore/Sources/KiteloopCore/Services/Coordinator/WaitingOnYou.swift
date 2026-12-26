@@ -56,6 +56,12 @@ package struct WaitingOnYou: Equatable, Sendable {
             /// API, held until a person approves or declines it
             /// (`HeldConfigChanges`). The row opens the card that answers it.
             case configChange(requestID: String)
+            /// An alarm nobody has acknowledged — a routine's, or one a
+            /// script raised. Acknowledging it is what clears the row.
+            case alarm(noticeID: String)
+            /// Something the person has to do themselves, kept by the
+            /// project, whose day has come. Marking it done clears the row.
+            case todo(todoID: String)
         }
 
         /// Keyed on the gate rather than on the notice: the notice can be
@@ -105,6 +111,8 @@ package struct WaitingOnYou: Equatable, Sendable {
             case .question(let agentID): return "\(agentName ?? agentID) · \(projectName)"
             case .stale(let itemID): return "\(itemID) · \(projectName)"
             case .configChange: return "\(agentName ?? "an agent") · \(projectName)"
+            case .alarm: return "\(agentName ?? "alarm") · \(projectName)"
+            case .todo: return ([detail ?? ""].filter { !$0.isEmpty } + [projectName]).joined(separator: " · ")
             }
         }
 
@@ -192,12 +200,35 @@ package struct WaitingOnYou: Equatable, Sendable {
             }
         }
 
+        /// An alarm or a to-do, read down to what a row needs: what it is
+        /// called, a line about it, and since when it waits.
+        package struct Waiter: Equatable, Sendable {
+            package let id: String
+            package let title: String
+            package let detail: String?
+            package let since: Date?
+            /// For an alarm: what raised it.
+            package let source: String?
+
+            package init(id: String, title: String, detail: String? = nil, since: Date? = nil, source: String? = nil) {
+                self.id = id
+                self.title = title
+                self.detail = detail
+                self.since = since
+                self.source = source
+            }
+        }
+
         package let id: String
         package let name: String
         package let path: String
         package let gatedItems: [GatedItem]
         package let askingAgents: [AskingAgent]
         package let staleItems: [StaleItem]
+        /// The project's alarms nobody has acknowledged.
+        package let alarms: [Waiter]
+        /// The project's to-dos whose day has come.
+        package let todos: [Waiter]
         /// The project inbox's pending notifications, as the badged bell reads
         /// them. Only `.approval` and `.question` are looked at, and only to
         /// dress a gate that is already open.
@@ -205,7 +236,10 @@ package struct WaitingOnYou: Equatable, Sendable {
 
         package init(id: String, name: String, path: String,
              gatedItems: [GatedItem] = [], askingAgents: [AskingAgent] = [],
-             staleItems: [StaleItem] = [], pending: [NotificationItem] = []) {
+             staleItems: [StaleItem] = [], pending: [NotificationItem] = [],
+             alarms: [Waiter] = [], todos: [Waiter] = []) {
+            self.alarms = alarms
+            self.todos = todos
             self.id = id
             self.name = name
             self.path = path
@@ -249,15 +283,25 @@ package struct WaitingOnYou: Equatable, Sendable {
     /// stale flag are each cleared (or, for a flag, simply noticed) in a
     /// different place and take a different amount of a person, so the
     /// summary counts them apart rather than totalling them.
+    package var alarms: Int {
+        rows.count { if case .alarm = $0.gate { true } else { false } }
+    }
+
+    package var todos: Int {
+        rows.count { if case .todo = $0.gate { true } else { false } }
+    }
+
     package var summary: String {
         guard !isEmpty else { return "nothing is waiting on you" }
         var parts: [String] = []
+        if alarms > 0 { parts.append("\(alarms) \(alarms == 1 ? "alarm" : "alarms")") }
         if approvals > 0 { parts.append("\(approvals) \(approvals == 1 ? "approval" : "approvals")") }
         if questions > 0 { parts.append("\(questions) \(questions == 1 ? "question" : "questions")") }
         if staleFlags > 0 { parts.append("\(staleFlags) stale") }
         if configChanges > 0 {
             parts.append("\(configChanges) \(configChanges == 1 ? "change" : "changes") to approve")
         }
+        if todos > 0 { parts.append("\(todos) to do") }
         return parts.joined(separator: " · ")
     }
 
@@ -271,8 +315,25 @@ package struct WaitingOnYou: Equatable, Sendable {
     /// that still has a timestamp. Ties break on project then id, so a refresh
     /// that changes nothing redraws the same order.
     package static func capture(projects: [ProjectReading],
-                                configChanges: [HeldConfigChange] = []) -> WaitingOnYou {
-        WaitingOnYou(rows: (projects.flatMap(rows(for:)) + configChanges.map(row(for:))).sorted(by: precedes))
+                                configChanges: [HeldConfigChange] = [],
+                                alarms: [ProjectReading.Waiter] = []) -> WaitingOnYou {
+        let rows = projects.flatMap(rows(for:)) + configChanges.map(row(for:)) + alarms.map { alarmRow($0, in: nil) }
+        return WaitingOnYou(rows: rows.sorted(by: precedes))
+    }
+
+    /// An alarm as a row. One that names no open project reads as the app's.
+    private static func alarmRow(_ alarm: ProjectReading.Waiter, in project: ProjectReading?) -> Row {
+        Row(id: "alarm:\(alarm.id)", projectID: project?.id ?? "", projectName: project?.name ?? wholeApp,
+            projectPath: project?.path ?? "", gate: .alarm(noticeID: alarm.id), title: alarm.title,
+            detail: alarm.detail, since: alarm.since, agentName: alarm.source)
+    }
+
+    private static func todoRows(for project: ProjectReading) -> [Row] {
+        project.todos.map { todo in
+            Row(id: "\(project.id)#todo:\(todo.id)", projectID: project.id, projectName: project.name,
+                projectPath: project.path, gate: .todo(todoID: todo.id), title: todo.title,
+                detail: todo.detail, since: todo.since)
+        }
     }
 
     /// What a change to the app as a whole is filed under, where a row names
@@ -302,6 +363,7 @@ package struct WaitingOnYou: Equatable, Sendable {
     /// about them.
     private static func rows(for project: ProjectReading) -> [Row] {
         approvalRows(for: project) + questionRows(for: project) + staleRows(for: project)
+            + project.alarms.map { alarmRow($0, in: project) } + todoRows(for: project)
     }
 
     private static func approvalRows(for project: ProjectReading) -> [Row] {

@@ -21,6 +21,14 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         }
     }
 
+    /// The pid of every `claude` process any runtime is running — the roots
+    /// the health monitor measures the agents' process trees from.
+    static var globalActiveProcessIDs: [pid_t] {
+        globalLock.withLock {
+            allInstances.compactMap { $0.instance }.flatMap { $0.activeProcessIDs }
+        }
+    }
+
     private let lock = NSLock()
     private var managedProcesses: [String: ManagedProcess] = [:]
     private var pendingSessions: [String: PendingSession] = [:]
@@ -32,6 +40,10 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return managedProcesses.count
+    }
+
+    var activeProcessIDs: [pid_t] {
+        lock.withLock { managedProcesses.values.map(\.process.processIdentifier) }
     }
 
 
@@ -201,6 +213,13 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
     /// The note for an agent whose `controlAccess` is read-only —
     /// `OperatorToolsKnowledge.readOnlyNote`, handed over for the same reason.
     private let readOnlyToolsNote: String
+    /// The note for an agent whose Operator tools were turned off —
+    /// `OperatorToolsKnowledge.withoutAccessNote`: where it runs, and that it
+    /// holds no credential.
+    private let withoutAccessNote: String
+    /// What the CLI at a path prints for `--help`, asked by whoever built the
+    /// runtime; a runtime given none asks its CLI for nothing it might not know.
+    private let cliHelp: (@Sendable (String) -> String)?
     /// The read token such an agent is spawned with (`AgentReadToken.current`).
     /// Nil — a test runtime — hands a read-only agent no credential at all.
     private let readOnlyControlToken: (@Sendable () -> String?)?
@@ -210,7 +229,9 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
          globalMCPServers: [String: ClaudeMCPServerEntry] = [:],
          operatorToolsNote: String = "",
          readOnlyToolsNote: String = "",
+         withoutAccessNote: String = "",
          readOnlyControlToken: (@Sendable () -> String?)? = nil,
+         cliHelp: (@Sendable (String) -> String)? = nil,
          connectorSecrets: ConnectorSecretStore = KeychainConnectorSecretStore()) {
         self.claudePath = claudePath ?? CLIResolver.claude ?? "/usr/local/bin/claude"
         self.nodePath = nodePath ?? CLIResolver.node ?? "/usr/local/bin/node"
@@ -218,7 +239,9 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         self.globalMCPServers = globalMCPServers
         self.operatorToolsNote = operatorToolsNote
         self.readOnlyToolsNote = readOnlyToolsNote
+        self.withoutAccessNote = withoutAccessNote
         self.readOnlyControlToken = readOnlyControlToken
+        self.cliHelp = cliHelp
         self.connectorSecrets = connectorSecrets
         Self.globalLock.lock()
         Self.allInstances.append(WeakRuntime(instance: self))
@@ -545,10 +568,14 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
                                                  operatorToken: takeOperatorToken(sessionID: sessionID))
 
         // The note that matches the credential: an agent holding the read
-        // token is told the reads only.
-        let controlNote = agent.controlAccess.note(operatorNote: operatorToolsNote, readOnlyNote: readOnlyToolsNote)
+        // token is told the reads only, and one holding none is still told
+        // where it runs.
+        let controlNote = agent.operatorToolsEnabled
+            ? agent.controlAccess.note(operatorNote: operatorToolsNote, readOnlyNote: readOnlyToolsNote)
+            : withoutAccessNote
         var args = Self.launchArguments(agent: agent, auth: auth, options: options,
-                                         operatorToolsNote: controlNote)
+                                         operatorToolsNote: controlNote,
+                                         suggestions: !options.unattended && cliOffersPromptSuggestions())
 
         let toolBridge = setupToolBridge(sessionID: sessionID, agent: agent)
 
@@ -637,12 +664,13 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
     /// The agent-derived CLI arguments: protocol, model, limits, permissions,
     /// tuning, tool scope, system prompt and workspace directory.
     private static func launchArguments(agent: Agent, auth: ClaudeAuthConfig, options: SessionOptions,
-                                        operatorToolsNote: String) -> [String] {
+                                        operatorToolsNote: String, suggestions: Bool) -> [String] {
         var args = streamProtocolArguments + [
             "--model", ModelCatalog.launchModel(for: agent.model, auth: auth),
             "--max-turns", maxTurnsArgument(for: agent),
         ]
         args += permissionArguments(agent: agent, unattended: options.unattended)
+        args += suggestionArguments(unattended: options.unattended, offered: suggestions)
         args += tuningArguments(for: agent)
         args += ["--include-hook-events"]
 
@@ -670,21 +698,30 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         return args + thinkingArguments(for: agent)
     }
 
-    /// The agent's system prompt, with the operator-tools note when granted.
+    /// The agent's system prompt, then the note for the credential it holds —
+    /// or, holding none, the note that says only where it runs.
     ///
-    /// The operator-tools knowledge note ships with the grant itself rather
-    /// than needing a knowledge package: an agent with no package at all —
-    /// most chat agents — would otherwise get the credential and no idea
-    /// what it is for.
+    /// The note ships with the app rather than needing a knowledge package:
+    /// an agent with no package at all — most chat agents — would otherwise
+    /// not know it runs in Kiteloop, nor what its credential is for.
     private static func appendedSystemPromptArguments(for agent: Agent, operatorToolsNote: String) -> [String] {
         var appendedSystemPrompt = agent.systemPrompt
-        if agent.operatorToolsEnabled, !operatorToolsNote.isEmpty {
+        if !operatorToolsNote.isEmpty {
             appendedSystemPrompt = appendedSystemPrompt.isEmpty
                 ? operatorToolsNote
                 : appendedSystemPrompt + "\n\n" + operatorToolsNote
         }
         guard !appendedSystemPrompt.isEmpty else { return [] }
         return ["--append-system-prompt", appendedSystemPrompt]
+    }
+
+    /// Read off the main thread: it lists the CLI's project folders.
+    func hasSession(_ sessionID: String) async -> Bool {
+        await Task.detached {
+            ClaudeSessionFiles.exists(
+                sessionID,
+                configDirectory: ClaudeSessionFiles.configDirectory(environment: ProcessInfo.processInfo.environment))
+        }.value
     }
 
     private static func resumeArguments(for strategy: ResumeStrategy) -> [String] {
@@ -713,6 +750,9 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
     /// prompt on the same session measures its own opening call rather than
     /// inheriting the last one's.
     private var openingUsage: [String: TokenUsage] = [:]
+    /// The newest call the session's own conversation made in the leg under
+    /// way — what its context window holds. Claimed and cleared with the above.
+    private var closingUsage: [String: TokenUsage] = [:]
 
     /// Notices about background work that arrived between turns, per session,
     /// held for the next turn's sink.
@@ -740,6 +780,10 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
     /// of any turn's stream: a subagent still running after its turn's
     /// `result` asks too, when no turn is listening.
     private var promptListeners: [String: AsyncStream<PermissionPrompt.Line>.Continuation] = [:]
+    /// Who hears each session's suggested replies (`PromptSuggestion`).
+    private var suggestionListeners: [String: AsyncStream<String>.Continuation] = [:]
+    /// Whether the CLI lists `--prompt-suggestions`; nil until asked.
+    private var suggestionsOffered: Bool?
 
     /// Per session: prompts that arrived before anyone listened, handed to
     /// the first listener. The CLI waits on each without limit, so one
@@ -795,6 +839,10 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
                 deliverPrompt(prompt, sessionID: sessionID)
                 continue
             }
+            if let suggestion = PromptSuggestion.text(inLine: line) {
+                lock.withLock { suggestionListeners[sessionID] }?.yield(suggestion)
+                continue
+            }
             noteOpeningUsage(inLine: line, sessionID: sessionID)
             if let event = try? StreamEvent.parse(line) { deliver(event, sessionID: sessionID) }
         }
@@ -807,9 +855,10 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
     /// `result` will otherwise have summed away. First one wins — later
     /// assistant lines are further into the leg.
     private func noteOpeningUsage(inLine line: String, sessionID: String) {
-        guard let usage = StreamEvent.assistantUsage(inLine: line) else { return }
+        guard let call = StreamEvent.assistantCall(inLine: line) else { return }
         lock.lock()
-        if openingUsage[sessionID] == nil { openingUsage[sessionID] = usage }
+        if openingUsage[sessionID] == nil { openingUsage[sessionID] = call.usage }
+        if call.ownConversation { closingUsage[sessionID] = call.usage }
         lock.unlock()
     }
 
@@ -820,6 +869,7 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         if case .result(var payload) = event {
             lock.lock()
             payload.openingUsage = openingUsage.removeValue(forKey: sessionID)
+            payload.closingUsage = closingUsage.removeValue(forKey: sessionID)
             lock.unlock()
             event = .result(payload)
         }
@@ -885,6 +935,7 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         // A leg that died before its `result` leaves its opening call here;
         // the session is gone, so nothing will ever claim it.
         openingUsage.removeValue(forKey: sessionID)
+        closingUsage.removeValue(forKey: sessionID)
         heldActivity.removeValue(forKey: sessionID)
         unpromptedTurnTrackers.removeValue(forKey: sessionID)
         let listener = unpromptedTurnListeners.removeValue(forKey: sessionID)
@@ -892,8 +943,10 @@ final class ClaudeCodeCLIRuntime: AgentRuntime, @unchecked Sendable {
         // ended stream rather than one nothing will ever finish.
         let stranded = deferredSends.removeValue(forKey: sessionID) ?? []
         let promptListener = promptListeners.removeValue(forKey: sessionID)
+        let suggestionListener = suggestionListeners.removeValue(forKey: sessionID)
         heldPrompts.removeValue(forKey: sessionID)
         lock.unlock()
+        suggestionListener?.finish()
         cont?.finish()
         listener?.continuation.finish()
         promptListener?.finish()
@@ -1483,6 +1536,12 @@ extension ClaudeCodeCLIRuntime {
         return prompts
     }
 
+    func promptSuggestions(of session: AgentSession) -> AsyncStream<String> {
+        let (suggestions, continuation) = AsyncStream<String>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        lock.withLock { suggestionListeners.updateValue(continuation, forKey: session.id) }?.finish()
+        return suggestions
+    }
+
     /// A prompt line off stdout goes to the session's listener, or waits for
     /// one.
     private func deliverPrompt(_ prompt: PermissionPrompt.Line, sessionID: String) {
@@ -1561,6 +1620,24 @@ extension ClaudeCodeCLIRuntime {
     /// so whatever would ask is refused. The agent's own `denied` tools are
     /// refused in every mode. What bounds a run beyond that is the worktree,
     /// the gate and a person.
+    /// A session a person talks to also predicts their next reply, for the
+    /// phone to offer (`PromptSuggestion`); an unattended run has nobody to
+    /// offer it to, and is spared the call that writes it. A CLI that does
+    /// not list the flag is not given it: it would refuse to start.
+    static func suggestionArguments(unattended: Bool, offered: Bool) -> [String] {
+        unattended || !offered ? [] : [PromptSuggestion.argument]
+    }
+
+    /// Whether this runtime's CLI lists the suggestion flag in its `--help`,
+    /// asked once and kept: a CLI replaced while the app runs is asked again
+    /// at the next launch. A CLI that cannot be asked counts as not offering it.
+    private func cliOffersPromptSuggestions() -> Bool {
+        if let known = lock.withLock({ suggestionsOffered }) { return known }
+        let offered = PromptSuggestion.isOffered(inHelp: cliHelp?(claudePath) ?? "")
+        lock.withLock { suggestionsOffered = offered }
+        return offered
+    }
+
     static func permissionArguments(agent: Agent, unattended: Bool) -> [String] {
         var args = ["--permission-mode", unattended ? "auto" : agent.permissionMode]
         args += unattended ? ["--permission-prompts", "none"]

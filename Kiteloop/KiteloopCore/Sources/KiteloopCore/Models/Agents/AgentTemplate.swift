@@ -57,7 +57,7 @@ package struct AgentTemplate: Codable, Identifiable, Sendable {
         group: String? = nil,
         runtimeKind: String? = nil,
         crossAgentAccess: [String] = [],
-        operatorToolsEnabled: Bool = false
+        operatorToolsEnabled: Bool = AgentControlAccess.enabledWhenUnstated
     ) {
         self.id = id
         self.name = name
@@ -97,7 +97,7 @@ package struct AgentTemplate: Codable, Identifiable, Sendable {
         group = try container.decodeIfPresent(String.self, forKey: .group)
         runtimeKind = try container.decodeIfPresent(String.self, forKey: .runtimeKind)
         crossAgentAccess = try container.decodeIfPresent([String].self, forKey: .crossAgentAccess) ?? []
-        operatorToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .operatorToolsEnabled) ?? false
+        operatorToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .operatorToolsEnabled) ?? AgentControlAccess.enabledWhenUnstated
         controlAccess = try container.decodeIfPresent(AgentControlAccess.self, forKey: .controlAccess) ?? .whenUnstated
         // Read forgivingly, like the rest: a hand-edited budget that does not
         // parse is no budget, not a team file that fails to load.

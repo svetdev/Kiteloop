@@ -24,6 +24,17 @@ final class PushRelay {
         let (data, response) = try await URLSession.shared.data(for: request)
         return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
     }
+    /// The transport for a push worth waiting to send: with the network down
+    /// it waits for a connection, for as long as the push is worth having.
+    var patientTransport: @Sendable (URLRequest, TimeInterval) async throws -> (status: Int, body: Data) = { request, patience in
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.waitsForConnectivity = true
+        configuration.timeoutIntervalForResource = patience
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: request)
+        return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
+    }
     var now: () -> Date = Date.init
 
     /// Why nothing could be pushed, as Settings shows it; nil when the key is set and loads.
@@ -100,6 +111,21 @@ final class PushRelay {
         }
     }
 
+    /// A routine's firing, under the routine's own name and with the run
+    /// beside it. Answers what became of the push, for the run's record.
+    func routine(_ notice: RoutineNotice) async -> String {
+        let sent = await push(title: notice.title, body: notice.body, info: notice.info, keepFor: notice.keepFor)
+        return RoutineNotice.told(delivered: sent.delivered, registered: sent.registered, problem: sent.problem)
+    }
+
+    /// A notice, at its urgency, under the title this sending of it carries.
+    /// Answers what became of the push, for the notice's record.
+    func notice(_ notice: Notice, keepFor: TimeInterval? = nil) async -> String {
+        let sent = await push(title: notice.pushTitle, body: notice.body, info: notice.info, keepFor: keepFor,
+                              urgency: notice.urgency)
+        return RoutineNotice.told(delivered: sent.delivered, registered: sent.registered, problem: sent.problem)
+    }
+
     // MARK: - Live Activities
 
     /// The Live Activity a phone started for a turn, by project and agent: the
@@ -142,22 +168,36 @@ final class PushRelay {
     /// Sends to every registered phone; answers how many took it.
     @discardableResult
     func send(title: String, body: String, info: [String: String]) async -> Int {
-        guard let devices, case let registered = await devices.all(), !registered.isEmpty,
-              let token = currentToken() else { return 0 }
-        let payload = APNs.payload(title: title, body: body, info: info)
+        await push(title: title, body: body, info: info, keepFor: nil).delivered
+    }
+
+    /// Sends to every registered phone and says how it went: how many took
+    /// it of how many there are, and why nothing could be sent at all. With
+    /// `keepFor`, the push waits that long for a connection, and Apple keeps
+    /// it that long for a phone that is off — and no longer.
+    func push(title: String, body: String, info: [String: String], keepFor: TimeInterval?,
+              urgency: Notice.Urgency = .normal) async -> (delivered: Int, registered: Int, problem: String?) {
+        guard let devices else { return (0, 0, nil) }
+        let registered = await devices.all()
+        guard !registered.isEmpty else { return (0, 0, nil) }
+        guard let token = currentToken() else { return (0, registered.count, problem) }
+        let payload = APNs.payload(title: title, body: body, info: info, urgency: urgency)
         var delivered = 0
-        for device in registered where await deliver(payload, to: device, token: token, in: devices) {
+        for device in registered
+        where await deliver(payload, to: device, token: token, in: devices, keepFor: keepFor) {
             delivered += 1
         }
-        return delivered
+        return (delivered, registered.count, nil)
     }
 
     /// One phone's push; a token the service calls dead is forgotten.
-    private func deliver(_ payload: Data, to device: PushDevice, token: String, in devices: PushDeviceStore) async -> Bool {
+    private func deliver(_ payload: Data, to device: PushDevice, token: String, in devices: PushDeviceStore,
+                         keepFor: TimeInterval? = nil) async -> Bool {
         guard let request = APNs.request(device: device.token, environment: device.environment,
-                                         providerToken: token, payload: payload) else { return false }
+                                         providerToken: token, payload: payload,
+                                         expires: keepFor.map { now().addingTimeInterval($0) }) else { return false }
         do {
-            let (status, reply) = try await transport(request)
+            let (status, reply) = try await answer(to: request, keepFor: keepFor)
             if APNs.isDeadToken(status: status, body: reply) { await devices.remove(token: device.token) }
             guard status == 200 else {
                 pushLog.error("push to \(device.name, privacy: .public) answered \(status)")
@@ -167,6 +207,18 @@ final class PushRelay {
         } catch {
             pushLog.error("push to \(device.name, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
             return false
+        }
+    }
+
+    /// The service's answer, asked for patiently when the push has a life.
+    /// One with none is asked for once more when the first try never reached
+    /// the service: a connection that dropped is not a refusal.
+    private func answer(to request: URLRequest, keepFor: TimeInterval?) async throws -> (status: Int, body: Data) {
+        if let keepFor { return try await patientTransport(request, keepFor) }
+        do {
+            return try await transport(request)
+        } catch {
+            return try await transport(request)
         }
     }
 

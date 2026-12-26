@@ -81,6 +81,10 @@ final class KiteloopControlServer {
     }
 
     let registry: ControlSessionRegistry
+    /// Where a notice is raised, kept and acknowledged.
+    var notices = NoticeCenter.shared
+    /// Every open project's to-dos.
+    var todos = TodoBoard.shared
     /// The routines this app keeps, for the `/v1/routines` endpoints. Only the
     /// app attaches one; a server without answers 503 on them.
     weak var routines: RoutineRunner?
@@ -655,23 +659,23 @@ final class KiteloopControlServer {
              .answerConfigChange, .listConfigChanges, .configChangeOutcome:
             return await FleetEndpoints(server: self).answer(route, req)
         case .startRun, .listRuns, .runStatus, .runResult, .runEvents, .runLog,
-             .approveRun, .cancelRun, .steerRun, .manage, .outcomes, .jobs:
+             .approveRun, .cancelRun, .steerRun, .manage, .outcomes, .jobs, .notices, .todos:
             return await runOrManagementRoute(route, req)
         }
     }
 
     /// The last areas: a run, setting a team up, outcomes and jobs.
     private func runOrManagementRoute(_ route: ControlRoute, _ req: HTTPServer.Request) async -> HTTPServer.Response {
-        if case .outcomes(let outcome) = route {
-            return OutcomeEndpoints(server: self).answer(outcome, req)
+        switch route {
+        case .outcomes(let outcome): return OutcomeEndpoints(server: self).answer(outcome, req)
+        case .jobs(let job): return await JobEndpoints(server: self).answer(job, req)
+        case .notices(let notice):
+            return await NoticeEndpoints(center: notices, caller: credentialName(req)).answer(notice, req)
+        case .todos(let todo):
+            return await TodoEndpoints(server: self, caller: credentialName(req)).answer(todo, req)
+        case .manage(let managed): return await manage(managed, req)
+        default: return await RunEndpoints(server: self).answer(route, req)
         }
-        if case .jobs(let job) = route {
-            return await JobEndpoints(server: self).answer(job, req)
-        }
-        guard case .manage(let managed) = route else {
-            return await RunEndpoints(server: self).answer(route, req)
-        }
-        return await manage(managed, req)
     }
 
     /// What runs on its own clock — the Planner's two loops, and routines —
@@ -796,11 +800,31 @@ final class KiteloopControlServer {
             "hitchCount": snapshot.hitches.count,
             "processMemoryMB": snapshot.processMemoryMB as Any,
             "activeSubprocessCount": snapshot.activeSubprocessCount,
+            "agentProcesses": Self.agentProcessesJSON(snapshot.agentProcesses),
+            "lastHitch": Self.hitchJSON(snapshot.hitches.last),
             "holds": (runScheduler?.holds.active ?? []).map(Self.holdJSON),
             "routines": RoutineHealth.attention(routines: routines?.routines ?? [],
                                                 lastRun: { [routines] in routines?.lastRun(of: $0) }).map(\.json),
             "tools": registry.openProjects.map { Self.toolsJSON($0.session.toolReachability()) }
         ])
+    }
+
+    /// What the agents' process trees cost, or `null` with none running — so a
+    /// watcher sees the gigabyte the agents hold, which `processMemoryMB`,
+    /// being the app's own, never showed.
+    static func agentProcessesJSON(_ processes: HealthMonitor.AgentProcesses?) -> Any {
+        guard let processes else { return NSNull() }
+        return ["count": processes.count, "memoryMB": processes.memoryMB, "cores": processes.cores]
+    }
+
+    /// The newest main-thread hitch and the measured work that filled it, or
+    /// `null` when none was recorded — **why** the app stalled, beside
+    /// `hitchCount`'s how often.
+    static func hitchJSON(_ hitch: HealthMonitor.Hitch?) -> Any {
+        guard let hitch else { return NSNull() }
+        return ["at": ISO8601DateFormatter().string(from: hitch.timestamp),
+                "durationMs": hitch.durationMs,
+                "cause": hitch.cause]
     }
 
     /// One open project's verify tools: where each resolved, or — with `path`

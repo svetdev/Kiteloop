@@ -1,11 +1,15 @@
 import AppKit
 import Highlightr
+import KiteloopCore
 import SwiftUI
 
 struct SelectableMarkdownView: NSViewRepresentable {
     let markdown: String
     /// Set in the terminal look: every run of the rendered reply is monospaced.
     var monospaced = false
+    /// Set on the reply a turn is still writing: a code block it has not
+    /// closed yet is drawn plain until it is, or until the stream ends.
+    var isStreaming = false
     /// Set on a chat row's reply: the text's right-click menu offers Branch from Here.
     var onBranchFromHere: (() -> Void)? = nil
     @Environment(\.colorScheme) private var colorScheme
@@ -15,33 +19,97 @@ struct SelectableMarkdownView: NSViewRepresentable {
     func makeNSView(context: Context) -> SelectableTextHost {
         let host = SelectableTextHost()
         context.coordinator.host = host
-        context.coordinator.lastMarkdown = markdown
-        context.coordinator.lastColorScheme = colorScheme
         host.onBranchFromHere = onBranchFromHere
-        host.setContent(rendered())
+        host.setContent(rendered(by: context.coordinator))
         return host
     }
 
     func updateNSView(_ host: SelectableTextHost, context: Context) {
         host.onBranchFromHere = onBranchFromHere
-        if context.coordinator.lastMarkdown != markdown || context.coordinator.lastColorScheme != colorScheme {
-            context.coordinator.lastMarkdown = markdown
-            context.coordinator.lastColorScheme = colorScheme
-            host.setContent(rendered())
+        if context.coordinator.last != input {
+            host.setContent(rendered(by: context.coordinator))
         }
     }
 
-    private func rendered() -> NSAttributedString {
-        let text = MarkdownRenderer.render(markdown, isDark: colorScheme == .dark)
-        return monospaced ? TerminalStyle.monospaced(text) : text
+    /// Everything the rendered text depends on.
+    struct Input: Equatable {
+        let markdown: String
+        let isDark: Bool
+        let monospaced: Bool
+        let isStreaming: Bool
+    }
+
+    private var input: Input {
+        Input(markdown: markdown, isDark: colorScheme == .dark, monospaced: monospaced, isStreaming: isStreaming)
+    }
+
+    private func rendered(by coordinator: Coordinator) -> NSAttributedString {
+        coordinator.last = input
+        return MainThreadWork.shared.measure("markdown render", size: markdown.utf8.count) {
+            let text = MarkdownRenderer.render(markdown, isDark: colorScheme == .dark,
+                                               cache: coordinator.blocks, isStreaming: isStreaming)
+            return monospaced ? TerminalStyle.monospaced(text) : text
+        }
     }
 
     class Coordinator {
         weak var host: SelectableTextHost?
-        var lastMarkdown: String = ""
-        var lastColorScheme: ColorScheme = .dark
+        var last: Input?
+        /// Kept across updates, which is the point of it: a chunk renders the
+        /// block it landed in and takes the rest from here.
+        let blocks = MarkdownRenderer.BlockCache()
     }
 
+}
+
+// MARK: - Replacing only what changed
+
+extension NSAttributedString {
+    /// How many UTF-16 units `self` and `other` share from the start, text and
+    /// attributes both, ending on a whole character of each.
+    func commonPrefixLength(with other: NSAttributedString) -> Int {
+        let mine = string as NSString, theirs = other.string as NSString
+        var shared = (mine.commonPrefix(with: theirs as String, options: .literal) as NSString).length
+        for text in [mine, theirs] where shared < text.length {
+            shared = min(shared, text.rangeOfComposedCharacterSequence(at: shared).location)
+        }
+        var index = 0
+        while index < shared {
+            var myRun = NSRange(), theirRun = NSRange()
+            let myAttributes = attributes(at: index, effectiveRange: &myRun) as NSDictionary
+            guard myAttributes.isEqual(to: other.attributes(at: index, effectiveRange: &theirRun)) else { return index }
+            index = min(NSMaxRange(myRun), NSMaxRange(theirRun))
+        }
+        return shared
+    }
+}
+
+extension NSTextStorage {
+    /// Makes the storage read as `text` by replacing only what follows the
+    /// part the two already share, and says whether anything changed.
+    ///
+    /// `setAttributedString` throws away the layout of everything, so a reply
+    /// that grew by a line was laid out again from its first character on
+    /// every chunk. An edit at the tail leaves the layout above it standing.
+    ///
+    /// `text` is put through `fixAttributes` first. A storage fixes what it
+    /// holds — one paragraph style to a paragraph, a font that has the glyph —
+    /// so text that is not already fixed never matches what the storage made
+    /// of it last time, and the storage widens an edit of unfixed text to
+    /// everything it has to fix: measured on a 21,000-character reply, the
+    /// edit for one appended line came back as the whole reply.
+    @discardableResult
+    func setKeepingCommonPrefix(_ unfixed: NSAttributedString) -> Bool {
+        let text = NSMutableAttributedString(attributedString: unfixed)
+        text.fixAttributes(in: NSRange(location: 0, length: text.length))
+        let shared = commonPrefixLength(with: text)
+        guard shared < length || shared < text.length else { return false }
+        beginEditing()
+        replaceCharacters(in: NSRange(location: shared, length: length - shared),
+                          with: text.attributedSubstring(from: NSRange(location: shared, length: text.length - shared)))
+        endEditing()
+        return true
+    }
 }
 
 // MARK: - NSView host that auto-sizes its height
@@ -105,6 +173,65 @@ final class SelectableTextHost: NSView {
         set { textView.onBranchFromHere = newValue }
     }
 
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        if bounds.contains(local) {
+            return textView
+        }
+        return nil
+    }
+
+    /// Bumped whenever the text changes, so a measured height is known to be
+    /// of the text as it stands.
+    private var contentVersion = 0
+    /// The height last measured, and the width and text it was measured for.
+    private var measured: (width: CGFloat, version: Int, height: CGFloat)?
+    /// How many times the text was laid out to measure it — for a test to
+    /// assert that asking again costs nothing.
+    private(set) var measurementCount = 0
+
+    func setContent(_ attributedString: NSAttributedString) {
+        guard textStorage.setKeepingCommonPrefix(attributedString) else { return }
+        contentVersion += 1
+        invalidateIntrinsicContentSize()
+    }
+
+    /// What the host shows, for a test to read.
+    var content: NSAttributedString { NSAttributedString(attributedString: textStorage) }
+
+    override func layout() {
+        super.layout()
+        textView.frame = bounds
+        // Only a width the height was not measured at is news: invalidating on
+        // every pass had each pass lay the whole text out again.
+        if measured?.width != bounds.width { invalidateIntrinsicContentSize() }
+    }
+
+    override var intrinsicContentSize: NSSize {
+        guard bounds.width > 0 else { return NSSize(width: NSView.noIntrinsicMetric, height: 20) }
+        if let measured, measured.width == bounds.width, measured.version == contentVersion {
+            return NSSize(width: NSView.noIntrinsicMetric, height: measured.height)
+        }
+        let height = MainThreadWork.shared.measure("text layout", size: textStorage.length) { () -> CGFloat in
+            textContainer.size = NSSize(width: bounds.width, height: .greatestFiniteMagnitude)
+            layoutManager.ensureLayout(for: textContainer)
+            return ceil(layoutManager.usedRect(for: textContainer).height) + 2
+        }
+        measurementCount += 1
+        measured = (bounds.width, contentVersion, height)
+        return NSSize(width: NSView.noIntrinsicMetric, height: height)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        invalidateIntrinsicContentSize()
+    }
+
+    override func resize(withOldSuperviewSize oldSize: NSSize) {
+        super.resize(withOldSuperviewSize: oldSize)
+        invalidateIntrinsicContentSize()
+    }
+
     override init(frame: NSRect) {
         textStorage = NSTextStorage()
         layoutManager = NSLayoutManager()
@@ -133,45 +260,6 @@ final class SelectableTextHost: NSView {
         addSubview(textView)
     }
 
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        let local = convert(point, from: superview)
-        if bounds.contains(local) {
-            return textView
-        }
-        return nil
-    }
-
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
-
-    func setContent(_ attributedString: NSAttributedString) {
-        textStorage.setAttributedString(attributedString)
-        invalidateIntrinsicContentSize()
-    }
-
-    override func layout() {
-        super.layout()
-        textView.frame = bounds
-        textContainer.size = NSSize(width: bounds.width, height: .greatestFiniteMagnitude)
-        layoutManager.ensureLayout(for: textContainer)
-        invalidateIntrinsicContentSize()
-    }
-
-    override var intrinsicContentSize: NSSize {
-        guard bounds.width > 0 else { return NSSize(width: NSView.noIntrinsicMetric, height: 20) }
-        textContainer.size = NSSize(width: bounds.width, height: .greatestFiniteMagnitude)
-        layoutManager.ensureLayout(for: textContainer)
-        let rect = layoutManager.usedRect(for: textContainer)
-        return NSSize(width: NSView.noIntrinsicMetric, height: ceil(rect.height) + 2)
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        invalidateIntrinsicContentSize()
-    }
-
-    override func resize(withOldSuperviewSize oldSize: NSSize) {
-        super.resize(withOldSuperviewSize: oldSize)
-        invalidateIntrinsicContentSize()
-    }
 }

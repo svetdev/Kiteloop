@@ -173,8 +173,9 @@ final class KiteloopControlServerAgentEventsTests: XCTestCase {
                 if sawWorking { break }
             }
             let message = event["message"] as? [String: Any]
-            // An agent's own messages carry its id as the sender.
-            if sawWorking, message?["sender"] as? String == agentID, message?["text"] as? String == "Found it" {
+            // An agent's own messages are headed with its name, not its id.
+            if sawWorking, message?["sender"] as? String == "Builder", message?["sender"] as? String != agentID,
+               message?["text"] as? String == "Found it" {
                 replyWhileWorking = true
             }
         }

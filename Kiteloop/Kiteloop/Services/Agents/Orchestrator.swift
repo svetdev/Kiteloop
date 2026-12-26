@@ -43,6 +43,10 @@ class Orchestrator {
     var personStops = PersonStops()
     /// Settable beyond this file only for `beginUnpromptedTurn`.
     var isStreaming = false
+    /// The reply each agent's session predicts its person sends next, by
+    /// agent id (`PromptSuggestion`): set after a turn, gone when the next
+    /// begins or the agent's session changes.
+    var suggestedReplies: [String: String] = [:]
     private(set) var workflowEventBridge: WorkflowEventBridge?
     let workflowEngine: WorkflowEngine
     let a2aRegistry = A2ARegistry()
@@ -487,6 +491,7 @@ class Orchestrator {
         if let index = agents.firstIndex(where: { $0.id == agentID }) {
             agents[index].state = pendingQuestions.settle(.working, for: agentID)
         }
+        suggestedReplies[agentID] = nil
         isStreaming = true
 
         let agentName = agents.first { $0.id == agentID }?.name ?? agentID
@@ -502,6 +507,7 @@ class Orchestrator {
         if let index = agents.firstIndex(where: { $0.id == agentID }) {
             agents[index].state = pendingQuestions.settle(.working, for: agentID)
         }
+        suggestedReplies[agentID] = nil
         isStreaming = true
 
         return managed.runtime.sendToolResult(toolCallID: toolCallID, content: content, to: managed.session)
@@ -544,20 +550,6 @@ class Orchestrator {
         try await startAgent(agentID, cwd: cwd, resumeSessionID: resumeSessionID)
     }
 
-    func restartAgentSession(agentID: String, cwd: URL? = nil) async throws {
-        let sessionID = sessions[agentID]?.session.id
-        let agent = agents.first { $0.id == agentID }
-        let effectiveCWD: URL
-        if let cwd {
-            effectiveCWD = cwd
-        } else if let wp = agent?.workspacePath, !wp.isEmpty {
-            effectiveCWD = URL(fileURLWithPath: wp)
-        } else {
-            effectiveCWD = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        }
-        try await restartAgent(agentID, cwd: effectiveCWD, resumeSessionID: sessionID)
-    }
-
     func delegateSession(from sourceAgentID: String, to targetAgentID: String, message: String, cwd: URL) async throws -> AsyncStream<StreamEvent> {
         guard sessions[sourceAgentID] != nil else {
             throw RuntimeError.sessionNotFound
@@ -598,6 +590,14 @@ class Orchestrator {
 
     func sessionID(for agentID: String) -> String? {
         sessions[agentID]?.session.id
+    }
+
+    /// `sessionID` when the agent's runtime still has that session, nil when
+    /// it has gone — or when there was none to ask about.
+    func resumable(_ sessionID: String?, for agentID: String) async -> String? {
+        guard let sessionID, !sessionID.isEmpty,
+              let agent = agents.first(where: { $0.id == agentID }) else { return nil }
+        return await runtimeRegistry.runtime(for: agent).hasSession(sessionID) ? sessionID : nil
     }
 
     func agentScope(for agentID: String) -> AgentScope? {

@@ -176,6 +176,20 @@ final class NotificationService {
         self.banner(title: banner.title, body: banner.body, gate: banner.key)
     }
 
+    /// What a notice puts on screen, and under which key: its own, so a
+    /// reminder replaces the banner it repeats.
+    static func noticeBanner(_ notice: Notice) -> (title: String, body: String, key: String) {
+        (title: notice.pushTitle, body: notice.body, key: "notice|\(notice.id)")
+    }
+
+    /// A notice — a routine's firing, or what a script said through
+    /// `/v1/notify`. Raised whether or not the app is frontmost, as a hook's
+    /// is: somebody set it up to be told.
+    func notify(of notice: Notice) {
+        let banner = Self.noticeBanner(notice)
+        self.banner(title: banner.title, body: banner.body, gate: banner.key)
+    }
+
     func clearBadge() {
         guard pendingCount > 0 else { return }
         pendingCount = 0
@@ -339,7 +353,9 @@ final class NotificationService {
         switch row.gate {
         case .approval: "leaving|approval|\(row.projectName)|\(row.title)"
         case .question: "leaving|question|\(row.projectName)|\(row.detail ?? row.subtitle)"
-        case .stale: nil
+        // An alarm was bannered and pushed when it was raised, and a to-do
+        // is named in the morning's push: neither is a gate left unsaid.
+        case .stale, .alarm, .todo: nil
         case .configChange: "leaving|\(row.id)"
         }
     }
@@ -368,7 +384,7 @@ final class NotificationService {
                 banner(title: row.title,
                        body: String((row.detail ?? row.subtitle).prefix(140)), gate: gate,
                        destination: BannerDestination(kind: .question, project: row.projectID, id: agentID))
-            case .stale:
+            case .stale, .alarm, .todo:
                 break
             case .configChange:
                 banner(title: "\(row.agentName ?? "An agent") asks to change configuration",

@@ -11,6 +11,7 @@ private final class ScriptedChat: AgentChatSource {
     var isStreaming = false
     var pendingHumanToolCallID: String?
     var hasOpenPlanCard = false
+    var suggestedReply: String?
 }
 
 /// The agent chat stream: what it sends as a chat changes, when it wakes and
@@ -72,6 +73,27 @@ final class AgentChatStreamTests: XCTestCase {
         writer.close()
         await running.value
         XCTAssertTrue(writer.isClosed)
+    }
+
+    func testTheStateGoesOutAgainWithTheSuggestedReplyAndAgainWhenItPasses() async throws {
+        let chat = ScriptedChat()
+        let (writer, peer) = stream()
+        let running = Task { await AgentChatStream.run(chat, agentID: "a1", after: nil, limit: 10, writer: writer) }
+        let opening = try await frames(1, from: peer)
+        XCTAssertNil(opening[0]["suggestion"])
+
+        chat.suggestedReply = "Yes, move it to 70%"
+        let offered = try await frames(1, from: peer)
+        XCTAssertEqual(offered[0]["type"] as? String, "state")
+        XCTAssertEqual(offered[0]["suggestion"] as? String, "Yes, move it to 70%")
+
+        chat.suggestedReply = nil
+        let passed = try await frames(1, from: peer)
+        XCTAssertEqual(passed[0]["type"] as? String, "state")
+        XCTAssertNil(passed[0]["suggestion"])
+
+        writer.close()
+        await running.value
     }
 
     func testAChangeThatLandsWhileNothingWaitsIsKeptForTheNextWait() async {

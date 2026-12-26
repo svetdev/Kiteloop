@@ -120,6 +120,15 @@ final class ControlRouterTests: XCTestCase {
             ("GET",  "/v1/jobs",                .jobs(.listJobs)),
             ("POST", "/v1/jobs/start",          .jobs(.startJob)),
             ("POST", "/v1/jobs/cancel",         .jobs(.cancelJob)),
+            ("POST", "/v1/notify",              .notices(.notify)),
+            ("GET",  "/v1/notices",             .notices(.listNotices)),
+            ("POST", "/v1/notices/n1/acknowledge", .notices(.acknowledgeNotice(id: "n1"))),
+            ("GET",  "/v1/todos",               .todos(.listTodos)),
+            ("POST", "/v1/todos",               .todos(.addTodo)),
+            ("POST", "/v1/todos/t1/done",       .todos(.todoDone(id: "t1"))),
+            ("POST", "/v1/todos/t1/reopen",     .todos(.reopenTodo(id: "t1"))),
+            ("DELETE", "/v1/todos/t1",          .todos(.removeTodo(id: "t1"))),
+            ("GET",  "/v1/overview",            .todos(.overview)),
             ("GET",  "/v1/coordinator/refill",  .getCoordinatorRefill),
             ("PUT",  "/v1/coordinator/refill",  .setCoordinatorRefill),
             ("GET",  "/v1/coordinator/scheduling", .getCoordinatorScheduling),
@@ -347,6 +356,30 @@ final class ControlRouterTests: XCTestCase {
         ]
         for route in everythingElse {
             XCTAssertFalse(route.isHumanGate, "\(route) must not be the human gate")
+        }
+    }
+
+    // MARK: - Notices
+
+    func testRaisingANoticeIsOperatingAndAcknowledgingOneIsThePersonsOwn() {
+        XCTAssertEqual(ControlRoute.notices(.listNotices).scope, .read)
+        XCTAssertEqual(ControlRoute.notices(.notify).scope, .operate)
+        XCTAssertEqual(ControlRoute.notices(.acknowledgeNotice(id: "n")).scope, .operate)
+        XCTAssertTrue(ControlRoute.notices(.acknowledgeNotice(id: "n")).isHumanGate,
+                      "an agent that could acknowledge an alarm would be silencing it")
+        XCTAssertFalse(ControlRoute.notices(.notify).isHumanGate)
+        XCTAssertFalse(ControlRoute.notices(.notify).changesConfiguration)
+    }
+
+    // MARK: - To-dos
+
+    func testAToDoIsReadWithReadAndChangedWithOperateAndIsNobodysGate() {
+        XCTAssertEqual(ControlRoute.todos(.listTodos).scope, .read)
+        XCTAssertEqual(ControlRoute.todos(.overview).scope, .read)
+        for route in [TodoRoute.addTodo, .todoDone(id: "t"), .reopenTodo(id: "t"), .removeTodo(id: "t")] {
+            XCTAssertEqual(ControlRoute.todos(route).scope, .operate)
+            XCTAssertFalse(ControlRoute.todos(route).isHumanGate, "an agent adds a to-do, and another app ticks it")
+            XCTAssertFalse(ControlRoute.todos(route).changesConfiguration)
         }
     }
 }

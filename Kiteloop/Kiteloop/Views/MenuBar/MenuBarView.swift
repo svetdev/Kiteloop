@@ -463,6 +463,8 @@ struct MenuBarView: View {
         case .question: "questionmark.circle"
         case .stale: "clock.badge.exclamationmark"
         case .configChange: "gearshape.2"
+        case .alarm: "bell.badge.fill"
+        case .todo: "circle"
         }
     }
 
@@ -472,6 +474,8 @@ struct MenuBarView: View {
         case .question: .blue
         case .stale: .yellow
         case .configChange: .orange
+        case .alarm: .red
+        case .todo: .teal
         }
     }
 

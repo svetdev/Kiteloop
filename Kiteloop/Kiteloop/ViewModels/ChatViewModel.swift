@@ -22,6 +22,8 @@ class ChatViewModel {
     func displayName(forAgentID id: String) -> String {
         orchestrator.agents.first { $0.id == id }?.name ?? id.capitalized
     }
+    /// The reply the session predicts comes next, while the agent waits for one.
+    var suggestedReply: String? { orchestrator.suggestedReplies[agentID] }
     var agentModel: String {
         orchestrator.agents.first { $0.id == agentID }?.model ?? ""
     }
@@ -53,6 +55,9 @@ class ChatViewModel {
     /// The routine whose turn is running, set by the routine while it waits on
     /// the turn. Its cost is the routine's row, so the turn writes no chat row.
     var routineTurnInFlight: String?
+    /// The name of the routine whose prompt is being sent, which the prompt's
+    /// message is marked with; nil for anything a person or an agent sends.
+    var routineNameInFlight: String?
     /// The model the Copilot bridge said answered the turn in progress — set
     /// by that turn's `init` frame, taken by its `result`. Nil for a turn the
     /// bridge never answered (not running, an `error` frame), which spent no
@@ -68,7 +73,19 @@ class ChatViewModel {
     /// selected, so an off-screen agent can't drive the preview.
     weak var webPreview: WebPreviewViewModel?
 
-    private(set) var messages: [Message] = []
+    private(set) var messages: [Message] = [] {
+        didSet { if !isWritingStreamedText { messagesShape &+= 1 } }
+    }
+    /// Counts every change to `messages` but one: a streamed chunk written
+    /// into the reply already on the list, which changes that message's text
+    /// and nothing the list is laid out from. The chat list works its rows
+    /// out again when this moves, not thirty times a second while a reply
+    /// streams.
+    @ObservationIgnored private(set) var messagesShape = 0
+    /// The message the last streamed chunk was written into — the one row
+    /// that may have moved on since `messagesShape` last did.
+    @ObservationIgnored private(set) var streamedMessageID: UUID?
+    @ObservationIgnored private var isWritingStreamedText = false
     private(set) var isStreaming = false {
         didSet {
             if isStreaming && !oldValue {
@@ -168,10 +185,13 @@ class ChatViewModel {
     /// /context and `GET /v1/agents` read. Nil on an Ollama or Copilot agent,
     /// the same rule `contextWindowSize` follows.
     var contextOccupancy: ContextOccupancy? {
-        guard runtimeKind == .claude else { return nil }
-        return ContextOccupancy(inputTokens: lastInputTokens, cacheReadTokens: cacheReadTokens,
-                                cacheCreationTokens: cacheCreationTokens, windowSize: contextWindowSize)
+        guard runtimeKind == .claude, let contextUsage else { return nil }
+        return ContextOccupancy(inputTokens: contextUsage.inputTokens, cacheReadTokens: contextUsage.cacheReadTokens,
+                                cacheCreationTokens: contextUsage.cacheCreationTokens, windowSize: contextWindowSize)
     }
+    /// What the last model call of the open chat's last turn was sent. Nil
+    /// until a turn has measured it, and again once another chat is opened.
+    private(set) var contextUsage: TokenUsage?
     /// The runtime this agent resolves to — `.claude` once the agent is gone.
     var runtimeKind: RuntimeKind {
         orchestrator.agents.first { $0.id == agentID }?.resolvedRuntimeKind ?? .claude
@@ -376,8 +396,7 @@ class ChatViewModel {
 
     func setupSessionStore(_ store: SessionStore) {
         self.sessionStore = store
-        let existingSessions = store.sessions(for: agentID)
-        if let latest = existingSessions.first {
+        if let latest = store.openSession(for: agentID) {
             self.currentSession = latest
         } else {
             self.currentSession = store.createSession(agentID: agentID)
@@ -402,10 +421,10 @@ class ChatViewModel {
     /// context. Unlike `/fork`, this conversation is left running untouched.
     ///
     /// The session id comes from the same place `/fork` reads it: the id the
-    /// CLI last reported for this agent, persisted in the project config.
+    /// CLI last reported for the open chat.
     func forkAside() async {
         guard appliesToThisRuntime("/fork aside") else { return }
-        let claudeSessionID = project.loadConfig().agentSessionIDs?[agentName] ?? ""
+        let claudeSessionID = self.claudeSessionID ?? ""
         do {
             let aside = try await orchestrator.forkAside(
                 of: agentID, cwd: projectURL, sourceSessionID: claudeSessionID
@@ -690,7 +709,6 @@ class ChatViewModel {
     /// The Claude session id this agent is resuming, or nil when it has never
     /// had a turn — `/fork` and `/compact` both need one and say so alike.
     private func resumableSessionID(for command: String) -> String? {
-        let claudeSessionID = project.loadConfig().agentSessionIDs?[agentName]
         guard let claudeSessionID, !claudeSessionID.isEmpty else {
             postSystem("No session to \(command) — send at least one message first.")
             return nil
@@ -866,7 +884,7 @@ class ChatViewModel {
     }
 
     private func restartInPermissionMode(_ mode: String) async {
-        let sessionID = project.loadConfig().agentSessionIDs?[agentName]
+        let sessionID = await sessionToResume()
         orchestrator.stopAgent(agentID)
         orchestrator.updateAgent(id: agentID) { $0.permissionMode = mode }
         await restartAgent(announcing: "Permission mode set to: **\(SettingNames.permissionMode(mode))**",
@@ -1004,15 +1022,18 @@ class ChatViewModel {
            agent.resolvedRuntimeKind != .claude {
             return reportUnknownContextWindow(for: agent)
         }
-        guard let occupancy = contextOccupancy else { return }
+        guard let occupancy = contextOccupancy, let sent = contextUsage else {
+            // A chat no turn has measured: a new one, or one just cleared.
+            return postSystem("**Context window:** 0% used\nNo turn in this chat has measured it yet.")
+        }
         let total = occupancy.tokens
         let pctStr = occupancy.percent.map { "\(Int($0))%" } ?? "unknown"
         var cacheStr = ""
-        if cacheReadTokens > 0 || cacheCreationTokens > 0 {
-            let hitRate = total > 0 ? Double(cacheReadTokens) / Double(total) * 100 : 0
-            cacheStr = "\n**Cache:** \(cacheReadTokens) read, \(cacheCreationTokens) created (\(Int(hitRate))% hit rate)"
+        if sent.cacheReadTokens > 0 || sent.cacheCreationTokens > 0 {
+            let hitRate = total > 0 ? Double(sent.cacheReadTokens) / Double(total) * 100 : 0
+            cacheStr = "\n**Cache:** \(sent.cacheReadTokens) read, \(sent.cacheCreationTokens) created (\(Int(hitRate))% hit rate)"
         }
-        postSystem("**Context window:** \(pctStr) used\nInput: \(lastInputTokens) tokens, Output: \(lastOutputTokens) tokens\nWindow size: \(contextWindowSize.map { "\($0)" } ?? "unknown")\(cacheStr)")
+        postSystem("**Context window:** \(pctStr) used\nInput: \(sent.inputTokens) tokens, Output: \(lastOutputTokens) tokens\nWindow size: \(contextWindowSize.map { "\($0)" } ?? "unknown")\(cacheStr)")
     }
 
     /// /context on an Ollama or Copilot agent: the last turn's tokens, and no
@@ -1024,8 +1045,7 @@ class ChatViewModel {
     }
 
     private func reportHistory() {
-        let config = project.loadConfig()
-        let sessionStr = config.agentSessionIDs?[agentName] ?? "none"
+        let sessionStr = claudeSessionID ?? "none"
         guard let agent = orchestrator.agents.first(where: { $0.id == agentID }) else {
             return postSystem("**Session:** \(sessionStr)\n**Model / Permission mode:** unknown — this agent is no longer on the team")
         }
@@ -1312,9 +1332,11 @@ class ChatViewModel {
 
     private func deliverToAgent(_ text: String, attachments: [ChatAttachment]) async {
         let cutOffText = textToRestoreIfCutOff(text)
-        messages.append(.human(text.isEmpty
+        var prompt = Message.human(text.isEmpty
             ? "Attached: " + attachments.map(\.filename).joined(separator: ", ")
-            : text))
+            : text)
+        prompt.routine = routineNameInFlight
+        messages.append(prompt)
         // The typed text stays as typed, for Up-arrow recall and the auto-title;
         // the files it went with are named on a line of their own.
         if !text.isEmpty && !attachments.isEmpty {
@@ -2074,7 +2096,10 @@ class ChatViewModel {
             guard case .text = message.content else { return false }
             return message.sender == own && message.parentToolUseID == nil
         }) {
+            isWritingStreamedText = true
             messages[index].content = .text(text.current)
+            isWritingStreamedText = false
+            streamedMessageID = messages[index].id
         }
         text.pendingFlush = false
     }
@@ -2366,7 +2391,12 @@ class ChatViewModel {
         lastDurationMs = payload.durationMs
         cacheCreationTokens = payload.cacheCreationInputTokens
         cacheReadTokens = payload.cacheReadInputTokens
-        persistSessionID(payload.sessionID)
+        // The window holds what the last call was sent, not every call's sum;
+        // a runtime that reports no call of its own leaves only the sum.
+        contextUsage = payload.closingUsage ?? TokenUsage(
+            inputTokens: payload.inputTokens, cacheCreationTokens: payload.cacheCreationInputTokens,
+            cacheReadTokens: payload.cacheReadInputTokens)
+        adoptClaudeSessionID(payload.sessionID)
         // An estimate no thinking block claimed belongs to the turn just ended.
         _ = agentActivity.takeThinkingEstimate()
         lastLegTurns = payload.numTurns
@@ -2403,22 +2433,44 @@ class ChatViewModel {
         }
     }
 
-    /// An aside is deliberately not resumable across a restart, so its session
-    /// id is never written: the map is keyed by agent name, and every aside
-    /// would leave a dead entry behind.
-    private func persistSessionID(_ sessionID: String) {
-        guard !sessionID.isEmpty && !isAside else { return }
-        var config = project.loadConfig()
-        var ids = config.agentSessionIDs ?? [:]
-        ids[agentName] = sessionID
-        config.agentSessionIDs = ids
-        do {
-            try project.saveConfig(config)
-        } catch {
-            // Resume after relaunch silently breaks if this doesn't land
-            chatLog.error("Failed to persist session ID for \(self.agentName, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
+    /// The open chat takes the session the CLI just answered from: a chat owns
+    /// its session id, and that is what a relaunch, a switch back and `/fork`
+    /// resume. Not an aside, which is not resumable; and not an unattended
+    /// run, whose session is the run's and must not become the chat's.
+    func adoptClaudeSessionID(_ sessionID: String) {
+        guard !sessionID.isEmpty, !isAside,
+              orchestrator.liveSessionIsUnattended(for: agentID) != true else { return }
+        guard var chat = currentSession else { return sessionIDWithoutAChat = sessionID }
+        guard chat.claudeSessionID != sessionID else { return }
+        chat.claudeSessionID = sessionID
+        currentSession = chat
+        sessionStore?.updateSession(chat)
     }
+
+    /// The CLI session the open chat last answered from — what `/fork`,
+    /// `/compact` and a restart resume. A view model with no chat store keeps
+    /// it only for as long as it lives.
+    var claudeSessionID: String? { currentSession?.claudeSessionID ?? sessionIDWithoutAChat }
+    private var sessionIDWithoutAChat: String?
+
+    /// The open chat's session, if the runtime still has it. One that has gone
+    /// is taken off the chat and said so there, once: the agent starts without
+    /// the earlier messages, and the person should not find that out from its
+    /// answers.
+    func sessionToResume() async -> String? {
+        guard let saved = claudeSessionID, !saved.isEmpty else { return nil }
+        if let resumable = await orchestrator.resumable(saved, for: agentID) { return resumable }
+        sessionIDWithoutAChat = nil
+        guard var chat = currentSession, chat.claudeSessionID == saved else { return nil }
+        chat.claudeSessionID = nil
+        currentSession = chat
+        sessionStore?.updateSession(chat)
+        if chat.messageCount > 0 { postSystem(Self.sessionGoneNote) }
+        return nil
+    }
+
+    static let sessionGoneNote = "This conversation's session is no longer on this Mac, so the agent "
+        + "starts a new one here and does not remember the messages above."
 
     /// A hook that had something to say — output, or a non-zero exit — gets a
     /// system line. A silent, successful hook gets none.
@@ -4319,7 +4371,7 @@ class ChatViewModel {
     /// stopped with nothing on screen.
     private func restartSessionForMCPServer() async {
         do {
-            try await orchestrator.restartAgentSession(agentID: agentID, cwd: projectURL)
+            try await orchestrator.restartAgent(agentID, cwd: projectURL, resumeSessionID: await sessionToResume())
         } catch {
             postSystemError("Couldn't restart the session to load the new MCP server: \(error.localizedDescription)")
         }
@@ -4715,6 +4767,7 @@ class ChatViewModel {
         lastOutputTokens = 0
         cacheReadTokens = 0
         cacheCreationTokens = 0
+        contextUsage = nil
         lastDurationMs = 0
         isProcessDead = false
         lastRecoveryFailure = nil
@@ -4820,21 +4873,18 @@ class ChatViewModel {
         return true
     }
 
-    func startNewChat() async {
+    /// - Parameter routine: the routine whose run the new chat is, when one
+    ///   starts it — the chat is kept, and is not the one a relaunch opens.
+    func startNewChat(routine: String? = nil) async {
         guard let sessionStore else { return }
         abandonPendingConfigChange()
         // No open chat after the open one was deleted: nothing to save back.
-        if let currentSession {
-            saveMessages()
-            var updated = currentSession
-            updated.claudeSessionID = orchestrator.sessionID(for: agentID)
-            sessionStore.updateSession(updated)
-        }
+        if currentSession != nil { saveMessages() }
 
         quiesceForSessionChange()
         contextCompactArmed = true
 
-        let newSession = sessionStore.createSession(agentID: agentID)
+        let newSession = sessionStore.createSession(agentID: agentID, routine: routine)
         self.currentSession = newSession
         restoreDraft()
         self.messages = []
@@ -4854,10 +4904,6 @@ class ChatViewModel {
         guard let sessionStore, session.id != currentSession?.id else { return }
         abandonPendingConfigChange()
         saveMessages()
-        if var old = currentSession {
-            old.claudeSessionID = orchestrator.sessionID(for: agentID)
-            sessionStore.updateSession(old)
-        }
 
         quiesceForSessionChange()
         contextCompactArmed = true
@@ -4868,7 +4914,7 @@ class ChatViewModel {
         restoreDraft()
         loadSessionMessages(session)
         do {
-            try await orchestrator.restartAgent(agentID, cwd: projectURL, resumeSessionID: session.claudeSessionID)
+            try await orchestrator.restartAgent(agentID, cwd: projectURL, resumeSessionID: await sessionToResume())
         } catch {
             messages.append(Message(
                 id: UUID(), timestamp: .now, sender: .system,
@@ -4978,6 +5024,8 @@ class ChatViewModel {
             isStreaming = false
         }
         activeGoal = nil
+        // The figure was the chat being left's.
+        contextUsage = nil
         // The call the question belongs to dies with the session being left
         // behind, so the pending flag must not outlive it: it is what the
         // answer box and the Waiting-on-you row are drawn from.

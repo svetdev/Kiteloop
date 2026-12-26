@@ -220,17 +220,21 @@ package enum ControlAPISpec {
              .listWorktrees, .removeWorktree, .pruneWorktrees:
             return loopDetail(for: route)
         case .startRun, .approveRun, .cancelRun, .steerRun,
-             .listRuns, .runStatus, .runResult, .runEvents, .runLog, .manage, .outcomes, .jobs:
+             .listRuns, .runStatus, .runResult, .runEvents, .runLog, .manage, .outcomes, .jobs, .notices, .todos:
             return runOrManagementDetail(for: route)
         }
     }
 
     /// The last families: a run, setting a team up, outcomes and jobs.
     private static func runOrManagementDetail(for route: ControlRoute) -> Detail {
-        if case .outcomes(let outcome) = route { return outcomeDetail(for: outcome) }
-        if case .jobs(let job) = route { return jobDetail(for: job) }
-        guard case .manage(let managed) = route else { return runDetail(for: route) }
-        return managementDetail(for: managed)
+        switch route {
+        case .outcomes(let outcome): return outcomeDetail(for: outcome)
+        case .jobs(let job): return jobDetail(for: job)
+        case .notices(let notice): return noticeDetail(for: notice)
+        case .todos(let todo): return todoDetail(for: todo)
+        case .manage(let managed): return managementDetail(for: managed)
+        default: return runDetail(for: route)
+        }
     }
 
     /// What runs on its own clock: the Planner's two loops, and routines.
@@ -268,6 +272,19 @@ package enum ControlAPISpec {
             "from": described(string, "With `every`: the day's first occurrence, HH:mm. Midnight when absent."),
             "until": described(string, "With `every`: the last moment of the day one may fall on, HH:mm."),
             "days": described(array(of: string), "mon … sun; every day when absent."),
+            "monthly": described(array(of: string), """
+                With `at`, in place of `days`: the days of the month it falls on, each a number from 1 to 31 or \
+                `last`. A month too short for a number has no occurrence on it.
+                """),
+            "within": described(integer, """
+                With `at`: how many minutes late an occurrence may still be sent. One found later — the app was \
+                closed, the Mac asleep — is skipped and the person is told. Absent sends it however late.
+                """),
+            "dates": described(object([:], required: []), """
+                One day's change to the pattern, by date as yyyy-MM-dd in the Mac's time zone: beside `at`, a time \
+                as HH:mm that stands for that date alone, whether or not `days` holds its weekday; or "off" for a \
+                date with no occurrence.
+                """),
             "on": described(string, """
                 An event kind — approval, question, complete, error or event — that fires the routine when its \
                 project publishes one on GET /v1/events. Instead of `at` or `every`.
@@ -311,6 +328,9 @@ package enum ControlAPISpec {
             "precheck": described(string, "A shell command run in the project's folder first. Failing or printing nothing skips the turn; what it prints goes to the agent under the prompt."),
             "armed": described(bool, "Whether it fires on its schedule. Off unless set; kept as it was when a replacement does not say."),
             "notify": described(string, "When the person hears of a run: each (every finished run, the default), quiet (the agent is told how to say there is nothing to report, and a run that does is announced to nobody) or digest (as quiet, and what it does report waits for the daily digest). Kept as it was when a replacement does not say."),
+            "urgency": noticeUrgency,
+            "remind": noticeRemind,
+            "whenChanged": described(bool, "With a precheck: send only when it prints something it did not print the last time a turn started on it. Kept as it was when a replacement does not say."),
             "budget": described(nullable(routineBudget), "The routine's own ceiling. Once its turns have cost this much in the current day or month, a scheduled or webhook firing is refused; Run now is not. Absent on a replacement keeps the one it had; null clears it. Returned only for a routine that has one.")
         ]
     }
@@ -321,10 +341,12 @@ package enum ControlAPISpec {
             "routine": string,
             "at": described(string, "When it was handled, ISO 8601."),
             "scheduledFor": described(string, "The occurrence it answers; absent for a run started by hand."),
-            "outcome": described(string, "started, queued (behind the agent's running turn), skipped (the check found nothing), refused, or waiting (the agent could not be reached; the occurrence runs when it can)."),
-            "reason": described(string, "Why it was skipped or refused."),
+            "outcome": described(string, "started, queued (behind the agent's running turn), skipped (the check found nothing, or the occurrence was found past its `within`), refused, failed (the turn ended with nothing said) or waiting (the agent could not be reached; the occurrence runs when it can)."),
+            "reason": described(string, "Why it was skipped, refused or failed."),
             "finishedAt": described(string, "When a started turn ended."),
             "reply": described(string, "The first line of what the agent said."),
+            "fullReply": described(string, "Everything the agent said, when it said more than that line."),
+            "told": described(string, "What became of telling the person: how many phones took the push, or why none did. Absent for a run nobody was told of."),
             "costUSD": number,
             "hook": described(string, "The webhook that fired it; absent for a scheduled run or one started by hand."),
             "event": described(string, "The kind of event that fired it; absent for a run no event started."),
@@ -352,6 +374,7 @@ package enum ControlAPISpec {
         fields["id"] = string
         fields["when"] = described(string, "The trigger in words.")
         fields["next"] = described(nullable(string), "When it next falls, ISO 8601 — armed or not.")
+        fields["changes"] = described(array(of: string), "The dated changes still ahead, earliest first, as a person reads them: \"Wed 23 Dec at 10:28\", \"Fri 25 Dec off\".")
         fields["lastRun"] = described(nullable(routineRun), "Its newest firing.")
         fields["followUps"] = described(array(of: routineFollowUp), "The follow-ups its agent set that have not been sent yet, earliest first.")
         return object(fields, required: ["id", "name", "project", "agent", "prompt", "trigger", "armed", "when"])
@@ -1344,7 +1367,9 @@ package enum ControlAPISpec {
             transcript endpoint answers — each time it is new or changes, so a \
             reply still streaming arrives again and again under one id: replace \
             by id. `{"type": "state", "agent", "working"}` says the agent started \
-            or finished a turn, and goes out first on every connection. With \
+            or finished a turn, and goes out first on every connection; it \
+            carries `suggestion`, the reply the session predicts comes next, \
+            once there is one, and goes out again without it when that passes. With \
             `after`, every message after that one is sent at once; an id the chat \
             does not hold sends the whole window again. Without it the stream \
             starts from now. The stream watches the newest `limit` messages, \
@@ -3323,8 +3348,20 @@ package enum ControlAPISpec {
             "activeRuns": described(boundedInteger(min: 0), "Tracked runs reading running or awaiting_approval."),
             "mainThreadLatencyMs": described(number, "The latest main-thread latency probe, in milliseconds — what status is derived from."),
             "hitchCount": described(boundedInteger(min: 0), "Main-thread hitches recorded since launch, capped at the monitor's retained window."),
-            "processMemoryMB": described(nullable(number), "Resident memory, in MB; null when the kernel refused the reading."),
+            "processMemoryMB": described(nullable(number), "The app's own memory footprint, in MB — the figure Activity Monitor shows; null when the kernel refused the reading."),
             "activeSubprocessCount": described(boundedInteger(min: 0), "Live Claude Code subprocesses."),
+            "agentProcesses": described(nullable(object([
+                "count": described(boundedInteger(min: 1), "Processes in the agents' trees: each Claude Code subprocess and everything it started."),
+                "memoryMB": described(number, "Their memory footprint together, in MB."),
+                "cores": described(number, "Processors they kept busy since the reading before: 1.0 is one core.")
+            ], required: ["count", "memoryMB", "cores"])),
+                                        "What the agents' process trees cost; null when no agent process is running."),
+            "lastHitch": described(nullable(object([
+                "at": described(string, "When the stall was recorded, ISO 8601."),
+                "durationMs": described(number, "How long the main thread did not answer."),
+                "cause": described(string, "The measured main-thread work that ran during it, costliest first, and the time none of it accounts for; \"unattributed\" when none ran.")
+            ], required: ["at", "durationMs", "cause"])),
+                                   "The newest main-thread hitch; null when none was recorded since launch."),
             "holds": described(array(of: ref("SchedulerHold")),
                                "Projects whose autonomous starts are being withheld by their own failed runs. Empty is the healthy state."),
             "routines": described(array(of: ref("RoutineAttention")),
@@ -4231,6 +4268,7 @@ package enum ControlAPISpec {
             "messages": array(of: object([
                 "id": string,
                 "sender": described(string, "you, the agent's name, or system."),
+                "routine": described(string, "On a prompt a routine sent: the routine's name. Absent on everything else."),
                 "kind": described(string, "text, thinking, tool, error, system, plan, question, permission or choices."),
                 "text": string,
                 "at": described(string, "ISO-8601."),
@@ -4255,7 +4293,8 @@ package enum ControlAPISpec {
                     "answers": described(array(of: string), "Once answered: one per question.")
                 ], required: ["request", "open", "questions"]),
                                      "On choices: the model's questions and the options each offers.")
-            ], required: ["id", "sender", "kind", "text", "at"]))
+            ], required: ["id", "sender", "kind", "text", "at"])),
+            "suggestion": described(string, "The reply the agent's session predicts comes next; absent when it has none.")
         ], required: ["agent", "messages"]),
         "ItemDetail": object([
             "id": string,

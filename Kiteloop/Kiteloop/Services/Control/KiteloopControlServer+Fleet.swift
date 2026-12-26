@@ -68,24 +68,31 @@ extension KiteloopControlServer {
     /// project — the waiting drawer's list, read through the same
     /// `ProjectSession.waitingReading(pending:)` the drawer reads.
     func attention() async -> HTTPServer.Response {
+        .json(await attentionPayload(for: registry.openProjects, appWide: true))
+    }
+
+    /// The waiting list of `entries`, written out as `GET /v1/attention`
+    /// writes it. `appWide` adds what belongs to no project: the held
+    /// configuration changes, and the alarms that name none.
+    func attentionPayload(for entries: [ControlSessionRegistry.Entry], appWide: Bool = false) async -> [String: Any] {
         var readings: [WaitingOnYou.ProjectReading] = []
         var waits: [String: [String: AttentionReport.AgentWait]] = [:]
-        for entry in registry.openProjects {
+        for entry in entries {
             let pending = await entry.session.orchestrator.notificationStore?.pending() ?? []
-            readings.append(entry.session.waitingReading(pending: pending))
-            // What each agent's chat holds open, in the order its answer box
-            // takes them: an `ask_human`, then a plan card, then any other card.
-            waits[entry.session.project.id] = entry.session.chatViewModels.mapValues { chat in
-                if chat.pendingHumanToolCallID != nil { return AttentionReport.AgentWait.question }
-                return chat.hasOpenPlanCard ? .plan : .prompt
-            }
+            readings.append(entry.session.waitingReading(pending: pending, notices: notices, board: todos))
+            waits[entry.session.project.id] = entry.session.chatViewModels.mapValues(\.attentionWait)
         }
-        let waiting = WaitingOnYou.capture(projects: readings, configChanges: configChanges.waiting)
-        return .json(AttentionReport.payload(waiting) { row in
+        var waiting = WaitingOnYou.capture(projects: readings)
+        if appWide {
+            waiting = WaitingOnYou.capture(projects: readings, configChanges: configChanges.waiting,
+                                           alarms: notices.unclaimedAlarms(by: readings))
+        }
+        return AttentionReport.payload(waiting) { row in
             guard case .question(let agentID) = row.gate else { return .question }
             return waits[row.projectID]?[agentID] ?? .question
-        })
+        }
     }
+
 
     /// The window `GET /v1/usage` reports spend over: the day the shared
     /// daily budget covers.

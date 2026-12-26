@@ -729,7 +729,7 @@ final class ChatViewModelSlashCommandTests: XCTestCase {
         XCTAssertTrue(messages(vm, containing: "Unknown permission mode: **nonsense**"))
         XCTAssertTrue(messages(vm, containing: "auto, acceptEdits, plan, default, dontAsk, bypassPermissions"))
         XCTAssertNil(mock.lastSessionOptions, "An unknown mode must not restart the agent")
-        XCTAssertEqual(KiteloopProject(rootURL: tempDir).loadConfig().agentSessionIDs?["TestAgent"], "s-keep")
+        XCTAssertEqual(vm.claudeSessionID, "s-keep")
         XCTAssertEqual(mock.sentMessages.count, 1, "An unknown mode must not reach the runtime as a prompt")
     }
 
@@ -1487,22 +1487,15 @@ final class ChatViewModelSlashCommandTests: XCTestCase {
         XCTAssertFalse(messages(vm, containing: "Extended thinking"))
     }
 
-    /// Gives the non-Claude agent a persisted session id, so a refusal cannot
-    /// pass by hitting the "send at least one message first" branch instead.
-    private func persistSessionIDForNonClaudeAgent() throws {
-        let project = KiteloopProject(rootURL: tempDir)
-        var config = project.loadConfig()
-        config.agentSessionIDs = ["OtherAgent": "s-local"]
-        try project.saveConfig(config)
-    }
-
     private func agentMessages(_ vm: ChatViewModel) -> Int {
         vm.messages.filter { if case .agent = $0.sender { return true }; return false }.count
     }
 
     func testSlashForkOnALocalAgentRefusesAndLeavesTheSessionAlone() async throws {
         let (vm, _) = makeNonClaudeVM(model: "llama3.1")
-        try persistSessionIDForNonClaudeAgent()
+        // A session id, so a refusal cannot pass by hitting the "send at least
+        // one message first" branch instead.
+        vm.adoptClaudeSessionID("s-local")
 
         vm.inputText = "/fork"
         await vm.send()
@@ -1517,7 +1510,9 @@ final class ChatViewModelSlashCommandTests: XCTestCase {
 
     func testSlashCompactOnALocalAgentRefusesAndSendsNothing() async throws {
         let (vm, _) = makeNonClaudeVM(model: "llama3.1")
-        try persistSessionIDForNonClaudeAgent()
+        // A session id, so a refusal cannot pass by hitting the "send at least
+        // one message first" branch instead.
+        vm.adoptClaudeSessionID("s-local")
 
         vm.inputText = "/compact"
         await vm.send()
@@ -1533,7 +1528,9 @@ final class ChatViewModelSlashCommandTests: XCTestCase {
 
     func testSlashForkAsideOnALocalAgentRefusesAndOpensNoAside() async throws {
         let (vm, orchestrator) = makeNonClaudeVM(model: "llama3.1")
-        try persistSessionIDForNonClaudeAgent()
+        // A session id, so a refusal cannot pass by hitting the "send at least
+        // one message first" branch instead.
+        vm.adoptClaudeSessionID("s-local")
 
         vm.inputText = "/fork aside"
         await vm.send()
@@ -1547,7 +1544,9 @@ final class ChatViewModelSlashCommandTests: XCTestCase {
 
     func testSlashForkAndCompactOnACopilotAgentRefuse() async throws {
         let (vm, _) = makeNonClaudeVM(model: "copilot")
-        try persistSessionIDForNonClaudeAgent()
+        // A session id, so a refusal cannot pass by hitting the "send at least
+        // one message first" branch instead.
+        vm.adoptClaudeSessionID("s-local")
 
         vm.inputText = "/fork"
         await vm.send()

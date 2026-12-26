@@ -127,6 +127,7 @@ struct KiteloopSidebar: View {
     @State private var ollamaProbe = RuntimeProbe { await OllamaRuntime.isAvailable() }
     @State private var copilotProbe = RuntimeProbe { await CopilotBridgeRuntime.isAvailable() }
 
+    private let overviewID = ProjectSession.overviewScreenID
     private let backlogID = "__backlog__"
     private let outcomesID = "__outcomes__"
     private let memoryID = "__memory__"
@@ -139,6 +140,17 @@ struct KiteloopSidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     sectionHeader("Team")
+
+                    SidebarRow(
+                        icon: Image(systemName: "square.grid.2x2")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.blue),
+                        label: "Overview",
+                        isSelected: selectedID == overviewID,
+                        splitAction: { onPinToSplit?(overviewID) },
+                        action: { selectedID = overviewID }
+                    )
+                    .accessibilityIdentifier("overview-sidebar-entry")
 
                     SidebarRow(
                         icon: Image(systemName: "checklist")

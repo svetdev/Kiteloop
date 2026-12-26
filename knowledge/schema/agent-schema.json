@@ -91,8 +91,8 @@
         },
         "operatorToolsEnabled": {
           "type": "boolean",
-          "default": false,
-          "description": "Turns on Operator tools: the agent's environment carries credentials for the local control API."
+          "default": true,
+          "description": "Operator tools: the agent's environment carries credentials for the local control API. On when absent; false turns them off."
         },
         "controlAccess": {
           "type": "string",

@@ -163,6 +163,80 @@ final class ProjectSessionStartFailureTests: XCTestCase {
     // MARK: - Helpers
 
     @MainActor
+    // MARK: - The session an agent comes back to at launch
+
+    private static func coder() -> Agent {
+        Agent(id: "coder-1", name: "Coder", model: "sonnet", systemPrompt: "", tools: [],
+              denied: [], permissionMode: "default", state: .idle)
+    }
+
+    /// A chat the person had with the coder, answered from `sessionID`, and a
+    /// newer one a routine started.
+    @MainActor
+    private func seedChats(in session: ProjectSession, sessionID: String) {
+        var mine = session.sessionStore.createSession(agentID: "coder-1")
+        mine.claudeSessionID = sessionID
+        mine.messageCount = 1
+        session.sessionStore.updateSession(mine)
+        var run = session.sessionStore.createSession(agentID: "coder-1", routine: "Morning brief")
+        run.claudeSessionID = "cli-routine"
+        run.messageCount = 1
+        session.sessionStore.updateSession(run)
+    }
+
+    @MainActor
+    func testAtLaunchAnAgentResumesTheSessionOfTheChatItComesBackTo() async throws {
+        let runtime = MockAgentRuntime()
+        let (session, rootURL) = try makeSession(runtime: runtime)
+        session.orchestrator.addAgent(Self.coder())
+        seedChats(in: session, sessionID: "cli-1")
+
+        await session.startAgents([(Self.coder(), nil)], cwd: rootURL)
+
+        guard case .resume(let resumed)? = runtime.lastStrategy else {
+            return XCTFail("expected a resume, got \(String(describing: runtime.lastStrategy))")
+        }
+        XCTAssertEqual(resumed, "cli-1", "the person's chat, not the routine's newer one")
+        XCTAssertEqual(session.chatViewModels["coder-1"]?.claudeSessionID, "cli-1")
+    }
+
+    @MainActor
+    func testAtLaunchASessionThatHasGoneIsNotResumedAndTheChatSaysSo() async throws {
+        let runtime = MockAgentRuntime()
+        runtime.lostSessionIDs = ["cli-1"]
+        let (session, rootURL) = try makeSession(runtime: runtime)
+        session.orchestrator.addAgent(Self.coder())
+        seedChats(in: session, sessionID: "cli-1")
+
+        await session.startAgents([(Self.coder(), nil)], cwd: rootURL)
+
+        guard case .fresh? = runtime.lastStrategy else {
+            return XCTFail("expected a fresh start, got \(String(describing: runtime.lastStrategy))")
+        }
+        let chat = try XCTUnwrap(session.chatViewModels["coder-1"])
+        XCTAssertNil(chat.claudeSessionID)
+        XCTAssertTrue(chat.messages.contains {
+            if case .text(let text) = $0.content { return text == ChatViewModel.sessionGoneNote }
+            return false
+        })
+    }
+
+    @MainActor
+    func testIdsTheConfigKeptByNameMoveOntoTheChatsAndLeaveTheConfig() async throws {
+        let (session, _) = try makeSession(runtime: MockAgentRuntime())
+        session.orchestrator.addAgent(Self.coder())
+        _ = session.sessionStore.createSession(agentID: "coder-1")
+        var config = session.project.loadConfig()
+        config.agentSessionIDs = ["Coder": "cli-kept"]
+        try session.project.saveConfig(config)
+
+        session.adoptSessionIDsKeptByName(config)
+
+        XCTAssertEqual(session.sessionStore.openSession(for: "coder-1")?.claudeSessionID, "cli-kept")
+        XCTAssertNil(session.project.loadConfig().agentSessionIDs)
+    }
+
+    @MainActor
     private func makeSession(runtime: any AgentRuntime = ThrowingStartRuntime()) throws -> (ProjectSession, URL) {
         let rootURL = tempDir.appending(path: "repo")
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)

@@ -81,6 +81,12 @@ package enum StreamEvent: Sendable {
         /// look like. Never zero: a leg nobody measured is not a leg that was
         /// sent nothing.
         package var openingUsage: TokenUsage?
+        /// What the **last model call** of this leg was sent by the session's
+        /// own conversation — a subagent's calls left out. This is what is in
+        /// the context window when the leg ends; the counters above are every
+        /// call's added together, which for a leg of ten calls is the window
+        /// counted ten times. Nil where `openingUsage` is.
+        package var closingUsage: TokenUsage?
         /// How the CLI says the leg ended — `success`, or an `error_…` subtype
         /// such as `error_max_turns`. Nil for a runtime that reports none.
         package var subtype: String?
@@ -156,19 +162,31 @@ package enum StreamEvent: Sendable {
     /// for one whose counters are all zero — a usage nobody filled in says
     /// nothing, and reporting it as an opening context of 0 would.
     package static func assistantUsage(inLine jsonLine: String) -> TokenUsage? {
+        assistantCall(inLine: jsonLine)?.usage
+    }
+
+    /// One model call's counters and whose call it was: `ownConversation` is
+    /// false for a call a subagent made, which fills the subagent's window and
+    /// not the session's.
+    package static func assistantCall(inLine jsonLine: String) -> (usage: TokenUsage, ownConversation: Bool)? {
         guard jsonLine.contains("\"usage\""),
               let data = jsonLine.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               json["type"] as? String == "assistant",
               let message = json["message"] as? [String: Any],
               let usage = message["usage"] as? [String: Any] else { return nil }
+        let counters = callCounters(usage)
+        return counters.isEmpty ? nil : (counters, StreamLineage.parentToolUseID(in: json) == nil)
+    }
+
+    private static func callCounters(_ usage: [String: Any]) -> TokenUsage {
         let counters = TokenUsage(
             inputTokens: usage["input_tokens"] as? Int ?? 0,
             outputTokens: usage["output_tokens"] as? Int ?? 0,
             cacheCreationTokens: usage["cache_creation_input_tokens"] as? Int ?? 0,
             cacheReadTokens: usage["cache_read_input_tokens"] as? Int ?? 0
         )
-        return counters.isEmpty ? nil : counters
+        return counters
     }
 
     /// `payload` with the result line's own account of how the leg ended —

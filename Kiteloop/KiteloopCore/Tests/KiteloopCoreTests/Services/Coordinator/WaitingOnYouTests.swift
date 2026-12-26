@@ -616,4 +616,30 @@ final class WaitingOnYouTests: XCTestCase {
         decoder.dateDecodingStrategy = .iso8601
         return try! decoder.decode(NotificationItem.self, from: data)
     }
+
+    // MARK: - Alarms and to-dos
+
+    func testAlarmsAndDueToDosAreRowsOfTheSameListAndCountedApart() {
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        let house = WaitingOnYou.ProjectReading(
+            id: "/p/house", name: "house", path: "/p/house",
+            alarms: [.init(id: "leak", title: "Water on the floor", detail: "Sensor 3", since: day, source: "sensors")],
+            todos: [.init(id: "paint", title: "Order paint", detail: "overdue since 2026-12-01", since: day.addingTimeInterval(-86_400)),
+                    .init(id: "plain", title: "Call the plumber")])
+
+        let waiting = WaitingOnYou.capture(
+            projects: [house],
+            alarms: [.init(id: "stray", title: "Disk full", since: day.addingTimeInterval(60), source: "mac")])
+
+        XCTAssertEqual(waiting.rows.map(\.id),
+                       ["/p/house#todo:plain", "/p/house#todo:paint", "alarm:leak", "alarm:stray"],
+                       "longest-waiting first, one with no date before them all")
+        XCTAssertEqual(waiting.rows.map(\.gate), [.todo(todoID: "plain"), .todo(todoID: "paint"),
+                                                  .alarm(noticeID: "leak"), .alarm(noticeID: "stray")])
+        XCTAssertEqual([waiting.alarms, waiting.todos], [2, 2])
+        XCTAssertEqual(waiting.summary, "2 alarms · 2 to do")
+        XCTAssertEqual(waiting.rows.map(\.subtitle), ["house", "overdue since 2026-12-01 · house",
+                                                      "sensors · house", "mac · Kiteloop"])
+        XCTAssertEqual(waiting.rows.last?.projectID, "", "an alarm that names no open project is the app's")
+    }
 }

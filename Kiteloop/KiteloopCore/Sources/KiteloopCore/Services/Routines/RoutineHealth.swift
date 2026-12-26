@@ -38,7 +38,7 @@ package enum RoutineHealth {
     /// The severity an outcome is reported at; nil for one that is not reported.
     package static func severity(of outcome: RoutineRun.Outcome) -> Severity? {
         switch outcome {
-        case .refused: return .error
+        case .refused, .failed: return .error
         case .waiting: return .warning
         case .skipped: return .info
         case .started, .queued: return nil

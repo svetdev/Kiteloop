@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import KiteloopRoutines
 
 /// Apple's push service, spoken directly from the Mac: no server of ours in
 /// between. A request is a JWT signed with the team's key (ES256) and a JSON
@@ -55,7 +56,7 @@ package enum APNs {
 
     /// The POST for one device; nil for a token no URL can carry.
     package static func request(device: String, environment: Environment, providerToken: String,
-                                payload: Data) -> URLRequest? {
+                                payload: Data, expires: Date? = nil) -> URLRequest? {
         var components = URLComponents()
         components.scheme = "https"
         components.host = environment.host
@@ -68,6 +69,10 @@ package enum APNs {
         request.setValue(topic, forHTTPHeaderField: "apns-topic")
         request.setValue("alert", forHTTPHeaderField: "apns-push-type")
         request.setValue("10", forHTTPHeaderField: "apns-priority")
+        // Past this moment the service stops trying a phone it cannot reach.
+        if let expires {
+            request.setValue(String(Int(expires.timeIntervalSince1970)), forHTTPHeaderField: "apns-expiration")
+        }
         return request
     }
 
@@ -97,9 +102,16 @@ package enum APNs {
     }
 
     /// An alert with what the phone needs to open the right screen beside it:
-    /// `kind` (`question`, `approval`, `finished`), `project`, `agent`, `item`.
-    package static func payload(title: String, body: String, info: [String: String]) -> Data {
-        var object: [String: Any] = ["aps": ["alert": ["title": title, "body": body], "sound": "default"]]
+    /// `kind` (`question`, `approval`, `finished`, `routine`), `project`,
+    /// `agent`, `item`, and for a routine's firing `routine`, `run`, `outcome`.
+    /// A notice that breaks through says so to the system, and an alarm
+    /// carries the category the phone hangs its Acknowledge button on.
+    package static func payload(title: String, body: String, info: [String: String],
+                                urgency: Notice.Urgency = .normal) -> Data {
+        var aps: [String: Any] = ["alert": ["title": title, "body": body], "sound": "default"]
+        if urgency.breaksThrough { aps["interruption-level"] = "time-sensitive" }
+        if urgency == .alarm { aps["category"] = alarmCategory }
+        var object: [String: Any] = ["aps": aps]
         for (key, value) in info { object[key] = value }
         return json(object)
     }
@@ -107,6 +119,9 @@ package enum APNs {
     /// Whether the push service said this token will never work again — the
     /// app was deleted, or the token belongs to the other environment — so the
     /// device should be forgotten rather than tried on every notice.
+    /// The notification category of an alarm, as the phone registers it.
+    package static let alarmCategory = "alarm"
+
     package static func isDeadToken(status: Int, body: Data) -> Bool {
         if status == 410 { return true }
         guard status == 400,

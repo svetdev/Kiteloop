@@ -42,7 +42,7 @@ struct MessageBubble: View {
                             .fill(Color.blue.opacity(0.3))
                             .frame(width: 3)
                         Group {
-                            SelectableMarkdownView(markdown: text, onBranchFromHere: onBranchFromHere)
+                            SelectableMarkdownView(markdown: text, isStreaming: showStreamingCursor, onBranchFromHere: onBranchFromHere)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.leading, 8)
@@ -182,7 +182,7 @@ struct MessageBubble: View {
     private var senderLabel: some View {
         switch message.sender {
         case .human:
-            Text("You")
+            Text(message.routine.map { "Routine · \($0)" } ?? "You")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         case .agent(let name):

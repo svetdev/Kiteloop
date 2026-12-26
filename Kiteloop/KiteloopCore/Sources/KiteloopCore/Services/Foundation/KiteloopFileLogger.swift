@@ -61,8 +61,12 @@ package final class KiteloopFileLogger: @unchecked Sendable {
     /// The environment variable naming another base directory to log under.
     package static let baseDirectoryEnvironmentKey = "KITELOOP_LOG_BASE_DIRECTORY"
 
-    /// Where a logger given no `baseURL` writes: `~/.kiteloop`, unless
-    /// `KITELOOP_LOG_BASE_DIRECTORY` names somewhere else.
+    /// The directory a logger given no `baseURL` writes under — the Kiteloop
+    /// home, so its lines land in `~/.kiteloop/logs` — unless
+    /// `KITELOOP_LOG_BASE_DIRECTORY` names somewhere else. It is the directory
+    /// that *holds* `.kiteloop`, as a project's is: this returned `~/.kiteloop`
+    /// itself until 2026-12, and every line logged with no project open went
+    /// to `~/.kiteloop/.kiteloop/logs`, which nothing documented or read.
     ///
     /// The override is what keeps a test process out of the human's real log.
     /// `shared` is a `static let`, so anything that logs before a project is
@@ -79,7 +83,7 @@ package final class KiteloopFileLogger: @unchecked Sendable {
         let override = environment[baseDirectoryEnvironmentKey]?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard override.isEmpty else { return URL(filePath: override) }
-        return KiteloopHome.url.appending(path: ".kiteloop")
+        return KiteloopHome.url
     }
 
     /// Injectable for tests via `init(baseURL:environment:clock:)`, like the

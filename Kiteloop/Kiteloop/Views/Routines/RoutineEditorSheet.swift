@@ -118,11 +118,13 @@ struct RoutineEditorFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: KiteloopTokens.Spacing.xl) {
+            if hookNames == nil { RoutineStarterFields(draft: $draft) }
             who
             field("Trigger") { RoutineTriggerFields(draft: $draft) }
             precheck
             conversation
             notify
+            urgency
             field("Budget", note: "Optional. Once its runs have cost this much in the day or the month, the runs it starts by itself are refused until the next one. Run Now still works.") {
                 RoutineBudgetFields(draft: $draft)
             }
@@ -160,6 +162,10 @@ struct RoutineEditorFields: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.body, design: .monospaced))
                 .accessibilityIdentifier("routine-editor-precheck")
+            Toggle("Only when it prints something new", isOn: $draft.whenChanged)
+                .disabled(draft.precheck.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .help("Skips the run when the command prints what it printed the last time a run started — a list of open pull requests that has not moved.")
+                .accessibilityIdentifier("routine-editor-when-changed")
         }
     }
 
@@ -172,6 +178,22 @@ struct RoutineEditorFields: View {
             .labelsHidden()
             .fixedSize()
             .accessibilityIdentifier("routine-editor-conversation")
+        }
+    }
+
+    private var urgency: some View {
+        field("Urgency", note: "Time-sensitive is shown through a Focus. An alarm also waits for you to acknowledge it on the phone, and can be sent again until you do.") {
+            VStack(alignment: .leading, spacing: KiteloopTokens.Spacing.md) {
+                Picker("Urgency", selection: $draft.urgency) {
+                    Text("Normal").tag(Notice.Urgency.normal)
+                    Text("Time-sensitive").tag(Notice.Urgency.timeSensitive)
+                    Text("Alarm").tag(Notice.Urgency.alarm)
+                }
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityIdentifier("routine-editor-urgency")
+                if draft.urgency == .alarm { RoutineRemindFields(draft: $draft) }
+            }
         }
     }
 
@@ -290,6 +312,94 @@ struct RoutineTriggerFields: View {
 
 /// A routine's own budget: whether it has one, and then its ceiling and
 /// whether that is for a day or a month.
+/// A new routine filled in for a common job: today, watching pull requests.
+struct RoutineStarterFields: View {
+    @Binding var draft: RoutineDraft
+    @State private var repositories = ""
+
+    private var named: [String] { RoutineStarter.repositories(in: repositories) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: KiteloopTokens.Spacing.sm) {
+            Text("Start from").font(.callout.weight(.medium))
+            HStack(spacing: KiteloopTokens.Spacing.md) {
+                TextField("owner/repo, owner/another", text: $repositories)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("routine-starter-repositories")
+                Button("Watch their pull requests") {
+                    draft = RoutineStarter.pullRequestWatch(named, agent: draft.agent)
+                }
+                .disabled(named.isEmpty)
+                .accessibilityIdentifier("routine-starter-pull-requests")
+            }
+            Text("Fills in the fields below for you to adjust: a check with gh, sent only when the list changes.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// How an alarm nobody acknowledged is sent again.
+struct RoutineRemindFields: View {
+    @Binding var draft: RoutineDraft
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: KiteloopTokens.Spacing.md) {
+            Toggle("Send it again until I acknowledge it", isOn: $draft.reminds)
+                .accessibilityIdentifier("routine-editor-reminds")
+            if draft.reminds {
+                HStack(spacing: KiteloopTokens.Spacing.md) {
+                    Text("Every")
+                    TextField("5", value: $draft.remindEvery, format: .number)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 48)
+                        .accessibilityIdentifier("routine-editor-remind-every")
+                    Text("min, up to")
+                    TextField("3", value: $draft.remindTimes, format: .number)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 48)
+                        .accessibilityIdentifier("routine-editor-remind-times")
+                    Text("times")
+                }
+            }
+        }
+    }
+}
+
+/// What a daily time has beside its days: how late it may still be sent, and
+/// the dates that differ.
+struct RoutineDailyExtras: View {
+    @Binding var draft: RoutineDraft
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: KiteloopTokens.Spacing.md) {
+            HStack(spacing: KiteloopTokens.Spacing.md) {
+                Text("Skip it when more than")
+                TextField("any", text: $draft.lateLimit)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 56)
+                    .accessibilityIdentifier("routine-editor-late-limit")
+                Text("min late")
+            }
+            HStack {
+                Text("Days of the month")
+                TextField("1, 15, last", text: $draft.monthDays)
+                    .frame(width: 120)
+                    .help("Leave empty for a pattern by the week. With days of the month, the weekdays above are not used.")
+                    .accessibilityIdentifier("routine-editor-month-days")
+            }
+            Text("Dates that differ — a line each, a date and a time or off")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextEditor(text: $draft.dayChanges)
+                .font(.system(.body, design: .monospaced))
+                .frame(height: 54)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                .accessibilityIdentifier("routine-editor-day-changes")
+        }
+    }
+}
+
 struct RoutineBudgetFields: View {
     @Binding var draft: RoutineDraft
 
@@ -371,6 +481,7 @@ struct RoutineScheduleFields: View {
             .accessibilityIdentifier("routine-editor-pattern")
             if draft.pattern == .daily { daily } else { interval }
             days
+            if draft.pattern == .daily { RoutineDailyExtras(draft: $draft) }
         }
     }
 

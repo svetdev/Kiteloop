@@ -41,6 +41,23 @@ extension Orchestrator {
             }
         }
         listenForPermissionPrompts(of: session, runtime: runtime, agentID: agentID)
+        suggestedReplies[agentID] = nil
+        let suggestions = runtime.promptSuggestions(of: session)
+        Task { [weak self] in
+            for await suggestion in suggestions {
+                self?.noteSuggestedReply(suggestion, from: session, for: agentID)
+            }
+        }
+    }
+
+    /// The reply the agent's session predicts comes next, kept while the
+    /// agent waits for one: a suggestion that lands after the next turn has
+    /// begun, or from a session the agent no longer has, is about a
+    /// conversation that has moved on.
+    private func noteSuggestedReply(_ suggestion: String, from session: AgentSession, for agentID: String) {
+        guard sessions[agentID]?.session.id == session.id,
+              agents.first(where: { $0.id == agentID })?.state != .working else { return }
+        suggestedReplies[agentID] = suggestion
     }
 
     /// Where `agentID`'s unprompted turns go — its chat, which shows them as
@@ -61,6 +78,7 @@ extension Orchestrator {
     /// same app-wide streaming flag, `send` sets for one that was.
     func beginUnpromptedTurn(agentID: String) {
         let state = pendingQuestions.settle(.working, for: agentID)
+        suggestedReplies[agentID] = nil
         updateAgent(id: agentID) { $0.state = state }
         isStreaming = true
     }

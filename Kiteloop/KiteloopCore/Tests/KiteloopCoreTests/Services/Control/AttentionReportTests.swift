@@ -167,4 +167,25 @@ final class AttentionReportTests: XCTestCase {
     private func rows(of payload: [String: Any]) throws -> [[String: Any]] {
         try XCTUnwrap(payload["rows"] as? [[String: Any]])
     }
+
+    // MARK: - Alarms and to-dos
+
+    func testAnAlarmAndAToDoEachNameTheCallThatClearsThem() throws {
+        let house = WaitingOnYou.ProjectReading(
+            id: "/p/house", name: "house", path: "/p/house",
+            alarms: [.init(id: "leak", title: "Water on the floor", detail: "Sensor 3", since: later, source: "sensors")],
+            todos: [.init(id: "paint", title: "Order paint", since: earlier)])
+
+        let rows = try rows(of: AttentionReport.payload(WaitingOnYou.capture(projects: [house])))
+
+        XCTAssertEqual(rows.map { $0["kind"] as? String }, ["todo", "alarm"])
+        XCTAssertEqual(rows[0]["todoId"] as? String, "paint")
+        XCTAssertEqual(rows[0]["answer"] as? [String: String], ["method": "POST", "path": "/v1/todos/paint/done"])
+        XCTAssertTrue(rows[0]["noticeId"] is NSNull)
+        XCTAssertEqual(rows[1]["noticeId"] as? String, "leak")
+        XCTAssertEqual(rows[1]["caller"] as? String, "sensors")
+        XCTAssertEqual(rows[1]["answer"] as? [String: String], ["method": "POST", "path": "/v1/notices/leak/acknowledge"])
+        XCTAssertEqual(AttentionReport.answer(for: .todo).path, "/v1/todos/{id}/done")
+        XCTAssertEqual(AttentionReport.answer(for: .alarm).path, "/v1/notices/{id}/acknowledge")
+    }
 }

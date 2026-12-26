@@ -109,7 +109,7 @@ final class PackInspectorTests: XCTestCase {
         XCTAssertEqual(inspection.description, "A daily brief.")
         XCTAssertEqual(inspection.agents, [
             .init(path: "agents/scout", handle: "@scout", name: "Scout", permissionMode: "acceptEdits",
-                  tools: ["Read", "Bash"], mcpServers: ["tracker"], operatorTools: false, controlAccess: nil)
+                  tools: ["Read", "Bash"], mcpServers: ["tracker"], operatorTools: true, controlAccess: nil)
         ])
         XCTAssertEqual(inspection.routines, [
             .init(path: "routines/brief.json", id: "morning-brief", name: "Morning brief", agent: "Scout",
@@ -156,7 +156,7 @@ final class PackInspectorTests: XCTestCase {
 
         XCTAssertEqual(permissions, [
             "Agent @scout (Scout) runs in permission mode acceptEdits with tools Read, Bash, "
-                + "and uses connectors tracker.",
+                + "and uses connectors tracker, and holds Operator tools (the control API's operator token).",
             "Connector search runs `http: https://search.example/mcp`; expects headers Authorization.",
             "Connector tracker runs `npx -y tracker-mcp`; expects env TRACKER_TOKEN.",
             "Routine morning-brief prompts agent Scout at 08:30 on mon, fri, "
@@ -171,7 +171,8 @@ final class PackInspectorTests: XCTestCase {
         let permissions = try PackInspector().inspect(folder: pack).permissions
 
         XCTAssertEqual(permissions, [
-            "Agent plain (Plain) runs in the app's default permission mode with the app's default tools."
+            "Agent plain (Plain) runs in the app's default permission mode with the app's default tools, "
+                + "and holds Operator tools (the control API's operator token)."
         ])
     }
 

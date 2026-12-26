@@ -314,8 +314,12 @@ final class KiteloopFileLoggerTests: XCTestCase {
     /// so this is where every line logged before a project opens lands — in a
     /// test process too, which is how thousands of fixture lines came to be
     /// appended to the day's log in the human's own Kiteloop home.
+    ///
+    /// The base is the directory that holds `.kiteloop`, so the lines land in
+    /// `~/.kiteloop/logs`; a base of `~/.kiteloop` itself sent them to
+    /// `~/.kiteloop/.kiteloop/logs`.
     func testTheDefaultBaseDirectoryIsTheKiteloopHomeWhenNothingOverridesIt() {
-        let expected = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".kiteloop")
+        let expected = FileManager.default.homeDirectoryForCurrentUser
 
         XCTAssertEqual(
             KiteloopFileLogger.defaultBaseURL(environment: [:]).path(percentEncoded: false),
@@ -326,8 +330,7 @@ final class KiteloopFileLoggerTests: XCTestCase {
     /// An empty or whitespace-only variable is a variable nobody set — exporting
     /// one blank must not send the logs to the process's working directory.
     func testABlankOverrideLeavesTheDefaultAlone() {
-        let expected = FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: ".kiteloop").path(percentEncoded: false)
+        let expected = FileManager.default.homeDirectoryForCurrentUser.path(percentEncoded: false)
 
         for blank in ["", "   ", "\n"] {
             let base = KiteloopFileLogger.defaultBaseURL(

@@ -59,9 +59,9 @@ final class AgentTemplatePackageTests: XCTestCase {
     }
 
     /// Every `agent.json` written before the key existed has none; it must keep
-    /// decoding, and must not gain the grant.
-    func testAPackageWithoutTheOperatorToolsKeyYieldsATemplateWithoutTheGrant() throws {
-        XCTAssertFalse(try package().toAgentTemplate().operatorToolsEnabled)
+    /// decoding, and has the grant every agent has unless it says `false`.
+    func testAPackageWithoutTheOperatorToolsKeyHasTheGrantAndFalseTurnsItOff() throws {
+        XCTAssertTrue(try package().toAgentTemplate().operatorToolsEnabled)
         XCTAssertFalse(try package(operatorTools: #", "operatorToolsEnabled": false"#).toAgentTemplate().operatorToolsEnabled)
     }
 
@@ -166,9 +166,9 @@ final class AgentTemplatePackageTests: XCTestCase {
         }
     }
 
-    func testTheBundledExamplesGainNoOperatorTools() throws {
+    func testTheBundledExamplesHaveOperatorToolsAsEveryAgentDoes() throws {
         for name in ["example-coder", "example-reviewer"] {
-            XCTAssertFalse(try bundledPackage(name).package.toAgentTemplate().operatorToolsEnabled, name)
+            XCTAssertTrue(try bundledPackage(name).package.toAgentTemplate().operatorToolsEnabled, name)
         }
     }
 

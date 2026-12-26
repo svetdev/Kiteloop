@@ -24,9 +24,10 @@ struct RoutineAgent {
     /// busy agent's queue: `true` when that turn begins, `false` when it ends.
     /// Nil when the agent cannot say; the queued turn then goes unseen.
     var whenQueuedTurnRuns: (@MainActor (@escaping @MainActor (Bool) -> Void) -> Void)? = nil
-    /// Tells the person, wherever they are, that a turn ended and what it
-    /// said. Nil when nobody can be told.
-    var announce: (@MainActor (String) -> Void)? = nil
+    /// Whether the turn stopped on something only the person can answer — a
+    /// question, a plan — whose own notice tells them so. Nil when the agent
+    /// cannot say.
+    var waitsOnPerson: (@MainActor () -> Bool)? = nil
     /// Gives the agent's chat what answers a `follow_up` call for the length
     /// of a routine's turn, and takes it back with nil. Nil for an agent that
     /// cannot set one.
@@ -40,6 +41,8 @@ struct RoutineTurn: Equatable {
     /// The agent's id and the model the turn ran on, for the turn's ledger row.
     var agentID: String? = nil
     var model: String? = nil
+    /// What the chat showed in place of a reply, when the turn said nothing.
+    var problem: String? = nil
 }
 
 /// The loop that sends routines' prompts when they fall due.
@@ -74,8 +77,16 @@ struct RoutineTurn: Equatable {
 ///   folder inside the routine's project; one that resolves outside it —
 ///   through `..` or a symbolic link — is never watched and never fires.
 /// * **Nothing is dropped in silence.** Every firing — started, queued behind
-///   a turn, skipped by its check, refused — is a line in
+///   a turn, skipped by its check, refused, failed — is a line in
 ///   `~/.kiteloop/routine-runs.jsonl` with its reason.
+/// * **Late is a choice.** A routine may say how late it is still worth
+///   sending (`within`). An occurrence found later than that is skipped, and
+///   the person is told it was.
+/// * **A turn that said nothing failed.** It is sent once more; a second
+///   silence is recorded as `failed` and the person is told, with what the
+///   chat showed.
+/// * **The person is told by the routine's name**, with the run beside it,
+///   and what became of telling them is written on the run (`RoutineNotice`).
 /// * **A webhook's delivery waits for its turn.** It is kept on disk first
 ///   (`RoutineInbox`): one whose agent cannot be reached is sent when it can,
 ///   every delivery waiting when the routine's turn starts is answered by
@@ -95,6 +106,10 @@ struct RoutineTurn: Equatable {
 @Observable
 final class RoutineRunner {
     private(set) var routines: [Routine] = []
+    /// When the routines file was written, as of the last read or save here.
+    private var fileStamp: Date?
+    /// Told the routines whenever they are read or saved.
+    var routinesChanged: RoutinesHeard?
     /// The ledger as read at launch and added to since, oldest first.
     private(set) var runs: [RoutineRun] = []
 
@@ -162,6 +177,7 @@ final class RoutineRunner {
         isStarted = true
         routines = store.routines()
         armHandWrittenRoutines()
+        noteRoutinesRead()
         runs = store.runs(now: clock())
         kept.followUps = kept.followUpStore.load()
         // A `waiting` line is an occurrence nobody took: still owed.
@@ -290,27 +306,61 @@ final class RoutineRunner {
     /// why the app looks again whenever a project opens.
     @discardableResult
     func look() -> [Task<Void, Never>] {
+        adoptEdits()
         let now = clock()
         var fired: [Task<Void, Never>] = []
         for routine in routines {
             guard let occurrence = routine.owed(at: now, lastHandled: handled[routine.id], calendar: calendar()) else {
                 continue
             }
-            switch resolve(routine) {
-            case .failure(let refusal):
-                noteWaiting(routine, occurrence: occurrence, reason: refusal.reason, now: now)
-            case .success(let target):
-                // Marked before anything is awaited: the next look must not
-                // see this occurrence as still owed.
-                handled[routine.id] = occurrence
-                waiting[routine.id] = nil
-                fired.append(Task { await self.fire(routine, from: .schedule(occurrence), target: target) })
-            }
+            if let firing = take(occurrence, of: routine, now: now) { fired.append(firing) }
         }
         fired += takeWhatWaits(now: now)
         syncWatchers()
         syncWake(now: now)
         return fired
+    }
+
+    /// Takes an owed occurrence: skips one found past the routine's limit on
+    /// lateness, writes down one whose agent cannot be reached, and fires
+    /// the rest. Returns the firing, or the telling of a skip.
+    private func take(_ occurrence: Date, of routine: Routine, now: Date) -> Task<Void, Never>? {
+        if let late = routine.schedule?.minutesTooLate(occurrence, at: now), let limit = routine.trigger.within {
+            settle(routine.id, through: occurrence)
+            let run = RoutineRun(routine: routine.id, scheduledFor: occurrence, at: now, outcome: .skipped,
+                                 reason: RoutineNotice.tooLate(minutes: late, limit: limit))
+            record(run)
+            return Task { await self.notify(.skipped, of: run, routine: routine, target: nil, text: run.reason ?? "") }
+        }
+        switch resolve(routine) {
+        case .failure(let refusal):
+            noteWaiting(routine, occurrence: occurrence, reason: refusal.reason, now: now)
+            return nil
+        case .success(let target):
+            // Marked before anything is awaited: the next look must not
+            // see this occurrence as still owed.
+            settle(routine.id, through: occurrence)
+            return Task { await self.fire(routine, from: .schedule(occurrence), target: target) }
+        }
+    }
+
+    private func settle(_ id: String, through occurrence: Date) {
+        handled[id] = occurrence
+        waiting[id] = nil
+    }
+
+    /// Tells the person of `run` and writes on it what became of that.
+    /// A run nobody could be told of is left as it was.
+    private func notify(_ kind: RoutineNotice.Kind, of run: RoutineRun, routine: Routine, target: RoutineAgent?,
+                        text: String) async {
+        guard let tell else { return }
+        let project = target?.folder.lastPathComponent ?? URL(fileURLWithPath: routine.project).lastPathComponent
+        let notice = RoutineNotice(kind: kind, routine: routine, run: run.id, project: project,
+                                   agent: target?.agentID, text: text)
+        guard let told = await tell(notice) else { return }
+        var noted = runs.first { $0.id == run.id } ?? run
+        noted.told = told
+        record(noted)
     }
 
     func resolve(_ routine: Routine) -> Result<RoutineAgent, Routine.Refusal> {
@@ -512,13 +562,16 @@ final class RoutineRunner {
         }
     }
 
-    func fire(_ routine: Routine, from source: Source, target: RoutineAgent) async {
+    /// `retrying` is the second sending of a firing whose first turn said
+    /// nothing: it is not sent a third time.
+    func fire(_ routine: Routine, from source: Source, target: RoutineAgent, retrying: Bool = false) async {
         let deliveries = source.deliveries
         var run = RoutineRun(routine: routine.id, scheduledFor: source.scheduledFor, at: clock(), outcome: .refused,
                              hook: deliveries.first?.hook, event: source.event?.kind, watch: source.watch,
                              followUp: source.followUp?.note, deliveries: deliveries.count > 1 ? deliveries.count : nil)
         if source.isAutonomous, let refusal = budgetRefusal(for: routine, target: target) {
-            return record(run, refused: refusal)
+            record(run, refused: refusal)
+            return await notifyOfSchedule(.refused, of: run, from: source, routine: routine, target: target, text: refusal)
         }
 
         let check = source.runsCheck ? await check(routine, in: target.folder) : Check()
@@ -532,18 +585,70 @@ final class RoutineRunner {
         guard !target.isBusy() else {
             run.outcome = .queued
             record(run)
+            await notifyOfSchedule(.queued, of: run, from: source, routine: routine, target: target,
+                                   text: Self.queuedBehindATurn)
             return await queue(text(for: routine, from: source, check: check, note: nil), for: target,
                                chain: chain, routine: routine.id)
         }
         let note = source.followUp == nil ? await startFreshIfAsked(routine, target: target) : nil
         run.outcome = .started
+        run.checked = check.digest
         record(run)
         turns.begin(in: project, at: run.at, agent: target.agentID, chain: chain)
         target.followUps?(followUpSetter(for: routine.id))
         let turn = await target.send(text(for: routine, from: source, check: check, note: note))
         target.followUps?(nil)
         turns.end(in: project, from: run.at, at: clock(), agent: target.agentID)
-        finish(run, with: turn, of: routine, target: target)
+        guard Self.failed(turn, waitsOnPerson: target.waitsOnPerson?() ?? false) else {
+            return await finish(run, with: turn, of: routine, target: target)
+        }
+        await sendAgainOrGiveUp(fail(run, with: turn, target: target), routine, from: source, target: target,
+                                retrying: retrying)
+    }
+
+    /// After a turn that said nothing: the firing once more, or — when this
+    /// was already the second sending — the person told that it failed.
+    private func sendAgainOrGiveUp(_ failed: RoutineRun, _ routine: Routine, from source: Source,
+                                   target: RoutineAgent, retrying: Bool) async {
+        guard retrying else { return await fire(routine, from: source, target: target, retrying: true) }
+        await notify(.failed, of: failed, routine: routine, target: target, text: failed.reason ?? "")
+    }
+
+    /// What the person is told of a prompt that joined a busy agent's queue.
+    static let queuedBehindATurn = "its agent was mid-turn, so the prompt waits behind that turn; the reply comes in the chat"
+
+    /// Whether a turn said nothing when it had nobody to wait for: the
+    /// session did not start, or ended without a word.
+    static func failed(_ turn: RoutineTurn, waitsOnPerson: Bool) -> Bool {
+        !waitsOnPerson && turn.reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Writes a turn that said nothing down as failed, with what it cost.
+    private func fail(_ started: RoutineRun, with turn: RoutineTurn, target: RoutineAgent) -> RoutineRun {
+        var run = started
+        run.outcome = .failed
+        // A turn that said nothing told nobody what the check printed.
+        run.checked = nil
+        run.finishedAt = clock()
+        run.reason = RoutineNotice.failure(turn.problem)
+        charge(turn, to: &run, target: target)
+        record(run)
+        return run
+    }
+
+    /// A notice only a scheduled occurrence gives: an event or a folder can
+    /// fire a routine many times over, and each is on the ledger already.
+    private func notifyOfSchedule(_ kind: RoutineNotice.Kind, of run: RoutineRun, from source: Source,
+                                  routine: Routine, target: RoutineAgent, text: String) async {
+        guard source.scheduledFor != nil else { return }
+        await notify(kind, of: run, routine: routine, target: target, text: text)
+    }
+
+    private func charge(_ turn: RoutineTurn, to run: inout RoutineRun, target: RoutineAgent) {
+        guard turn.costUSD > 0 else { return }
+        run.costUSD = turn.costUSD
+        charge?(turn.costUSD, target.folder, SpendAttribution(source: .routine, agent: turn.agentID,
+                                                              routine: run.routine, model: turn.model))
     }
 
     /// What `routine`'s agent is sent for a firing from `source`: the prompt,
@@ -584,24 +689,25 @@ final class RoutineRunner {
     /// Writes down how the turn ended and tells the person of it as the
     /// routine asked: at once, not at all for a run that said it had nothing
     /// to report, or later, in the digest.
-    private func finish(_ started: RoutineRun, with turn: RoutineTurn, of routine: Routine, target: RoutineAgent) {
+    private func finish(_ started: RoutineRun, with turn: RoutineTurn, of routine: Routine,
+                        target: RoutineAgent) async {
         var run = started
         run.finishedAt = clock()
         run.reply = turn.reply.split(separator: "\n").first.map(String.init)
-        if turn.costUSD > 0 {
-            run.costUSD = turn.costUSD
-            charge?(turn.costUSD, target.folder, SpendAttribution(source: .routine, agent: turn.agentID,
-                                                                  routine: run.routine, model: turn.model))
+        if let reply = run.reply, turn.reply.trimmingCharacters(in: .whitespacesAndNewlines) != reply {
+            run.fullReply = turn.reply
         }
+        charge(turn, to: &run, target: target)
         if routine.maySayNothing, RoutineQuiet.says(turn.reply) {
             run.quiet = true
         } else if routine.notify == .digest, run.reply != nil {
             run.held = true
-        } else {
-            target.announce?(turn.reply)
         }
         record(run)
         if run.held == true { syncWake(now: clock()) }
+        // A turn that stopped on a question or a plan has its own notice.
+        guard run.quiet != true, run.held != true, run.reply != nil else { return }
+        await notify(.reply, of: run, routine: routine, target: target, text: turn.reply)
     }
 
     func record(_ run: RoutineRun, refused reason: String) {
@@ -624,6 +730,24 @@ final class RoutineRunner {
         var output = ""
         /// Why the turn is not worth starting; nil when it is.
         var nothingToDo: String?
+        /// For a routine that sends only what changed: the digest of what
+        /// the check printed, kept on the run a turn starts for.
+        var digest: String?
+
+        /// The check as a `whenChanged` routine reads it: nothing to do when
+        /// it printed what the last started turn was sent.
+        func onlyIfChanged(since runs: [RoutineRun]) -> Check {
+            guard nothingToDo == nil else { return self }
+            var out = self
+            if RoutineNotice.unchanged(output, since: runs) {
+                out.nothingToDo = Self.unchanged
+            } else {
+                out.digest = Notice.digest(output)
+            }
+            return out
+        }
+
+        static let unchanged = "its check printed what it printed last time"
     }
 
     /// Runs the routine's check in the project's folder, off the main actor.
@@ -636,7 +760,9 @@ final class RoutineRunner {
             SubprocessOutput.runWithDeadline(executable: "/bin/zsh", arguments: ["-lc", command], directory: folder,
                                              timeout: deadline, discardStandardError: true)
         }.value
-        return Self.check(status: result.status, output: result.output, timedOut: result.timedOut)
+        let check = Self.check(status: result.status, output: result.output, timedOut: result.timedOut)
+        guard routine.whenChanged == true else { return check }
+        return check.onlyIfChanged(since: runs.filter { $0.routine == routine.id })
     }
 
     /// A week has every pattern's next occurrence in it, so this only bounds a
@@ -727,7 +853,26 @@ final class RoutineRunner {
     private func save(_ next: [Routine]) throws {
         try store.save(next)
         routines = next
+        noteRoutinesRead()
         if isStarted { look() }
+    }
+
+    /// The routines as they stand are the file's: remembers when it was
+    /// written, and tells whoever asked to hear of a change.
+    private func noteRoutinesRead() {
+        fileStamp = store.routinesModified()
+        routinesChanged?(routines)
+    }
+
+    /// Takes up a routines file someone edited by hand since it was last read
+    /// or written here. True when it had changed.
+    @discardableResult
+    func adoptEdits() -> Bool {
+        guard isStarted, store.routinesModified() != fileStamp else { return false }
+        routines = store.routines()
+        armHandWrittenRoutines()
+        noteRoutinesRead()
+        return true
     }
 
     // MARK: - Reading

@@ -1,5 +1,6 @@
 import CoreImage
 import KiteloopCore
+import ServiceManagement
 import SwiftUI
 
 struct AppPreferencesView: View {
@@ -144,6 +145,10 @@ struct AppPreferencesView: View {
             }
 
             SoundSettingsSection()
+            LoginItemSection()
+            KeepAwakeSection(choice: Binding(
+                get: { globalConfigStore.config.keepAwake ?? .never },
+                set: { globalConfigStore.setKeepAwake($0); WakeHold.shared.choice = $0 }))
             RoutineDigestSection(globalConfigStore: globalConfigStore)
 
             Section("Knowledge Repository") {
@@ -1032,5 +1037,66 @@ private struct PairingReachabilityBanner: View {
             }
             .multilineTextAlignment(.center)
         }
+    }
+}
+
+/// Whether Kiteloop opens when the person logs in, as macOS keeps it. A
+/// routine fires only while the app is running, and so does everything the
+/// phone asks of it: a Mac that restarted overnight is otherwise silent
+/// until someone opens the app.
+struct LoginItem {
+    var isOn: () -> Bool = { SMAppService.mainApp.status == .enabled }
+    var turnOn: () throws -> Void = { try SMAppService.mainApp.register() }
+    var turnOff: () throws -> Void = { try SMAppService.mainApp.unregister() }
+
+    /// Sets it, and answers why it could not be set; nil when it was.
+    func set(_ on: Bool) -> String? {
+        do {
+            try on ? turnOn() : turnOff()
+            return nil
+        } catch {
+            return "macOS would not \(on ? "add" : "remove") the login item: \(error.localizedDescription)"
+        }
+    }
+}
+
+/// Whether Kiteloop keeps the Mac awake, as `caffeinate -i` in a terminal does.
+struct KeepAwakeSection: View {
+    @Binding var choice: KeepAwake
+
+    var body: some View {
+        Section("Sleep") {
+            Picker("Keep this Mac awake", selection: $choice) {
+                ForEach(KeepAwake.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .accessibilityIdentifier("keep-awake-picker")
+            Text(Self.explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    static let explanation = "A routine fires only while the Mac is awake. This is what caffeinate -i does: "
+        + "the display may still sleep, and a laptop with its lid closed on battery still does."
+}
+
+struct LoginItemSection: View {
+    var item = LoginItem()
+    @State private var opensAtLogin = false
+    @State private var problem: String?
+
+    var body: some View {
+        Section("Startup") {
+            Toggle("Open Kiteloop when I log in", isOn: Binding(
+                get: { opensAtLogin },
+                set: { wanted in
+                    problem = item.set(wanted)
+                    opensAtLogin = item.isOn()
+                }))
+            Text(problem ?? "Routines fire, and the phone reaches this Mac, only while Kiteloop is running.")
+                .font(.caption)
+                .foregroundStyle(problem == nil ? Color.secondary : Color.red)
+        }
+        .onAppear { opensAtLogin = item.isOn() }
     }
 }

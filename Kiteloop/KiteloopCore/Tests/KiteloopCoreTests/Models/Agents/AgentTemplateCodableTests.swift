@@ -219,11 +219,12 @@ final class AgentTemplateCodableTests: XCTestCase {
         XCTAssertNil(template.group)
         XCTAssertNil(template.runtimeKind)
         XCTAssertEqual(template.crossAgentAccess, [])
-        XCTAssertFalse(template.operatorToolsEnabled)
+        XCTAssertTrue(template.operatorToolsEnabled)
     }
 
     /// A team.json written before these two fields were persisted carries neither key;
-    /// it must still load, with an empty access list and Operator Tools off.
+    /// it must still load, with an empty access list and Operator Tools on, as
+    /// an agent that says nothing has them.
     func testTeamFileWithoutAccessOrOperatorKeysDecodesToDefaults() throws {
         let json = """
         [
@@ -237,7 +238,7 @@ final class AgentTemplateCodableTests: XCTestCase {
         XCTAssertEqual(team.count, 2)
         for template in team {
             XCTAssertEqual(template.crossAgentAccess, [], template.name)
-            XCTAssertFalse(template.operatorToolsEnabled, template.name)
+            XCTAssertTrue(template.operatorToolsEnabled, template.name)
         }
     }
 

@@ -44,6 +44,20 @@ package enum ChatRow: Identifiable {
         case .fold(let fold): fold.id
         }
     }
+
+    /// `rows` with `message`'s own row showing it as it stands now — for a
+    /// reply being streamed, whose text changes thirty times a second while
+    /// nothing else about the list does. Looked for from the end, where a
+    /// reply being written is; rows unchanged when it has no row of its own.
+    package static func replacing(_ message: Message, in rows: [ChatRow]) -> [ChatRow] {
+        guard let index = rows.lastIndex(where: {
+            if case .message(let shown) = $0 { return shown.id == message.id }
+            return false
+        }) else { return rows }
+        var replaced = rows
+        replaced[index] = .message(message)
+        return replaced
+    }
 }
 
 /// Folds the tool calls in a chat so a finished turn reads as what the agent

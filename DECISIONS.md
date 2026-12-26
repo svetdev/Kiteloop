@@ -633,3 +633,131 @@ Entry format:
 **Why:** Switching off and on did nothing but rebuild the loop, so rebuilding it is the fix that is known to work; the error line and the count are what will find the cause next time.
 **Evidence:** `SchedulerWatchdog`; `CoordinatorRunScheduler.rearmIfDeaf`; `~/.kiteloop/coordinator-starts.jsonl` shows a 34-minute gap after the 2026-11-30 07:52Z launch.
 **Status:** holds
+
+## [2026-12-22] A streamed reply is rendered and laid out by its changed tail
+**Kind:** finding
+**What:** Each streamed chunk re-rendered the whole reply's markdown (every fenced block through highlight.js), replaced the whole of the text view's storage and laid all of it out, so a reply cost its length squared. A reply is now cut into blocks at blank lines outside code and tables, each cached by its text; the storage is edited from the first character that differs; the bubble's height is measured once per text and width; and a code block the stream has not closed is drawn plain until it closes or the stream ends.
+**Why:** Blocks are cut by the scan the renderer itself walks, so the cached render equals the whole one by construction rather than by a second parser agreeing with the first. The open code block goes without its Copy Code attribute because that value is the block's whole text and would differ on every character with every chunk. The text is put through `fixAttributes` before it is compared with the storage: a storage widens an edit of unfixed text to everything it has to fix, and the edit for one appended line came back as the whole reply until it was.
+**Evidence:** Measured outside the app on a 21,000-character reply with the highlighter stubbed out: one appended line cost 17ms to render and 17ms to lay out before, 1ms and 4ms after. `MarkdownRenderer.blocks(of:)` and `render(_:isDark:cache:isStreaming:)`; `NSTextStorage.setKeepingCommonPrefix`; `StreamedReplyRenderingTests.testAGrownReplyEditsAndLaysOutOnlyItsTail`, `StreamedReplyRenderingTests.testEveryPrefixStreamedThroughOneCacheEqualsItsWholeRender` and `testAChunkRendersOnlyTheBlockItLandedIn` (200 paragraphs: at most 800 block renders, against 40,200 before).
+**Status:** holds
+
+## [2026-12-22] The 33ms streaming flush stays a constant
+**Kind:** disproven
+**What:** Pacing streamed writes off "the last render finished" instead of a fixed 33ms was proposed and not built. Under load the writes are already paced by the render: the main thread is busy rendering, chunks queue behind it, and when it returns the first writes and the rest are left owed for the next write. The constant only caps how often a fast render is asked to run.
+**Why:** A run-loop observer to detect a finished pass would add a mechanism that changes nothing in the slow case, which was the case it was proposed for.
+**Evidence:** `ChatViewModel.appendAssistantText` — a chunk inside the window sets `pendingFlush` and returns.
+**Status:** holds
+
+## [2026-12-22] A hitch is logged with the measured work that filled it
+**Kind:** decision
+**What:** The places known to do real work on the main thread wrap it in `MainThreadWork.measure`; the health monitor drains the totals each time its probe returns, and a hitch's log line, the Health tab and `GET /health` name the work and the time none of it accounts for. Sites are leaves — one does not wrap another — so a hitch's shares add up to no more than the hitch.
+**Why:** 105 hitches were logged in one week, the longest 6.8s, and not one line said what the main thread was doing, so the cause of a stall could only be guessed from the code. An unattributed hitch is itself the finding: it is somewhere no site covers yet, and MetricKit's hang diagnostics, now kept under `~/.kiteloop/diagnostics`, carry the call stack for those.
+**Evidence:** `~/.kiteloop/.kiteloop/logs/kiteloop-2026-12-1*.log` and `-2*.log` (105 `Main thread hitch` lines, 15–21 December, nothing else beside them); `MainThreadWork`; `HealthMonitor.hitchLine`; `SystemDiagnostics`.
+**Status:** holds
+
+
+## [2026-12-23] A routine's turn that says nothing is a failure, sent once more
+**Kind:** decision
+**What:** A routine's turn that ends with no agent text, and with nothing waiting on the person, is recorded as `failed` with what the chat showed, and the firing is sent a second time. A second silence is final and the phone is told. Before, such a turn was a `started` run with a `finishedAt` and the phone got "<agent> finished — Done.".
+**Why:** A session that did not start and a turn that ran were the same line in the ledger and the same notification, so the one case a person needs to hear about read as success. One more sending covers a session that died; a third would only repeat whatever refused the first two.
+**Evidence:** `RoutineRunner.fire` and `failed(_:waitsOnPerson:)`; `PushRelay.turnFinished`, whose empty reply became "Done."; `RoutineRunnerTests.testATurnThatSaidNothingIsSentOnceMoreAndASecondSilenceIsFailedAndTold`.
+**Status:** holds
+
+## [2026-12-23] How late a routine may run is the routine's to say
+**Kind:** decision
+**What:** A daily routine missed while the app was closed is still sent however late, as before, unless its trigger carries `within` (minutes): then an occurrence found later than that is skipped, recorded with how late it was, and pushed. A push for such a routine waits for the network and expires at Apple after the same span. There is no default limit.
+**Why:** "Late, not gone" is right for a morning brief and wrong for a note about a class that starts in half an hour, and only the person who wrote the routine knows which it is. The limit is one number they state, reused for how long the notice is worth delivering, rather than a second constant chosen here.
+**Evidence:** `RoutineSchedule.minutesTooLate`, `RoutineRunner.take`, `RoutineNotice.keepFor`, `APNs.request(expires:)`.
+**Status:** holds
+
+## [2026-12-23] One day's change to a routine is a dated entry, not a second routine
+**Kind:** decision
+**What:** A trigger takes `dates`: a date mapped to a time of day for that date alone — whether or not `days` holds its weekday — or to `off`. The weekly pattern is left as written, and the search for an occurrence reaches a week further for each dated entry.
+**Why:** A week with different class times was first handled by editing the pattern and adding a one-off routine, which then has to be remembered and undone. A dated entry expires by itself.
+**Evidence:** `RoutineSchedule.dates`, `reach`, `RoutineScheduleTests` ("One date's change").
+**Status:** holds
+
+## [2026-12-23] A chat owns its CLI session id; nothing is kept under an agent's name
+**Kind:** decision
+**What:** The id the CLI reports on a turn's `result` is written to the open chat (`ChatSession.claudeSessionID`) and is the only thing a relaunch, a switch back, `/fork`, `/compact` and a restart resume. The project config's `agentSessionIDs`, keyed by agent name, is moved onto the chats once at project open and dropped. A routine's fresh chat is marked and is not the chat an agent reopens; an unattended run's session is never written to a chat. Before an id is passed to `--resume` the runtime is asked whether it still has it.
+**Why:** Two records disagreed. The name-keyed map made same-named agents share a session and lost it on a rename, and every turn — a routine's, an autopilot run's — overwrote it. The per-chat field was written on the way out of a chat with the app's own process id, which the CLI has never heard of, so switching back resumed nothing.
+**Evidence:** `ChatViewModel.adoptClaudeSessionID`, `sessionToResume`, `SessionStore.openSession`, `SessionStore.adopt(sessionIDsByName:agents:)`, `ClaudeSessionFiles`; `SessionOwnershipTests`, `ChatSessionOwnershipTests`.
+**Status:** holds
+
+## [2026-12-23] Context occupancy is the last call's, not the turn's sum
+**Kind:** assumption disproven
+**What:** `ContextOccupancy` is fed from the usage block on the last `assistant` line of the session's own conversation (`ResultPayload.closingUsage`), falling back to the `result` counters only where no such line was seen.
+**Why:** The `result` line's usage is summed over every model call in the turn. On three real sessions the old figure read 3.6, 6.9 and 13.5 times the window's true contents, and auto-compact is triggered off the same number.
+**Evidence:** `StreamEvent.assistantCall(inLine:)`, `ClaudeCodeCLIRuntime.noteOpeningUsage`, `ChatViewModel.contextUsage`.
+**Status:** holds
+
+## [2026-12-23] The hosted suite can run beside the open app, as a different app
+**Kind:** assumption disproven
+**What:** `scripts/run-unit-suite.sh --beside-app` builds the XCTest host with `KITELOOP_QA_SUFFIX=.tests` and does not refuse while Kiteloop is running. Without the flag the script refuses as before, and the `PreToolUse` hook still denies a bare `xcodebuild … test`.
+**Why:** "A test run kills the running Kiteloop" was true only because the host carried the running app's bundle identifier. Measured: the full suite (6307 tests, green, postflight green) ran with the installed app open and its process was the same one before and after.
+**Evidence:** `docs/suite-status.md` row 2026-12-23T15:43:46Z; `scripts/test-run-unit-suite.sh` ("--beside-app").
+**Status:** holds
+
+## [2026-12-24] A notice is its own record, and an alarm is acknowledged by the person only
+**Kind:** choice made
+**What:** Everything the person is told away from the Mac — a routine's firing, and what a script says through `POST /v1/notify` — is a `Notice` kept in `~/.kiteloop/notices.jsonl`, with an urgency (`normal`, `time-sensitive`, `alarm`). Reminders hang off the notice, not the routine run, so a script's alarm and a routine's alarm repeat by the same rule. `POST /v1/notices/{id}/acknowledge` is a human gate.
+**Why:** A monitor that already knows what to say should not need, pay for, or depend on an agent's turn; and an alarm that an agent could acknowledge is an alarm an agent could silence. How often and how many times an alarm repeats is the caller's (`remind`), not a constant in the app.
+**Evidence:** `NoticeCenter`, `NoticeRoute.answersForThePerson`, `ControlAccessTests`.
+**Status:** holds
+
+## [2026-12-24] "Only when changed" compares the check's output with the last turn that started on it
+**Kind:** choice made
+**What:** A `whenChanged` routine keeps a digest of what its check printed on the run a turn started for (`RoutineRun.checked`) and skips an occurrence whose check prints the same. A turn that said nothing clears the digest.
+**Why:** A check that lists open pull requests prints the same list all day; skipping on an empty output alone sent a turn every interval. Comparing with the last *started* turn, and forgetting a failed one, means nothing is skipped that the person was never told.
+**Evidence:** `RoutineRunner.Check.onlyIfChanged`, `RoutineRunnerChangeTests`.
+**Status:** holds
+
+## [2026-12-24] The watch sends through the phone first
+**Kind:** choice made
+**What:** A message from the watch app leaves by the first route that works: relayed by the phone while WatchConnectivity says it is reachable, then posted straight to the Mac's address, then queued (`transferUserInfo`) for the phone.
+**Why:** The phone holds every route to the Mac the person set up, a tailnet included, and a watch has no tailnet of its own; the direct post covers a watch on the Mac's own network. A watch away from both the phone and that network has no route, so the message waits rather than fails.
+**Evidence:** `WatchRoute.order`, `WatchLinkTests`.
+**Status:** holds
+
+## [2026-12-24] A project opens to its Overview, not to a chat
+**Kind:** choice made
+**What:** `ProjectSession.bootstrap` selects `ProjectSession.overviewScreenID`; the Overview is the first row of the sidebar. It is a reading (`ProjectOverview`) of what the routines, the notices, the waiting list and the backlog already hold, with no store of its own, and a section the project has nothing for is left out. Its "Latest" is the newest notice per routine or source, so its length follows what the project has and not a number picked here.
+**Why:** The app is used as standing agents per project — on a schedule, on an event, on call — and a chat as the front door showed none of that. An agent with no routine is listed as on call so the page names the whole team.
+**Evidence:** `ProjectOverviewTests`, `ProjectOverviewViewTests`.
+**Status:** holds
+
+
+## [2026-12-24] A to-do is the person's own item, not a backlog item
+**Kind:** decision
+**What:** What only the person can do is a `Todo`, kept in the project's `.kiteloop/todos.md`, with no status, branch or run. Agents and other apps add one over `POST /v1/todos`; there is no built-in agent tool for it. A sensor or a service is never the app's business: a script or an agent reads it and raises a notice or adds a to-do.
+**Why:** A backlog item is work for an agent, with a definition of ready and a merge gate; "order paint" has none of that and would be refused at pickup. Every item answers "who does it, and when" — a script now (notice), an agent on a schedule (routine), an agent when queued (backlog), the person (to-do) — and a fifth list would have been a second backlog.
+**Evidence:** `TodoTests`, `KiteloopControlServerTodosTests`.
+**Status:** holds
+
+## [2026-12-24] One waiting list
+**Kind:** rule
+**What:** Whatever waits on the person is a row of `WaitingOnYou` — an unacknowledged alarm and a due to-do beside approvals and questions — so the drawer, the menu bar, `GET /v1/attention`, the Overview and the phone's Waiting tab draw the same rows. A new thing that waits is a new `Gate`, not a new list.
+**Why:** Alarms first shipped on the Overview and the phone's Inbox only, a second waiting list beside the first; to-dos would have made a third.
+**Evidence:** `WaitingOnYouTests.testAlarmsAndDueToDosAreRowsOfTheSameListAndCountedApart`, `AttentionReportTests`.
+**Status:** holds
+
+## [2026-12-24] One way of writing when
+**Kind:** decision
+**What:** A to-do that repeats is read through `RoutineSchedule`, the routine's own schedule, and the morning's push of due to-dos goes out at the digest's time already in Settings. Days of the month (`monthly`, `last` included) were added to that one schedule and serve both.
+**Why:** A second recurrence grammar for to-dos, or a second time-of-day setting, would drift from the routines'. An urgent to-do's push is time-sensitive and not an alarm: the to-do itself is what waits, so an alarm would wait twice.
+**Evidence:** `MonthlyScheduleTests`, `TodoTests`.
+**Status:** holds
+
+## [2026-12-25] Every agent knows where it runs and can act on it
+**Kind:** decision
+**What:** Operator tools are on for an agent, a template or a package that says nothing of them (`AgentControlAccess.enabledWhenUnstated`), and every agent's system prompt opens with `OperatorToolsKnowledge.orientation` — that it runs in Kiteloop, what the app's routine, to-do, notice and backlog item are, and not to use its session's own timers for them — whatever credential it holds. Off is still a person's choice per agent, and such an agent is told it holds none. What an agent may not do is unchanged: the human gates answer 403 and a configuration change, a routine included, waits on the person's approval. The setup wizard's ticks are unchanged — a package that states Operator tools on is still listed unticked — and a pack's install plan still names the credential each of its agents would hold.
+**Why:** An agent asked for "a reminder" in chat did not know it ran in Kiteloop: it tried Apple Reminders, then set a timer in its own session that nothing in the app shows, then read the app's source to find the control API it had no token for. The knowledge travelled only with the grant, and the grant was off unless asked for.
+**Evidence:** `OperatorToolsOrientationTests`, `KiteloopControlServerHireAgentTests.testAnAgentWithOperatorToolsOffIsStillToldWhereItRuns`.
+**Status:** holds
+
+## [2026-12-25] The phone's one-tap replies come from the conversation
+**Kind:** decision
+**What:** The phone offers, in order, the reply the agent's own Claude session predicts comes next, then Yes and No when the agent's last message ends in a question, then whatever the person wrote under Quick replies. The built-in list is empty. A session a person talks to is started with `--prompt-suggestions`, when the installed CLI's own `--help` lists that flag (a CLI given one it does not know refuses to start), and its `prompt_suggestion` line is read off stdout apart from any turn; an unattended run is not asked for one. The suggestion is dropped when the next turn begins or the session changes.
+**Why:** The three built-in replies ("Continue", "Yes, go ahead", "Run the tests") were written for a coding agent and sat under every chat, including one that reports a room's humidity. A reply worth a tap depends on what was just said, and the session already predicts it.
+**Evidence:** `PromptSuggestionTests`, `AgentChatStreamTests.testTheStateGoesOutAgainWithTheSuggestedReplyAndAgainWhenItPasses`; a two-turn trial against Claude Code 2.1.358 returned "Yes, move it to 70%" after the second turn and nothing after the first.
+**Status:** holds

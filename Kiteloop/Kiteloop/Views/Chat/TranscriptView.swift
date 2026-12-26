@@ -6,6 +6,9 @@ import SwiftUI
 /// ⌘A selects everything, ⌘C copies the full transcript.
 struct TranscriptView: NSViewRepresentable {
     let messages: [Message]
+    /// The reply a running turn is still writing, if any: it is rendered block
+    /// by block, with a code block it has not closed yet left plain.
+    var streamingMessageID: UUID?
     @Environment(\.colorScheme) private var colorScheme
     /// The coordinator's markdown cache, for the one render that is about to
     /// read it. It stays nil on every value SwiftUI builds — the cache has to
@@ -45,10 +48,12 @@ struct TranscriptView: NSViewRepresentable {
     /// than of every message in the conversation. Entries for messages the
     /// conversation no longer holds go first, so the cache's size tracks it.
     private func transcript(cachedBy coordinator: Coordinator) -> NSAttributedString {
-        coordinator.markdownCache.prune(keeping: messages.map(\.id))
-        var view = self
-        view.markdownCache = coordinator.markdownCache
-        return view.renderTranscript(isDark: colorScheme == .dark)
+        MainThreadWork.shared.measure("transcript render", size: messages.count) {
+            coordinator.markdownCache.prune(keeping: messages.map(\.id))
+            var view = self
+            view.markdownCache = coordinator.markdownCache
+            return view.renderTranscript(isDark: colorScheme == .dark)
+        }
     }
 
     /// Every message as one attributed string, in `transcriptOrder`. Takes
@@ -249,7 +254,7 @@ struct TranscriptView: NSViewRepresentable {
     /// build — renders it outright.
     private func markdown(_ text: String, forMessage id: UUID, isDark: Bool) -> NSAttributedString {
         guard let markdownCache else { return MarkdownRenderer.render(text, isDark: isDark) }
-        return markdownCache.rendered(text, forMessage: id, isDark: isDark)
+        return markdownCache.rendered(text, forMessage: id, isDark: isDark, isStreaming: id == streamingMessageID)
     }
 
     // MARK: - Tool Summary Helper
@@ -302,7 +307,11 @@ struct TranscriptView: NSViewRepresentable {
             // a point or two short of the bottom is still the bottom
             let wasAtEnd = openingAtTheEnd || visible.maxY >= contentHeight - 2
 
-            storage.setAttributedString(transcript)
+            // Only what follows the part already shown is replaced, so a
+            // chunk lays out the end of the conversation and not all of it.
+            MainThreadWork.shared.measure("transcript apply", size: transcript.length) {
+                _ = storage.setKeepingCommonPrefix(transcript)
+            }
 
             let location = min(selection.location, storage.length)
             textView.setSelectedRange(NSRange(
@@ -329,11 +338,15 @@ struct TranscriptView: NSViewRepresentable {
         struct Entry {
             let text: String
             let isDark: Bool
+            let isStreaming: Bool
             let rendered: NSAttributedString
         }
 
         /// One entry per agent message the last render saw.
         private(set) var entries: [UUID: Entry] = [:]
+        /// The blocks of the one reply being streamed, so each chunk of it
+        /// renders the block it landed in rather than the reply.
+        private var streaming: (id: UUID, blocks: MarkdownRenderer.BlockCache)?
 
         /// `text` rendered, which is a fresh render only when the message has
         /// nothing cached, its text has grown as a chunk arrived, or it was
@@ -341,13 +354,22 @@ struct TranscriptView: NSViewRepresentable {
         /// which is where `MarkdownRenderer` renders; nothing else touches this
         /// cache, which SwiftUI reaches only from a view update.
         @MainActor
-        func rendered(_ text: String, forMessage id: UUID, isDark: Bool) -> NSAttributedString {
-            if let entry = entries[id], entry.text == text, entry.isDark == isDark {
+        func rendered(_ text: String, forMessage id: UUID, isDark: Bool, isStreaming: Bool = false) -> NSAttributedString {
+            if let entry = entries[id], entry.text == text, entry.isDark == isDark, entry.isStreaming == isStreaming {
                 return entry.rendered
             }
-            let rendered = MarkdownRenderer.render(text, isDark: isDark)
-            entries[id] = Entry(text: text, isDark: isDark, rendered: rendered)
+            let rendered = isStreaming
+                ? MarkdownRenderer.render(text, isDark: isDark, cache: streamingBlocks(for: id), isStreaming: true)
+                : MarkdownRenderer.render(text, isDark: isDark)
+            entries[id] = Entry(text: text, isDark: isDark, isStreaming: isStreaming, rendered: rendered)
             return rendered
+        }
+
+        private func streamingBlocks(for id: UUID) -> MarkdownRenderer.BlockCache {
+            if let streaming, streaming.id == id { return streaming.blocks }
+            let blocks = MarkdownRenderer.BlockCache()
+            streaming = (id, blocks)
+            return blocks
         }
 
         /// Drops every message that is no longer in the conversation, so the

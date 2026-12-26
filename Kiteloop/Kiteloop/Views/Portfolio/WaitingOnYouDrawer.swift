@@ -170,6 +170,8 @@ private struct WaitingRow: View {
         case .question: "questionmark.circle"
         case .stale: "clock.badge.exclamationmark"
         case .configChange: "gearshape.2"
+        case .alarm: "bell.badge.fill"
+        case .todo: "circle"
         }
     }
 
@@ -179,6 +181,8 @@ private struct WaitingRow: View {
         case .question: .blue
         case .stale: .yellow
         case .configChange: .orange
+        case .alarm: .red
+        case .todo: .teal
         }
     }
 
@@ -195,6 +199,11 @@ private struct WaitingRow: View {
             "Open \(itemID)'s page in \(row.projectName) — nothing has touched it in a while"
         case .configChange:
             "Open the change \(row.agentName ?? "an agent") asked for, to approve or decline it"
+        case .alarm:
+            row.projectID.isEmpty ? "Acknowledge this alarm: its reminders stop"
+                                  : "Open \(row.projectName)'s Overview, where this alarm is acknowledged"
+        case .todo:
+            "Open \(row.projectName)'s Overview, where this is marked done"
         }
     }
 }

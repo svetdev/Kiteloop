@@ -42,6 +42,12 @@ package struct RoutineStore: Sendable {
                                   decoder: Self.decoder)?.routines ?? []
     }
 
+    /// When the routines file was last written, by anyone; nil with no file.
+    package func routinesModified() -> Date? {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: routinesURL.path(percentEncoded: false))
+        return attributes?[.modificationDate] as? Date
+    }
+
     package func save(_ routines: [Routine]) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try AtomicFileWriter.write(Self.encoder.encode(File(routines: routines)), to: routinesURL, mode: 0o600)
@@ -113,6 +119,7 @@ extension Routine {
         let conversation = parseConversation(json["conversation"], existing: existing)
         let budget = parseBudget(json["budget"], existing: existing)
         let notify = parseNotify(json["notify"], existing: existing)
+        let urgency = parseUrgency(json["urgency"], existing: existing)
         let routine = Routine(
             id: id,
             name: json["name"] as? String ?? existing?.name ?? id,
@@ -122,15 +129,20 @@ extension Routine {
             trigger: Trigger(at: trigger["at"] as? String, every: trigger["every"] as? Int,
                              from: trigger["from"] as? String, until: trigger["until"] as? String,
                              days: trigger["days"] as? [String], on: trigger["on"] as? String,
-                             watch: trigger["watch"] as? String),
+                             watch: trigger["watch"] as? String, within: trigger["within"] as? Int,
+                             dates: trigger["dates"] as? [String: String],
+                             monthly: (trigger["monthly"] as? [Any])?.map { "\($0)" }),
             precheck: (json["precheck"] as? String).flatMap { $0.isEmpty ? nil : $0 },
             armed: json["armed"] as? Bool ?? existing?.armed ?? false,
             armedAt: existing?.armedAt,
             conversation: conversation.value,
             budget: budget.value,
-            notify: notify.value
+            notify: notify.value,
+            urgency: urgency.value,
+            remind: json.keys.contains("remind") ? Notice.Remind.parse(json["remind"]) : existing?.remind,
+            whenChanged: json["whenChanged"] as? Bool ?? existing?.whenChanged
         )
-        let problems = routine.problems + conversation.problems + budget.problems + notify.problems
+        let problems = routine.problems + conversation.problems + budget.problems + notify.problems + urgency.problems
         return problems.isEmpty ? .success(routine) : .failure(Refusal(problems: problems))
     }
 
@@ -148,6 +160,14 @@ extension Routine {
         guard let value else { return (existing?.notify, []) }
         if let text = value as? String, let notify = Notify(rawValue: text) { return (notify, []) }
         return (existing?.notify, ["\"notify\" is \"each\", \"quiet\" or \"digest\""])
+    }
+
+    /// The `urgency` a body gives: absent keeps `existing`'s, and a value that
+    /// is none of the levels is a problem.
+    private static func parseUrgency(_ value: Any?, existing: Routine?) -> (value: Notice.Urgency?, problems: [String]) {
+        guard let value else { return (existing?.urgency, []) }
+        if let level = (value as? String).flatMap(Notice.Urgency.init(rawValue:)) { return (level, []) }
+        return (nil, ["\"urgency\" is one of " + Notice.Urgency.allCases.map(\.rawValue).joined(separator: ", ")])
     }
 
     /// The `budget` a body gives: absent keeps `existing`'s, `null` clears it,
@@ -179,7 +199,16 @@ extension Routine {
         where value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             found.append("\"\(field)\" is required")
         }
-        return found + triggerProblems
+        return found + triggerProblems + noticeProblems
+    }
+
+    /// What is wrong with how it tells the person: reminders on a routine
+    /// that is no alarm, or a comparison with nothing to compare.
+    private var noticeProblems: [String] {
+        var found = remind?.problems ?? []
+        if remind != nil, urgency != .alarm { found.append("\"remind\" goes with \"urgency\": \"alarm\"") }
+        if whenChanged == true, precheck == nil { found.append("\"whenChanged\" compares what \"precheck\" prints, and there is none") }
+        return found
     }
 
     /// What is wrong with the trigger alone: the part of `problems` the

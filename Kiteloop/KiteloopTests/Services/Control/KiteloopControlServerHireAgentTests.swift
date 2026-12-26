@@ -654,14 +654,16 @@ final class KiteloopControlServerHireAgentTests: XCTestCase {
         let firstTurn = try XCTUnwrap(body["firstTurn"] as? [String: Any])
         let sections = try XCTUnwrap(firstTurn["sections"] as? [[String: Any]])
         let sizes = sections.compactMap { $0["bytes"] as? Int }
-        XCTAssertEqual(sections.compactMap { $0["name"] as? String }, ["prompt", "skill:review", "kiteloopTools"])
+        XCTAssertEqual(sections.compactMap { $0["name"] as? String }, ["prompt", "skill:review", "operatorTools", "kiteloopTools"])
         XCTAssertEqual(sizes.first, "Build boats.".utf8.count)
         XCTAssertEqual(firstTurn["bytes"] as? Int, sizes.reduce(0, +))
         let saved = try XCTUnwrap(projectSession.orchestrator.agents.first { $0.id == agentID })
         let composed = await projectSession.orchestrator.memoryManager
             .composeSystemContext(agent: saved, skillRegistry: skills)
-        // The always-on outcome tools reach the bridge, not the composed prompt.
-        let promptSizes = sections.filter { $0["name"] as? String != "kiteloopTools" }.compactMap { $0["bytes"] as? Int }
+        // The always-on outcome tools reach the bridge and the note is appended
+        // at spawn; neither is in the composed prompt.
+        let promptSizes = sections.filter { !["kiteloopTools", "operatorTools"].contains($0["name"] as? String) }
+            .compactMap { $0["bytes"] as? Int }
         let separators = (promptSizes.count - 1) * "\n\n---\n\n".utf8.count
         XCTAssertEqual(promptSizes.reduce(0, +), composed.utf8.count - separators,
                        "the prompt sections are the composed prompt, less what joins them")
@@ -710,6 +712,29 @@ final class KiteloopControlServerHireAgentTests: XCTestCase {
         XCTAssertEqual(sections.first?["bytes"] as? Int, OperatorToolsKnowledge.readOnlyNote.utf8.count)
     }
 
+    /// An agent whose Operator tools a person turned off holds no credential
+    /// and is still told where it runs; one that says nothing has them.
+    func testAnAgentWithOperatorToolsOffIsStillToldWhereItRuns() async throws {
+        let projectSession = try registerProject(named: "alpha")
+        let off = Agent(name: "Desk", model: "sonnet", systemPrompt: "", tools: [],
+                        denied: [], permissionMode: "acceptEdits", operatorToolsEnabled: false)
+        let unstated = Agent(name: "Coach", model: "sonnet", systemPrompt: "", tools: [],
+                             denied: [], permissionMode: "acceptEdits")
+        projectSession.orchestrator.addAgent(off)
+        projectSession.orchestrator.addAgent(unstated)
+
+        let (_, body) = try await harness.get("/v1/agents?project=alpha")
+
+        let rows = try XCTUnwrap(body["agents"] as? [[String: Any]])
+        func noteBytes(_ name: String) throws -> Int? {
+            let row = try XCTUnwrap(rows.first { $0["name"] as? String == name })
+            let sections = try XCTUnwrap((row["firstTurn"] as? [String: Any])?["sections"] as? [[String: Any]])
+            return sections.first { $0["name"] as? String == "operatorTools" }?["bytes"] as? Int
+        }
+        XCTAssertEqual(try noteBytes("Desk"), OperatorToolsKnowledge.withoutAccessNote.utf8.count)
+        XCTAssertEqual(try noteBytes("Coach"), OperatorToolsKnowledge.note.utf8.count)
+    }
+
     /// A server a session has started is reported as it was seen; one none
     /// has is named and left unsized.
     func testAServerIsReportedOnceASessionHasSeenItAndUnmeasuredUntilThen() async throws {
@@ -735,8 +760,10 @@ final class KiteloopControlServerHireAgentTests: XCTestCase {
         XCTAssertNil(reported.first?["bytes"])
         let unmeasured = try XCTUnwrap(firstTurn["unmeasured"] as? [[String: String]])
         XCTAssertEqual(unmeasured.map { $0["name"] }, ["mcp:linear", "cli"])
-        XCTAssertEqual(firstTurn["bytes"] as? Int, KiteloopToolSchemas.toolDefinitionsJSON(for: agent)?.utf8.count,
-                       "only the always-on outcome tools are sized")
+        XCTAssertEqual(firstTurn["bytes"] as? Int,
+                       OperatorToolsKnowledge.note.utf8.count
+                           + (KiteloopToolSchemas.toolDefinitionsJSON(for: agent)?.utf8.count ?? 0),
+                       "the note and the always-on outcome tools are sized, no server")
     }
 
     func testAHireAnswersWithWhatTheNewAgentsConfigurationPutsInItsFirstTurn() async throws {
@@ -749,11 +776,13 @@ final class KiteloopControlServerHireAgentTests: XCTestCase {
         XCTAssertEqual(status, 201)
         let firstTurn = try XCTUnwrap(body["firstTurn"] as? [String: Any])
         let sections = try XCTUnwrap(firstTurn["sections"] as? [[String: Any]])
-        XCTAssertEqual(sections.compactMap { $0["name"] as? String }, ["prompt", "kiteloopTools"])
+        XCTAssertEqual(sections.compactMap { $0["name"] as? String }, ["prompt", "operatorTools", "kiteloopTools"])
         let builder = Agent(name: "Builder", model: "sonnet", systemPrompt: "Build boats.", tools: ["Read"],
                             denied: [], permissionMode: "auto")
         let toolBytes = try XCTUnwrap(KiteloopToolSchemas.toolDefinitionsJSON(for: builder)).utf8.count
-        XCTAssertEqual(firstTurn["bytes"] as? Int, "Build boats.".utf8.count + toolBytes)
+        XCTAssertEqual(firstTurn["bytes"] as? Int,
+                       "Build boats.".utf8.count + OperatorToolsKnowledge.note.utf8.count + toolBytes,
+                       "a hire that says nothing of Operator tools has them")
         // No turn has run, so there is no token figure to put beside it.
         XCTAssertNil(body["contextTokens"])
     }

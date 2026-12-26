@@ -46,7 +46,8 @@ package struct PackInspection: Equatable, Sendable {
         /// Nil when the agent takes the app's default tools.
         package let tools: [String]?
         package let mcpServers: [String]
-        /// Whether the agent asks for Operator tools: a control API credential
+        /// Whether the agent gets Operator tools — it does unless its package
+        /// turns them off: a control API credential
         /// in its environment.
         package let operatorTools: Bool
         /// Which credential that is; nil when the agent does not say.
@@ -205,7 +206,7 @@ package struct PackInspector {
                                     permissionMode: decoded.template.permissionMode,
                                     tools: decoded.template.tools,
                                     mcpServers: decoded.template.mcpServers ?? [],
-                                    operatorTools: decoded.template.operatorToolsEnabled ?? false,
+                                    operatorTools: decoded.template.operatorToolsEnabled ?? AgentControlAccess.enabledWhenUnstated,
                                     controlAccess: decoded.template.controlAccess)
     }
 

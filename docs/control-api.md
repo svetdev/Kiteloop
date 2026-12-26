@@ -76,6 +76,9 @@ its scope, get **403** before the handler runs:
 - Starting a job item by hand: [`POST /v1/jobs/start`](#post-v1jobsstart) — the
   approval a project below `land` autonomy waits for before it runs a shell
   command unattended.
+- Acknowledging an alarm:
+  [`POST /v1/notices/{id}/acknowledge`](#post-v1noticesidacknowledge) — an agent
+  that could would be silencing the alarm for you.
 - Changing an agent's permission mode, which decides whether it asks at all:
   [`POST /v1/agents/mode`](#post-v1agentsmode), and
   [`POST /v1/agents/message`](#post-v1agentsmessage) when the message is
@@ -221,11 +224,16 @@ be read back afterwards.
 **The operator token is how a chat agent gets to do what the operator's own
 terminal session does** — tweak a config, start a run, read the fleet's state —
 without holding the one credential that can approve its own team's work. It is
-granted **per agent, off by default**: turn on **Operator Tools** in an agent's
-settings, and only that agent's spawned CLI gets `KITELOOP_OPERATOR_TOKEN` and
-`KITELOOP_CONTROL_URL` in its environment, plus a bundled knowledge note on how
-to use them (read-first endpoints, the scope it does and doesn't have). An
-agent without the grant carries neither variable. The file itself is minted the
+held **by every agent unless you turn it off**: an agent or package that says
+nothing of `operatorToolsEnabled` has it, and its spawned CLI gets
+`KITELOOP_OPERATOR_TOKEN` and `KITELOOP_CONTROL_URL` in its environment, plus a
+bundled note on how to use them (read-first endpoints, the scope it does and
+doesn't have). Turn **Operator Tools** off in an agent's settings and that agent
+carries neither variable. Every agent, with the grant or without, is first told
+where it runs: that it is an agent in Kiteloop, what a routine, a to-do, a
+notice and a backlog item are, and not to reach for its session's own timers
+for them — an agent with the grant off is told as well that it cannot add any
+of these itself. The file itself is minted the
 moment the app builds its `KiteloopControlServer` (at launch, whether or not the
 server is switched on) — the same way the control token is — so granting the
 toggle to an agent does not by itself create or reveal the credential; it only
@@ -359,6 +367,15 @@ Status codes used: 200, 201, 202, 400, 401, 403, 404, 409, 413, 422, 500, 503.
 | GET | `/v1/jobs?project=&lines=` | A project's job items (`flow:job`): the one running, with its elapsed time and log tail, what each ready one waits for, and how each last ended |
 | POST | `/v1/jobs/start` | Start a ready job item now — a [human gate](#human-gates) |
 | POST | `/v1/jobs/cancel` | Stop a running job: SIGTERM to its process group, SIGKILL ten seconds later |
+| POST | `/v1/notify` | Tell the person something now — a Mac banner and a push to every paired phone — with no agent's turn |
+| GET | `/v1/notices?limit=&waiting=` | What the person was told, newest first: routines' firings and what `/v1/notify` raised, and how many alarms wait |
+| POST | `/v1/notices/{id}/acknowledge` | Say an alarm has been seen, which stops its reminders — a [human gate](#human-gates) |
+| GET | `/v1/todos?project=&all=` | The person's own to-dos in a project: the open ones, the due first |
+| POST | `/v1/todos` | Add something for the person to do — once, by a date, or every time a day comes round |
+| POST | `/v1/todos/{id}/done` | Mark a to-do done |
+| POST | `/v1/todos/{id}/reopen` | Open a to-do again |
+| DELETE | `/v1/todos/{id}?project=` | Remove a to-do |
+| GET | `/v1/overview?project=` | A project in one read, as its Overview page shows it: what waits, the to-dos, each agent and its routines, the latest notices, the backlog's counts |
 | GET | `/v1/agents?project=` | List a project's agents — id, name, model, state, and its budget against what it has spent |
 | POST | `/v1/agents` | Hire (summon) an agent into a project |
 | PATCH | `/v1/agents` | Change an agent already on the team — name, model, prompt, tools, rules, its day or month budget |
@@ -488,6 +505,9 @@ curl -s http://127.0.0.1:4517/health
   "hitchCount": 0,
   "processMemoryMB": 312.5,
   "activeSubprocessCount": 3,
+  "agentProcesses": { "count": 7, "memoryMB": 993.3, "cores": 0.4 },
+  "lastHitch": { "at": "2026-12-21T01:45:16Z", "durationMs": 744,
+                 "cause": "markdown render 520ms ×3 (182 KB); 224ms elsewhere" },
   "holds": [],
   "routines": [],
   "tools": [
@@ -514,8 +534,10 @@ curl -s http://127.0.0.1:4517/health
 | `activeRuns` | Tracked runs in flight — `running` or `awaiting_approval` |
 | `mainThreadLatencyMs` | The latest main-thread latency probe, in milliseconds — what `status` is derived from |
 | `hitchCount` | Main-thread hitches recorded since launch, capped at the monitor's retained window |
-| `processMemoryMB` | Resident memory, in MB; `null` when the kernel refused the reading |
+| `processMemoryMB` | The app's own memory footprint, in MB — the figure Activity Monitor shows; `null` when the kernel refused the reading |
 | `activeSubprocessCount` | Live Claude Code subprocesses |
+| `agentProcesses` | What the agents' process trees cost — `count` processes (each Claude Code subprocess and everything it started), their `memoryMB` together, and the `cores` they kept busy since the reading before; `null` when no agent process is running |
+| `lastHitch` | The newest main-thread hitch: `at`, `durationMs`, and `cause` — the measured main-thread work that ran during it, costliest first, then the time none of it accounts for (`"unattributed"` when none ran); `null` when none was recorded since launch |
 | `holds` | Projects whose **autonomous** starts are being withheld by their own failed runs. Empty is the healthy state |
 | `routines` | Routines whose last run went badly — `refused`, `waiting` or `skipped` — each with a `severity`. Empty is the healthy state |
 | `tools` | Per open project, every executable its verify commands run and where the app's search path resolved it — or `null` with the directories searched — and, as `exports`, the variables every verify and agent spawn on the project's behalf runs with beyond `PATH` |
@@ -2801,15 +2823,16 @@ curl -s -H "$H" $B/attention
 | `count` | How many rows |
 | `summary` | What is waiting, by kind — `nothing is waiting on you` when the list is empty |
 | `rows` | Longest-waiting first; a row whose notice is gone (`since` null) sorts to the top. Ties break on project name, then row id |
-| `kind` | `approval` — an item at the approval gate; `question` — an agent holding an unanswered `ask_human`; `plan` — an agent with an open plan card; `prompt` — an agent stopped on a permission or choices card; `stale` — an open item nothing has touched in a while; `configChange` — a [configuration change](#configuration-changes-wait-on-a-person) an agent asked for over this API, held until you answer |
+| `kind` | `approval` — an item at the approval gate; `question` — an agent holding an unanswered `ask_human`; `plan` — an agent with an open plan card; `prompt` — an agent stopped on a permission or choices card; `stale` — an open item nothing has touched in a while; `configChange` — a [configuration change](#configuration-changes-wait-on-a-person) an agent asked for over this API, held until you answer; `alarm` — a [notice](#post-v1notify) raised as an alarm that nobody has acknowledged; `todo` — one of the person's own [to-dos](#get-v1todos) that is due |
+| `noticeId` / `todoId` | The notice of an `alarm` row and the to-do of a `todo` row; `null` on every other |
 | `itemId` / `agentId` | The item (approval, stale) or the agent (question, plan, prompt) the row is about; the other is `null`. Both are `null` on a `configChange` row |
-| `caller` | For a `configChange` row: the credential that asked — `operator`, or a scoped token's name and scope; else `null` |
-| `project` | The row's project. On a `configChange` row whose call names no open project — an app setting, an MCP server — `id` and `path` are empty and `name` is `Kiteloop` |
+| `caller` | For a `configChange` row: the credential that asked — `operator`, or a scoped token's name and scope. For an `alarm` row: the notice's source. Else `null` |
+| `project` | The row's project. On a `configChange` row whose call names no open project — an app setting, an MCP server — and on an `alarm` row whose notice names none, `id` and `path` are empty and `name` is `Kiteloop` |
 | `title` / `detail` | What is waiting, and the notice's own words (for an approval refused at the merge gate, the refusal). For a `configChange` row: the method and path, and the call's query and body with secrets left out |
 | `since` | When it started waiting, ISO 8601 — the notice's time, or a stale item's last touch |
 | `gateRefusal` | For an approval row: the merge gate's refusal, verbatim, when it already ran and said no; else `null` |
 | `staleFileCount` | For an approval row: how many files conflict with the base right now; `null` when clean or unchecked |
-| `answer` | The call that deals with the row: approval → `POST /v1/backlog/approve`, question → `POST /v1/agents/answer`, plan → `POST /v1/agents/plan`, prompt → `POST /v1/agents/permission`, stale → `GET /v1/backlog/detail`, configChange → `POST /v1/config-changes/<its id>/answer` |
+| `answer` | The call that deals with the row: approval → `POST /v1/backlog/approve`, question → `POST /v1/agents/answer`, plan → `POST /v1/agents/plan`, prompt → `POST /v1/agents/permission`, stale → `GET /v1/backlog/detail`, configChange → `POST /v1/config-changes/<its id>/answer`, alarm → `POST /v1/notices/<its id>/acknowledge`, todo → `POST /v1/todos/<its id>/done` |
 
 **Status:** 200
 
@@ -3669,11 +3692,12 @@ with choices. `mode` is the agent's permission mode as stored — `auto`,
 `acceptEdits`, `plan`, `default`, `dontAsk` or `bypassPermissions` — which
 [`POST /v1/agents/mode`](#post-v1agentsmode) changes.
 
-`contextTokens` is how full the agent's context window is — the last turn's
-input, cache-read and cache-creation tokens, output left out — and
+`contextTokens` is how full the agent's context window is — what the last
+model call of the open chat's last turn was sent: its input, cache-read and
+cache-creation tokens, output left out, and a subagent's calls left out — and
 `contextWindow` is the window's size: the same figure the chat header and
-`/context` show. Both are absent, never null, until the agent's chat is open in
-the app, and on an Ollama or Copilot agent, whose window Kiteloop does not
+`/context` show. Both are absent, never null, until a turn in the open chat
+has measured them, and on an Ollama or Copilot agent, whose window Kiteloop does not
 know; `contextWindow` is also absent until the CLI has reported the window.
 
 `firstTurn` is what the agent's configuration puts in its context before
@@ -3761,9 +3785,10 @@ shared project context), `identity` and `knowledgeIndex` (or `domainKnowledge`,
 for an agent whose knowledge is given whole), `memory` (its memory index) and
 one `skill:<name>` per skill that resolves; a skill named in `skills` that is
 not installed has no entry. Then what a Claude session is started with besides:
-`operatorTools`, the note that goes with the control API credential of an agent
-with Operator tools on — the read-only note for one whose access is `read` —
-and `kiteloopTools`, the definitions of Kiteloop's own tools the agent has
+`operatorTools`, the note every agent is given on where it runs, followed by
+the one for the control API credential it holds — the read-only note for one
+whose access is `read`, and a line saying it holds none for one whose Operator
+tools are off — and `kiteloopTools`, the definitions of Kiteloop's own tools the agent has
 (`message_agent`, `ask_human`, …), measured as the JSON the tool bridge answers
 the CLI's `tools/list` with.
 
@@ -4300,10 +4325,12 @@ token) · 404 (no such agent) · 409 (project not open) · 413 (an image over
 ### GET /v1/agents/transcript
 
 The agent's conversation, flattened to what a phone can render and returned
-oldest first. Tool traffic collapses to the tool's name and one line of what it was
-pointed at — `Bash — Show working tree status`, `Edit — Services/Foo.swift`,
-`Grep — func runSetupCommand` — never the raw input; approvals, images and
-raw tool results are elided — this is the conversation, not the machinery.
+oldest first. Tool traffic collapses to one line of what was done, in a
+person's words — `Show working tree status` (a command's own description),
+`Edited Services/Foo.swift`, `Searched for func runSetupCommand` — never the
+raw input; approvals, images and raw tool results are elided — this is the
+conversation, not the machinery. `sender` is the agent's name. `suggestion`,
+when present, is the reply the agent's session predicts comes next.
 
 ```bash
 curl -s -H "$H" "$B/agents/transcript?project=kiteloop&agent=Planner&limit=80"
@@ -4320,6 +4347,9 @@ curl -s -H "$H" "$B/agents/transcript?project=kiteloop&agent=Planner&limit=80"
   {"id": "…", "sender": "you", "kind": "text", "text": "status?", "at": "2026-08-24T09:00:00Z"},
   {"id": "…", "sender": "Planner", "kind": "text", "text": "…", "at": "2026-08-24T09:00:41Z"}]}
 ```
+
+A prompt a routine sent is a `you` message that carries `"routine"`, the routine's
+name, so a client can draw it as the routine's and fold it.
 
 `kind` is `text`, `thinking`, `tool`, `error`, `system`, `plan`, `question`,
 `permission` or `choices`. A `plan` is a Plan-mode agent's plan card and carries
@@ -4367,7 +4397,10 @@ A `message` event carries a transcript message, the same shape
 [`GET /v1/agents/transcript`](#get-v1agentstranscript) answers, each time it
 is new or changes — a reply still streaming arrives again under the same id,
 so replace by `id` rather than append. A `state` event says the agent started
-or finished a turn, and goes out first on every connection. The stream wakes
+or finished a turn, and goes out first on every connection. Once the agent's
+session has predicted the reply that comes next — what Claude Code's own
+terminal offers in grey — the `state` event goes out again carrying it as
+`suggestion`, and again without it when the next turn begins. The stream wakes
 on the chat's own changes, not on a clock; a `: keepalive` comment goes out
 every 15s so an idle stream does not look dead.
 
@@ -4664,11 +4697,12 @@ curl -s -H "$H" $B/quick-replies
 ```
 
 ```json
-{ "replies": ["Continue", "Yes, go ahead", "Run the tests"] }
+{ "replies": ["Ship it", "Run the tests"] }
 ```
 
-Until the list is set it is those three starters; a list saved empty stays
-empty, and the phone shows no chips.
+Until the list is set it is empty. Whatever the list holds, the phone itself
+offers **Yes** and **No** in front of it while the agent's last message ends
+in a question, and nothing of its own otherwise.
 
 **Status:** 200
 
@@ -4699,6 +4733,169 @@ team id; until then `problem` says so.
 
 **Status:** 200 · 400 (missing or non-hex token, unknown environment) · 503
 (pushes not set up)
+
+### POST /v1/notify
+
+Tells you something now, without an agent's turn: a banner on the Mac, a push
+to every paired phone, and a line in the notices kept in
+`~/.kiteloop/notices.jsonl`. It is for a script that already knows what to
+say — a sensor, a build, a monitor — so no model is asked and nothing is
+spent. `operate` scope: a scoped token is the credential for a script.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `title` | yes | The notification's title |
+| `text` | no | What it says. A notification shows the first line; the notice keeps all of it |
+| `source` | no | The name of what is calling, shown beside the notice. The credential's name when absent |
+| `project` | no | A project the notice is about; tapping it on the phone opens that project |
+| `url` | no | A link worth opening from the notice |
+| `urgency` | no | `normal` (the default), `time-sensitive` — shown through a Focus — or `alarm`: time-sensitive, and it waits to be acknowledged |
+| `remind` | no | With `alarm`: `{"every": 2, "times": 5}` pushes it again every 2 minutes, up to 5 more times, until it is acknowledged |
+
+```bash
+curl -s -H "$H" -d '{"title":"Water on the basement floor","text":"Sensor 3, since 03:10.",
+  "source":"house","urgency":"alarm","remind":{"every":2,"times":5}}' $B/notify
+```
+
+The answer is the notice as kept — `id`, `told` (how many phones took the push,
+or why none did), `sent`, `awaitsAcknowledgement`, and `nextReminder` for an
+alarm with reminders left. `400` names what is wrong: no title, an unknown
+urgency, or `remind` on a notice that is no alarm. Reminders survive a relaunch:
+an alarm still waiting when Kiteloop starts gets the ones it is owed. Nothing
+is pushed while the Mac itself is off or asleep — the call is made to this Mac.
+
+### GET /v1/notices
+
+What you were told, newest first — a routine's firing (`routine`, `run`) and
+what `/v1/notify` raised — each with what became of its push. `waiting` counts
+the alarms nobody has acknowledged; `?waiting=true` returns only those, and
+`?limit=` (default 50) bounds the list. Notices are kept as long as the
+routines' ledger keeps runs.
+
+```bash
+curl -s -H "$H" "$B/notices?waiting=true"
+```
+
+### POST /v1/notices/{id}/acknowledge
+
+Says an alarm has been seen: its reminders stop and `acknowledgedAt` is
+recorded. Acknowledging one already acknowledged answers it as it stands;
+`404` for an id no notice has. A [human gate](#human-gates): the operator token
+is refused. The phone calls it from the Acknowledge button under an alarm's
+notification, from the Inbox, and from a routine run's sheet.
+
+```bash
+curl -s -X POST -H "$H" $B/notices/<id>/acknowledge
+```
+
+### GET /v1/todos
+
+The person's own to-dos in a project: what an agent cannot do for them —
+"order paint", "review the month's summary". A to-do is not a backlog item:
+no agent picks it up, and it stays until the person ticks it. They are kept in
+the project, in `.kiteloop/todos.md`, a checklist a person can edit by hand.
+One that is due is a `todo` row of [`GET /v1/attention`](#get-v1attention),
+so it stands in the Mac's waiting list and the phone's Waiting tab, and is
+named in a push each morning — at the time of day Settings gives the routines'
+digest — until it is done. Read scope.
+
+```bash
+curl -s -H "$H" "$B/todos?project=house"
+```
+
+```json
+{ "open": 2, "due": 1,
+  "todos": [
+    { "id": "order-paint", "title": "Order paint", "note": "exterior white", "nag": "daily",
+      "addedBy": "operator", "added": "2026-12-20", "open": true, "due": true, "openSince": "2026-12-20" },
+    { "id": "review-the-summary", "title": "Review the summary", "repeat": "monthly:last", "nag": "daily",
+      "added": "2026-12-01", "open": true, "due": false, "doneOn": "2026-11-30" } ] }
+```
+
+The open ones, the due first and the longest-waiting of those first;
+`all=true` adds the done ones after them.
+
+| Field | Meaning |
+|---|---|
+| `open` | Not done — or, for one that repeats, not done since its day last came round |
+| `due` | Open, and its day has come: no `dueOn`, a `dueOn` today or earlier, or a `repeat` whose day has fallen since it was last done |
+| `openSince` | The day it became due; absent while it is not |
+| `dueOn` / `repeat` | When it is due, as it was added; a to-do with neither is due from the day it is added |
+| `doneOn` | The day it was last ticked |
+| `addedBy` | The credential that added it: `operator` (an agent), a scoped token's name and scope, or `control` — absent for one the person typed |
+
+**Status:** 200 · 400 (no `project`) · 404 (project not open in Kiteloop)
+
+### POST /v1/todos
+
+Adds a to-do. Operate scope, and not held for approval: an agent that finds
+something only the person can do adds it here instead of saying so in a turn
+that may go unread.
+
+| Field | Required | Notes |
+|---|---|---|
+| `project` | yes | The project whose list it joins |
+| `title` | yes | What there is to do, on one line. The id is made from it |
+| `note` | no | A line of detail |
+| `due` | no | `yyyy-MM-dd`: not due, and not pushed, before that day |
+| `repeat` | no | Comes back each time its day does: `daily`, `weekly:mon,thu`, or `monthly:1,last` — the days a [routine's trigger](#put-v1routinesid) takes. Not with `due` |
+| `nag` | no | `daily` (the default) — named in the morning's push while due; `quiet` — on the project's pages only; `urgent` — the morning's push is shown through a Focus |
+
+```bash
+curl -s -H "$H" -d '{"project":"house","title":"Order paint","note":"exterior white"}' $B/todos
+curl -s -H "$H" -d '{"project":"vault","title":"Review the summary","repeat":"monthly:last"}' $B/todos
+```
+
+Answers the to-do as [`GET /v1/todos`](#get-v1todos) lists it.
+
+**Status:** 200 · 400 (what is wrong with it, in `error`) · 404 (project not open)
+
+### POST /v1/todos/{id}/done
+
+Marks a to-do done today. One that repeats is open again when its day next
+falls. `project` goes in the query or the body. Operate scope.
+
+```bash
+curl -s -X POST -H "$H" "$B/todos/order-paint/done?project=house"
+```
+
+**Status:** 200 · 404 (no such to-do, or project not open)
+
+### POST /v1/todos/{id}/reopen
+
+Opens a to-do again, as if it had not been ticked. Operate scope.
+
+**Status:** 200 · 404
+
+### DELETE /v1/todos/{id}
+
+Removes a to-do from the project's list. Operate scope.
+
+```bash
+curl -s -X DELETE -H "$H" "$B/todos/order-paint?project=house"
+```
+
+**Status:** 200 (`{"removed": "order-paint"}`) · 404
+
+### GET /v1/overview
+
+A project in one read, as its Overview page in the app shows it — for another
+app that wants the same front page. Read scope.
+
+```bash
+curl -s -H "$H" "$B/overview?project=house"
+```
+
+| Field | Meaning |
+|---|---|
+| `summary` | One line: agents, armed routines, to-dos, what waits — a due to-do counted as a to-do, not again as waiting |
+| `waiting` | This project's rows of [`GET /v1/attention`](#get-v1attention), in its shape |
+| `todos` | The open to-dos, as [`GET /v1/todos`](#get-v1todos) lists them, each with a `detail` line (`overdue since …`, `due …`, how it repeats) |
+| `onDuty` | Each agent: `name`, `state` (`idle`, `working`, `stopped`; `null` for an agent a routine names that is not on the team), `standing` in words, `onCall` (no routine), `needsALook`, and `duties` — per routine its `routine` id, `name`, `trigger` in words, `armed`, `next`, `lastOutcome`, `lastAt`, `needsALook` |
+| `latest` | The newest notice from each routine and each `/v1/notify` source that names this project, newest first, as [`GET /v1/notices`](#get-v1notices) lists them |
+| `work` | The backlog's counts — `ready`, `inProgress`, `atApproval`, `blocked` — and whether autopilot is `running`; `null` for a project with no backlog |
+
+**Status:** 200 · 400 (no `project`) · 404 (project not open)
 
 ### POST /v1/devices/activity
 
@@ -6771,12 +6968,15 @@ letters, digits and hyphens.
 | `project` | yes | The project the agent is in, as every endpoint names one |
 | `agent` | yes | The agent the prompt goes to, by name or id |
 | `prompt` | yes | What the agent is sent |
-| `trigger` | yes | Either `{"at": "07:00"}` — a time of day in the Mac's time zone — or `{"every": 30, "from": "08:00", "until": "18:00"}`, minutes between occurrences inside those hours (the whole day when absent). `"days": ["mon", …]` narrows either. Or `{"on": "error"}` — an event kind (`approval`, `question`, `complete`, `error`, `event`) that fires the armed routine when its project publishes one on [`GET /v1/events`](#get-v1events), with the event's kind, subject, title and time under the prompt. `on` takes neither `at` nor `every`; events from before it was armed, or while the app was closed, fire nothing. Only the kind and the project choose the routine — nothing in an event's text does — and an event the routine's own agent raised, or one an agent raised inside a turn this routine started or led to, is refused, so a routine cannot fire itself through what its turn files ([routines firing routines](#routines-firing-routines)). Or `{"watch": "notes/inbox"}` — a folder inside the routine's project, written relative to it, that fires the armed routine when one of its direct entries is added, removed, renamed or saved by being replaced, with the folder's name under the prompt as data. Only the folder's own entries are watched, not folders beneath it, and an edit made in place that does not replace the file is not seen. `watch` takes none of `at`, `every`, `from`, `until`, `days` or `on`, and a path that is absolute, starts with `~` or contains `..` is refused; a folder that a symbolic link leads out of the project is never watched and a firing for it is refused. Watching starts when the project is open and the folder exists — a folder made afterwards is picked up when a project next opens, a routine is next saved or a scheduled routine next falls — and changes made while the app was closed fire nothing. A firing is autonomous: the day's budget and the routine's own can refuse it and the check can skip it. A change made while a routine's turn was running in that project is taken for that turn's doing: it is refused when the turn is one this routine started or led to, so a routine that writes into the folder it watches does not fire itself again, and fires the routine when the turn was another routine's ([routines firing routines](#routines-firing-routines)). A change that arrives while the routine's previous watch firing is still going is not counted |
+| `trigger` | yes | Either `{"at": "07:00"}` — a time of day in the Mac's time zone — or `{"every": 30, "from": "08:00", "until": "18:00"}`, minutes between occurrences inside those hours (the whole day when absent). `"days": ["mon", …]` narrows either. `"monthly": [1, 15, "last"]` goes beside `at` in place of `days`: those days of the month, `last` being its last day whatever its length. Beside `at`, `"within": 30` is how many minutes late an occurrence may still be sent: one found later — the app was closed, the Mac asleep — is recorded as `skipped` with how late it was, and the phone is told; without it a missed occurrence is sent however late. `"dates": {"2026-12-23": "10:28", "2026-12-25": "off"}` changes single days, by date in the Mac's time zone: beside `at`, a time stands for that date alone whether or not `days` holds its weekday, and `"off"` gives a date no occurrence (the only change a routine with `every` takes). The changes still ahead come back as `changes`, in words. Changing a trigger, its dates included, starts what the routine owes from that moment. Or `{"on": "error"}` — an event kind (`approval`, `question`, `complete`, `error`, `event`) that fires the armed routine when its project publishes one on [`GET /v1/events`](#get-v1events), with the event's kind, subject, title and time under the prompt. `on` takes neither `at` nor `every`; events from before it was armed, or while the app was closed, fire nothing. Only the kind and the project choose the routine — nothing in an event's text does — and an event the routine's own agent raised, or one an agent raised inside a turn this routine started or led to, is refused, so a routine cannot fire itself through what its turn files ([routines firing routines](#routines-firing-routines)). Or `{"watch": "notes/inbox"}` — a folder inside the routine's project, written relative to it, that fires the armed routine when one of its direct entries is added, removed, renamed or saved by being replaced, with the folder's name under the prompt as data. Only the folder's own entries are watched, not folders beneath it, and an edit made in place that does not replace the file is not seen. `watch` takes none of `at`, `every`, `from`, `until`, `days` or `on`, and a path that is absolute, starts with `~` or contains `..` is refused; a folder that a symbolic link leads out of the project is never watched and a firing for it is refused. Watching starts when the project is open and the folder exists — a folder made afterwards is picked up when a project next opens, a routine is next saved or a scheduled routine next falls — and changes made while the app was closed fire nothing. A firing is autonomous: the day's budget and the routine's own can refuse it and the check can skip it. A change made while a routine's turn was running in that project is taken for that turn's doing: it is refused when the turn is one this routine started or led to, so a routine that writes into the folder it watches does not fire itself again, and fires the routine when the turn was another routine's ([routines firing routines](#routines-firing-routines)). A change that arrives while the routine's previous watch firing is still going is not counted |
 | `name` | no | What a person calls it; the id when absent |
 | `precheck` | no | A shell command run in the project's folder before the turn. Failing, or printing nothing, skips the turn at no model cost; what it prints goes to the agent under the prompt. It has until the routine next falls |
 | `conversation` | no | `continues` (the default, and what a routine saved without the field reads as) sends the prompt into the agent's open chat; `fresh` starts the agent a new chat before each run, opened with a line giving the last started run's time and the first line of its reply. An agent mid-turn gets the prompt in its running chat either way. Absent on a replace keeps the routine's choice; any other value is refused with 400. Every routine is returned with it |
 | `budget` | no | The routine's own ceiling: `{"ceilingUSD": 5, "period": "day"}`. `ceilingUSD` is required and above zero; `period` is `day` (the default) or `month`, the Mac's local calendar day or month; `warnAtFraction` is the share of the ceiling at which the budget counts as nearly spent, above 0 and at most 1 (0.8 when absent); `consequence` is `refuse`, which is also what an absent one reads as — `ask` and `pause` are not yet available for routines and are refused with 400. Once the routine's turns have cost `ceilingUSD` in the current day or month, as the spend ledger has them (`GET /v1/spend?by=routine`), a scheduled or webhook firing is recorded `refused` with a reason such as `routine budget $5.00 per day exhausted ($5.20 spent today)`; Run now is never refused. Absent on a replace keeps the routine's budget; `null` clears it. A routine is returned with `budget` only when it has one |
 | `notify` | no | When you hear of a run: `each` (the default), `quiet` or `digest` — see above. A replacement that does not say keeps what it had; any other value is a problem |
+| `urgency` | no | How hard what it says tries to be seen: `normal` (the default), `time-sensitive` or `alarm` — as for [`POST /v1/notify`](#post-v1notify). A replacement that does not say keeps what it had |
+| `remind` | no | With `urgency: alarm`: `{"every": 2, "times": 5}`, how a firing nobody acknowledged is pushed again. Absent on a replacement keeps it; `null` clears it |
+| `whenChanged` | no | With a `precheck`: `true` sends only when the check prints something it did not print the last time a turn started on it — a list of open pull requests that has not moved is skipped, recorded as `its check printed what it printed last time` |
 | `armed` | no | `false` for a new routine. A replacement that does not say keeps what it had |
 
 ```bash
@@ -6971,13 +7171,20 @@ curl -s -H "$H" "$B/routines/runs?routine=pr-watch&limit=5"
 
 | `outcome` | Meaning |
 |---|---|
-| `started` | The turn began; `finishedAt`, `reply` (the agent's first line) and `costUSD` are filled in when it ends. A start with no `finishedAt` is a turn the app did not see end |
+| `started` | The turn began; `finishedAt`, `reply` (the agent's first line), `fullReply` (everything it said, when that is more than the line) and `costUSD` are filled in when it ends. A start with no `finishedAt` is a turn the app did not see end |
+| `failed` | The turn ended with nothing said — the session did not start, or died — and `reason` carries what the chat showed. The firing is sent once more; a second `failed` line is the end of it, and the phone is told |
 | `queued` | The agent was mid-turn, so the prompt waits behind that turn |
-| `skipped` | The check failed, timed out or printed nothing; `reason` says which |
+| `skipped` | The check failed, timed out or printed nothing, or the occurrence was found past the trigger's `within`; `reason` says which |
 | `refused` | The day's budget, the budget of the routine, its agent or its project, a Run now with nobody to send it to, a follow-up whose routine was disarmed, or an event or folder change that would have a routine fire itself or two fire each other ([routines firing routines](#routines-firing-routines)). Final |
 | `waiting` | The agent could not be reached. The occurrence stays owed and a later line records it running |
 
 **Status:** 200 · 401 · 503
+
+A run the person was told of carries `told`: how many phones took the push ("sent to 1 phone(s)"), or
+why none did. The push is titled with the routine's name and carries `kind: "routine"` with the
+`routine` and `run` ids, so the phone opens that run's reply; a scheduled occurrence that was
+skipped for lateness, refused by a budget, queued behind a running turn or failed is pushed too,
+with what became of it in the title.
 
 A run a webhook fired carries `hook`, the hook's name, whatever its outcome, and `deliveries` when
 it answers more than one call. A run a follow-up started carries `followUp`, the note. A turn that

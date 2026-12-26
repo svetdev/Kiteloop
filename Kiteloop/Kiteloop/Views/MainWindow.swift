@@ -78,6 +78,7 @@ struct MainWindow: View {
     @State private var dropTargetProjectID: String?
     @State private var showingSetupWizard = false
     @State private var isLoadingProject = false
+    private let overviewSidebarID = ProjectSession.overviewScreenID
     private let backlogSidebarID = "__backlog__"
     private let outcomesSidebarID = "__outcomes__"
     private let memorySidebarID = "__memory__"
@@ -187,9 +188,11 @@ struct MainWindow: View {
     /// the next tick. Only the notices behind it are cached, and they carry the
     /// wording, never whether a row exists.
     private var waitingOnYou: WaitingOnYou {
-        WaitingOnYou.capture(projects: openProjects.compactMap { project in
+        let readings = openProjects.compactMap { project in
             sessions[project.id]?.waitingReading(pending: pendingNotices[project.id] ?? [])
-        }, configChanges: controlServer.configChanges.waiting)
+        }
+        return WaitingOnYou.capture(projects: readings, configChanges: controlServer.configChanges.waiting,
+                                    alarms: NoticeCenter.shared.unclaimedAlarms(by: readings))
     }
 
     /// The grooming budget the footer reads, or nil with the loop unwired —
@@ -1099,7 +1102,8 @@ struct MainWindow: View {
 
     /// The screens the sidebar lists above the agents, in its order, by name.
     private var projectScreens: [(id: String, name: String)] {
-        [(backlogSidebarID, "Backlog"), (outcomesSidebarID, "Outcomes"), (memorySidebarID, "Memory"),
+        [(overviewSidebarID, "Overview"),
+         (backlogSidebarID, "Backlog"), (outcomesSidebarID, "Outcomes"), (memorySidebarID, "Memory"),
          (autopilotSidebarID, "Autopilot"), (routinesSidebarID, "Routines"), (portfolioSidebarID, "Portfolio")]
     }
 
@@ -1480,7 +1484,7 @@ struct MainWindow: View {
                     claudeMemory: session.claudeMemoryViewModel
                 )
                 .id("\(projID)-memory")
-            } else if [autopilotSidebarID, routinesSidebarID, portfolioSidebarID].contains(agentID) {
+            } else if [overviewSidebarID, autopilotSidebarID, routinesSidebarID, portfolioSidebarID].contains(agentID) {
                 automationPage(for: agentID, session: session)
             } else if let vm = session.chatViewModels[agentID] {
                 ChatView(
@@ -1505,10 +1509,46 @@ struct MainWindow: View {
     /// so none of them is a switch.
     @ViewBuilder
     private func automationPage(for agentID: String, session: ProjectSession) -> some View {
-        if agentID == autopilotSidebarID {
+        if agentID == overviewSidebarID {
+            overviewPage(session: session)
+        } else if agentID == autopilotSidebarID {
             autopilotPage(session: session)
         } else {
             scheduledPage(for: agentID, session: session)
+        }
+    }
+
+    /// The project's front page, read from what the other pages already hold.
+    private func overviewPage(session: ProjectSession) -> some View {
+        let project = session.project
+        let reading = session.overviewReading(
+            routines: routineRunner?.routines ?? [], runs: routineRunner?.runs ?? [],
+            running: backlogAutopilot(for: session).isExecutingRun,
+            next: { [routineRunner] in routineRunner?.next(for: $0) })
+        return ProjectOverviewView(
+            projectName: project.rootURL.lastPathComponent,
+            reading: reading,
+            waiting: waitingOnYou.rows.filter { $0.projectID == project.id },
+            center: NoticeCenter.shared,
+            board: TodoBoard.shared,
+            projectRoot: project.rootURL,
+            open: { destination in openFromOverview(destination, in: project) })
+            .id("\(project.id)-overview")
+    }
+
+    private func openFromOverview(_ destination: ProjectOverviewView.Destination, in project: KiteloopProject) {
+        if case .waiting(let row) = destination { return open(row.gate, in: project) }
+        sessions[project.id]?.selectedAgentID = overviewScreen(for: destination)
+    }
+
+    /// The sidebar selection a card of the Overview leads to.
+    private func overviewScreen(for destination: ProjectOverviewView.Destination) -> String? {
+        switch destination {
+        case .agent(let id): return id
+        case .routines: return routinesSidebarID
+        case .backlog: return backlogSidebarID
+        case .autopilot: return autopilotSidebarID
+        case .waiting: return nil
         }
     }
 
@@ -2116,17 +2156,14 @@ struct MainWindow: View {
     /// three gates in a row should not mean reopening it twice; each row leaves
     /// the list as its gate closes.
     private func openGate(_ row: WaitingOnYou.Row) {
-        // A held configuration change belongs to no tab: its card opens over
-        // whatever is in front.
-        if case .configChange(let requestID) = row.gate {
-            answeringConfigChange = requestID
-            return
-        }
-        // The rows were built from `openProjects` in this same pass, so the only
-        // way to miss here is a project closed between the draw and the click —
-        // in which case its rows are gone on the next redraw anyway.
-        guard let target = openProjects.first(where: { $0.id == row.projectID }) else { return }
-        open(row.gate, in: target)
+        WaitingGateRoute.take(
+            row,
+            change: { answeringConfigChange = $0 },
+            acknowledge: { _ = NoticeCenter.shared.acknowledge($0) },
+            // The rows were built from `openProjects` in this same pass, so the only
+            // way to miss here is a project closed between the draw and the click —
+            // in which case its rows are gone on the next redraw anyway.
+            open: { projectID in openProjects.first { $0.id == projectID }.map { open(row.gate, in: $0) } })
     }
 
     /// Switches to `project` and opens the place `gate` is dealt with — the
@@ -2136,10 +2173,6 @@ struct MainWindow: View {
             switchToProject(project)
         }
         switch gate {
-        case .approval:
-            sessions[project.id]?.selectedAgentID = autopilotSidebarID
-        case .question(let agentID):
-            sessions[project.id]?.selectedAgentID = agentID
         case .stale(let itemID):
             // Not the Autopilot panel and not a chat: a flag is nothing to
             // approve or answer, only to look at — so this goes straight to
@@ -2147,6 +2180,20 @@ struct MainWindow: View {
             pendingItemPages[project.id] = itemID
         case .configChange(let requestID):
             answeringConfigChange = requestID
+        default:
+            if let screen = screen(for: gate) { sessions[project.id]?.selectedAgentID = screen }
+        }
+    }
+
+    /// The sidebar row a gate is dealt with on: Autopilot for an approval,
+    /// the agent's chat for its question, the Overview for an alarm and a
+    /// to-do. Nil for a gate that has no row of the sidebar.
+    private func screen(for gate: WaitingOnYou.Row.Gate) -> String? {
+        switch gate {
+        case .approval: autopilotSidebarID
+        case .question(let agentID): agentID
+        case .alarm, .todo: overviewSidebarID
+        case .stale, .configChange: nil
         }
     }
 

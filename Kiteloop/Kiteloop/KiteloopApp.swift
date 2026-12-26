@@ -269,7 +269,9 @@ struct KiteloopApp: App {
                                         globalMCPServers: globalConfigStore.config.mcpServers ?? [:],
                                         operatorToolsNote: OperatorToolsKnowledge.note,
                                         readOnlyToolsNote: OperatorToolsKnowledge.readOnlyNote,
-                                        readOnlyControlToken: { AgentReadToken(store: Self.scopedControlTokens).current() })
+                                        withoutAccessNote: OperatorToolsKnowledge.withoutAccessNote,
+                                        readOnlyControlToken: { AgentReadToken(store: Self.scopedControlTokens).current() },
+                                        cliHelp: { (try? SubprocessOutput.run(executable: $0, arguments: ["--help"]))?.trimmedOutput ?? "" })
         if Self.shouldRecordSessions(environment: ProcessInfo.processInfo.environment) {
             let dir = Self.globalDir.appending(path: "recordings")
             return RecordingAgentRuntime(wrapped: real, outputDirectory: dir)
@@ -305,7 +307,17 @@ struct KiteloopApp: App {
         runner.charge = { cost, folder, attribution in
             ledger.charge(costUSD: cost, project: folder.path(percentEncoded: false), attribution: attribution)
         }
+        runner.tell = { notice in
+            await NoticeCenter.shared.raise(notice.notice(at: Date()), keepFor: notice.keepFor).told
+        }
+        NoticeCenter.shared.resume()
+        WakeHold.shared.choice = configStore.config.keepAwake ?? .never
+        runner.routinesChanged = { WakeHold.shared.armedRoutines = $0.contains(where: \.armed) }
         runner.digestTime = { configStore.config.routineDigestAt }
+        TodoNagger.shared.projects = { [controlRegistry] in
+            controlRegistry.openProjects.map { ($0.session.project.rootURL.lastPathComponent, $0.session.project.rootURL) }
+        }
+        runner.morning = { now, schedule in TodoNagger.shared.look(now: now, schedule: schedule) }
         runner.deliverDigest = { title, body in
             // A banner whether or not the app is in front, as a notice the
             // person set up is, and the phone's "finished" push.
@@ -357,8 +369,10 @@ struct KiteloopApp: App {
                 }
                 HealthMonitor.shared.start(
                     subprocessCountProvider: { ClaudeCodeCLIRuntime.globalActiveProcessCount },
+                    agentRootPIDs: { ClaudeCodeCLIRuntime.globalActiveProcessIDs },
                     orchestratorProvider: { activeOrchestratorTracker.orchestrator }
                 )
+                SystemDiagnostics.shared.start()
                 let configStore = globalConfigStore
                 PushRelay.shared.configure(devices: PushDeviceStore(url: PushDeviceStore.defaultURL),
                                            key: { configStore.config.pushKey })

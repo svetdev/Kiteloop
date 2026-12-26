@@ -43,6 +43,11 @@ package protocol AgentRuntime: Sendable {
     func sendMCPToolResult(requestID: String, result: String, to session: AgentSession)
     func interrupt(session: AgentSession)
     func stop(session: AgentSession)
+    /// Whether a session saved as `sessionID` is still there to resume.
+    ///
+    /// Defaulted below to yes: a runtime that keeps no sessions of its own has
+    /// none to have lost.
+    func hasSession(_ sessionID: String) async -> Bool
     /// The turns `session` starts on its own, each as a stream of its own from
     /// its opening line through its `result` — a turn no `send` asked for, as
     /// the CLI starts when a background shell or subagent it launched
@@ -59,6 +64,13 @@ package protocol AgentRuntime: Sendable {
     /// Defaulted below to a stream that ends at once: a runtime that never
     /// asks has nothing to say.
     func permissionPrompts(of session: AgentSession) -> AsyncStream<PermissionPrompt.Line>
+    /// The reply `session` predicts a person will send next, one after each
+    /// turn that has one (`PromptSuggestion`). The stream ends with the
+    /// session. One listener at a time: a later call takes over.
+    ///
+    /// Defaulted below to a stream that ends at once: a runtime that predicts
+    /// nothing has nothing to say.
+    func promptSuggestions(of session: AgentSession) -> AsyncStream<String>
     /// Writes one line of the host's side of the control channel to `session`
     /// — an answer to a prompt, a change of mode, a task to stop
     /// (`PermissionPrompt`). Defaulted below to nothing.
@@ -78,7 +90,13 @@ extension AgentRuntime {
         AsyncStream { $0.finish() }
     }
 
+    package func promptSuggestions(of session: AgentSession) -> AsyncStream<String> {
+        AsyncStream { $0.finish() }
+    }
+
     package func sendControl(_ line: String, to session: AgentSession) {}
+
+    package func hasSession(_ sessionID: String) async -> Bool { true }
 
     package func startSession(agent: Agent, cwd: URL) async throws -> AgentSession {
         try await startSession(agent: agent, cwd: cwd, strategy: .fresh)

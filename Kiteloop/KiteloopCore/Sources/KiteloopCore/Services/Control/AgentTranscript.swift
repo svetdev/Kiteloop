@@ -9,13 +9,18 @@ package enum AgentTranscript {
 
     /// A chat message flattened to what a phone renders: sender, kind, text.
     /// Tool traffic collapses to the tool's name and one line of what it was
-    /// pointed at (`ToolCallSummary`) — the phone reads the conversation, not
-    /// the machinery, but "Bash" ten times over says nothing.
-    package static func message(_ msg: Message) -> [String: Any]? {
+    /// pointed at (`ToolCallSummary`), in a person's words — the phone reads the
+    /// conversation, not the machinery.
+    ///
+    /// A message records the agent that sent it by id; `agentName` turns that
+    /// into the name a person gave it, so a reply is headed `House` and not
+    /// the agent's UUID.
+    package static func message(_ msg: Message, agentName: (String) -> String = { $0 }) -> [String: Any]? {
         guard let (kind, text) = kindAndText(msg.content), !text.isEmpty else { return nil }
-        var flat: [String: Any] = ["id": msg.id.uuidString, "sender": senderName(msg.sender), "kind": kind,
+        var flat: [String: Any] = ["id": msg.id.uuidString, "sender": senderName(msg.sender, agentName), "kind": kind,
                                    "text": text, "at": ISO8601DateFormatter().string(from: msg.timestamp)]
         if let (key, state) = answerState(msg.content) { flat[key] = state }
+        if let routine = msg.routine { flat["routine"] = routine }
         if case .toolCall(let call) = msg.content, let path = ToolCallSummary.filePath(name: call.name, input: call.input) {
             flat["path"] = path
         }
@@ -70,10 +75,10 @@ package enum AgentTranscript {
         return state
     }
 
-    private static func senderName(_ sender: Message.Sender) -> String {
+    private static func senderName(_ sender: Message.Sender, _ agentName: (String) -> String) -> String {
         switch sender {
         case .human: return "you"
-        case .agent(let name): return name
+        case .agent(let id): return agentName(id)
         case .system: return "system"
         }
     }
@@ -115,8 +120,9 @@ package enum AgentTranscript {
 
     /// The flattened tail a transcript read answers: the newest `limit`
     /// messages that flatten to anything, oldest first.
-    package static func tail(of messages: [Message], limit: Int) -> [[String: Any]] {
-        Array(messages.compactMap(message).suffix(max(0, limit)))
+    package static func tail(of messages: [Message], limit: Int,
+                             agentName: (String) -> String = { $0 }) -> [[String: Any]] {
+        Array(messages.compactMap { message($0, agentName: agentName) }.suffix(max(0, limit)))
     }
 
     /// What one event stream has already sent, so each change goes out once.
@@ -127,13 +133,15 @@ package enum AgentTranscript {
     /// phone cannot see (a tool's result filling in) sends nothing.
     package struct Tracker {
         private var sent: [UUID: String] = [:]
+        private let agentName: (String) -> String
 
         /// `after` is the last message the client already holds. Nil means the
         /// client starts from now: everything present counts as sent. An id
         /// the chat does not hold — a message the window has scrolled past, or
         /// one from another chat — sends the whole window again, so a client
         /// that reconnects late replaces rather than misses.
-        package init(messages: [Message], after: UUID?) {
+        package init(messages: [Message], after: UUID?, agentName: @escaping (String) -> String = { $0 }) {
+            self.agentName = agentName
             let alreadySent: ArraySlice<Message>
             if let after {
                 guard let index = messages.firstIndex(where: { $0.id == after }) else { return }
@@ -141,7 +149,7 @@ package enum AgentTranscript {
             } else {
                 alreadySent = messages[...]
             }
-            for msg in alreadySent { sent[msg.id] = Self.signature(msg) }
+            for msg in alreadySent { sent[msg.id] = signature(msg) }
         }
 
         /// The messages in `messages` that are new or changed since the last
@@ -149,16 +157,16 @@ package enum AgentTranscript {
         package mutating func changes(in messages: [Message]) -> [[String: Any]] {
             var changed: [[String: Any]] = []
             for msg in messages {
-                let signature = Self.signature(msg)
+                let signature = signature(msg)
                 guard sent[msg.id] != signature else { continue }
                 sent[msg.id] = signature
-                if let flat = AgentTranscript.message(msg) { changed.append(flat) }
+                if let flat = AgentTranscript.message(msg, agentName: agentName) { changed.append(flat) }
             }
             return changed
         }
 
-        private static func signature(_ msg: Message) -> String {
-            guard let flat = AgentTranscript.message(msg),
+        private func signature(_ msg: Message) -> String {
+            guard let flat = AgentTranscript.message(msg, agentName: agentName),
                   let data = try? JSONSerialization.data(withJSONObject: flat, options: [.sortedKeys]) else { return "" }
             return String(decoding: data, as: UTF8.self)
         }

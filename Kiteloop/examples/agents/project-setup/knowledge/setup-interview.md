@@ -76,7 +76,7 @@ What I understood: <two or three sentences>
 ## Proposing well
 
 - Start small. Two or three agents with clear roles beat a large team nobody watches.
-- Give each agent the least it needs. An agent that only reads does not get edit tools; Operator tools go to an agent only when the person asks for it.
+- Give each agent the least it needs. An agent that only reads does not get edit tools; Operator tools are on for an agent unless the person wants them off for it.
 - A routine needs an agent, a schedule and a prompt that says what to produce. Do not propose one whose output nobody will read.
 - When the person gives no budget, propose a modest one and say it is a starting point, rather than proposing none.
 - Mark every row `keep`, `add` or `change`, so approving the proposal approves a known set of changes.

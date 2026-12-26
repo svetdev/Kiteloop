@@ -117,6 +117,26 @@ final class KiteloopControlServerHealthTests: XCTestCase {
         XCTAssertEqual(body["hitchCount"] as? Int, 0)
         XCTAssertEqual(body["processMemoryMB"] as? Double, 312.5)
         XCTAssertEqual(body["activeSubprocessCount"] as? Int, 3)
+        XCTAssertTrue(body["agentProcesses"] is NSNull, "no agent process is null, not zeros")
+        XCTAssertTrue(body["lastHitch"] is NSNull)
+    }
+
+    /// What the agents cost and why the app last stalled — the two questions
+    /// the counts beside them could not answer.
+    func testReportsAgentProcessesAndTheNewestHitchWithItsCause() {
+        let processes = KiteloopControlServer.agentProcessesJSON(
+            HealthMonitor.AgentProcesses(count: 7, memoryMB: 993.5, cores: 0.5)) as? [String: Any]
+        XCTAssertEqual(processes?["count"] as? Int, 7)
+        XCTAssertEqual(processes?["memoryMB"] as? Double, 993.5)
+        XCTAssertEqual(processes?["cores"] as? Double, 0.5)
+
+        let hitch = HealthMonitor.Hitch(
+            id: 1, timestamp: Date(timeIntervalSince1970: 1_797_817_516), durationMs: 744,
+            work: [.init(label: "markdown render", milliseconds: 520, count: 3)])
+        let json = KiteloopControlServer.hitchJSON(hitch) as? [String: Any]
+        XCTAssertEqual(json?["at"] as? String, "2026-12-21T01:45:16Z")
+        XCTAssertEqual(json?["durationMs"] as? Double, 744)
+        XCTAssertEqual(json?["cause"] as? String, "markdown render 520ms ×3; 224ms elsewhere")
     }
 
     /// `null`, not `0` — a reading nobody could take must not look like a
