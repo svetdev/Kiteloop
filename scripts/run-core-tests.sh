@@ -15,7 +15,8 @@
 # app-hosted one. Read it off this output, or run it yourself:
 #
 #   ./scripts/run-core-tests.sh
-#   cd Kiteloop/KiteloopCore && swift test
+#   CORE_TEST_SERIAL=1 ./scripts/run-core-tests.sh   # one case at a time
+#   cd Kiteloop/KiteloopCore && swift test --parallel
 #
 # The run logs into a scratch directory of its own. KiteloopFileLogger.shared is
 # built pointing at ~/.kiteloop, and a test process opens no project, so every
@@ -29,8 +30,8 @@
 # script clean up after the run it started.
 #
 # Runs under a wall-clock ceiling, CORE_TEST_TIMEOUT_SECONDS (default 600s —
-# the package's own tests run in seconds today, so that is headroom, not a
-# limit; override it in seconds to drive it faster under test). This is the
+# the package's own tests run in under a minute in parallel, so that is
+# headroom, not a limit; override it in seconds to drive it faster under test). This is the
 # one PREFLIGHT entry of scripts/run-unit-suite.sh with no ceiling of its own,
 # so a hang here held the whole suite before any build started, silently.
 #
@@ -70,8 +71,22 @@ export KITELOOP_LOG_BASE_DIRECTORY="$log_base"
 # actually run the cases, rather than signalling swift test alone and leaving
 # xctest reparented and still running. `set +m` turns job control back off
 # immediately after, so the watchdog sleep below is an ordinary child.
+#
+# --parallel: the cases are spread over one worker per core, each in an xctest
+# process of its own, which took the package from some four minutes to under
+# one — most of a serial run was one case at a time waiting on a subprocess or
+# a timer. A parallel run prints only `[n/N] Testing Suite/case` per case;
+# --verbose puts each case's own XCTest lines back beside it, so the skipped
+# and failed readers below read what they read from a serial run.
+# CORE_TEST_SERIAL=1 runs one case at a time, as before — the way to name a
+# case that hangs, which a parallel run cannot (see the ceiling below).
+if [ -n "${CORE_TEST_SERIAL:-}" ]; then
+  swift_test=(swift test --enable-code-coverage)
+else
+  swift_test=(swift test --parallel --verbose --enable-code-coverage)
+fi
 set -m
-swift test --enable-code-coverage >"$log" 2>&1 &
+"${swift_test[@]}" >"$log" 2>&1 &
 build_pid=$!
 set +m
 
@@ -134,7 +149,13 @@ if [ "$timed_out" -eq 1 ]; then
       { open[name] = 0 }
       END { for (i = 1; i <= n; i++) if (open[order[i]]) print order[i] }
     ' | awk '{ printf "%s%s", sep, $0; sep = ", " }')
-  if [ -z "$hung" ]; then
+  # A parallel run prints a case's lines only once it has finished, in an
+  # order of its own, so a case left open is in none of them: all that can be
+  # said is how far the run had reported, and how to have the case named.
+  progress=$(printf '%s\n' "$output" | sed -n -E 's/^\[([0-9]+)\/([0-9]+)\] Testing .*/\1 of \2/p' | tail -n 1)
+  if [ -n "$progress" ] && [ -z "$hung" ]; then
+    echo "FAIL: swift test ran past its ${CORE_TEST_TIMEOUT_SECONDS}s time limit — ended (exited $status) in Kiteloop/KiteloopCore — $progress tests had reported; CORE_TEST_SERIAL=1 names the one it hung on"
+  elif [ -z "$hung" ]; then
     echo "FAIL: swift test ran past its ${CORE_TEST_TIMEOUT_SECONDS}s time limit — ended (exited $status) in Kiteloop/KiteloopCore — no test had started"
   else
     echo "FAIL: swift test ran past its ${CORE_TEST_TIMEOUT_SECONDS}s time limit — ended (exited $status) in Kiteloop/KiteloopCore — hung on $hung"
@@ -145,7 +166,16 @@ if [ "$timed_out" -eq 1 ]; then
   # named FAIL does not get to leave with 0.
   [ "$status" -eq 0 ] && status=1
 elif [ "$status" -eq 0 ]; then
-  xctest_tally=$(printf '%s\n' "$output" | grep -E 'Executed [0-9]+ tests?' | tail -n 1 | sed 's/^[[:space:]]*//')
+  # A parallel run closes each case with an `Executed 1 test` of its own and
+  # prints no total, so its XCTest count is the N of its last `[N/N] Testing`
+  # line — every case reported, which exit 0 says they all did.
+  parallel_count=$(printf '%s\n' "$output" | sed -n -E 's/^\[([0-9]+)\/([0-9]+)\] Testing .*/\1 \2/p' | tail -n 1 |
+    awk '$1 == $2 { print $2 }')
+  if [ -n "$parallel_count" ]; then
+    xctest_tally="Executed $parallel_count tests"
+  else
+    xctest_tally=$(printf '%s\n' "$output" | grep -E 'Executed [0-9]+ tests?' | tail -n 1 | sed 's/^[[:space:]]*//')
+  fi
   swift_testing_tally=$(printf '%s\n' "$output" | grep -E 'Test run with [0-9]+ test' | tail -n 1 | sed 's/^[[:space:]]*//')
   if [ -z "$xctest_tally" ] && [ -z "$swift_testing_tally" ]; then
     echo "FAIL: swift test exited 0 but printed no test tally in Kiteloop/KiteloopCore"

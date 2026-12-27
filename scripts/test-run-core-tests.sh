@@ -63,7 +63,8 @@ run() { STUB_CALLS=$tmp/calls STUB_STATUS=$1 STUB_OUTPUT=$2 PATH="$tmp/bin:$PATH
 : >"$tmp/calls"
 out=$(run 0 $'Test Suite \'All tests\' passed\n\t Executed 9 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds'); status=$?
 check 'a green swift test — exit 0' 0 "$status"
-check 'swift was asked to test, with coverage for the CRAP gate' 'test --enable-code-coverage' "$(sed -n 1p "$tmp/calls")"
+check 'swift was asked to test in parallel, each case with its own lines, with coverage for the CRAP gate' \
+  'test --parallel --verbose --enable-code-coverage' "$(sed -n 1p "$tmp/calls")"
 check 'from inside the package' "$fixture/Kiteloop/KiteloopCore" "$(sed -n 2p "$tmp/calls")"
 check_contains 'the success line carries the total' 'OK: KiteloopCore — 9 tests total' "$out"
 check_contains 'and the XCTest breakdown' '9 XCTest' "$out"
@@ -89,6 +90,22 @@ check 'both frameworks — exit 0' 0 "$status"
 check_contains 'the total is the sum of both' 'OK: KiteloopCore — 29 tests total' "$out"
 check_contains 'the XCTest count is named' '9 XCTest' "$out"
 check_contains 'the swift-testing count is named' '20 swift-testing' "$out"
+
+# A parallel run: one `[n/N] Testing` line per case, each case closing with an
+# `Executed 1 test` of its own and no total anywhere.
+out=$(run 0 $'[1/3] Testing KiteloopCoreTests.A/testOne\n\t Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.002) seconds\n[2/3] Testing KiteloopCoreTests.A/testTwo\nTest Case \'-[KiteloopCoreTests.A testTwo]\' skipped (0.001 seconds).\n\t Executed 1 test, with 1 test skipped and 0 failures (0 unexpected) in 0.001 (0.002) seconds\n[3/3] Testing KiteloopCoreTests.B/testThree\n\t Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.002) seconds\nTest run with 20 tests in 2 suites passed after 0.005 seconds.'); status=$?
+check 'a green parallel run — exit 0' 0 "$status"
+check 'its XCTest count is the N every case reported against, not the 1 of the last case alone' \
+  'OK: KiteloopCore — 23 tests total (3 XCTest, 20 swift-testing, 1 skipped)' "$out"
+
+out=$(run 0 $'[1/3] Testing KiteloopCoreTests.A/testOne\n\t Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.002) seconds'); status=$?
+check_contains 'a parallel run whose last line is not N of N is not counted as N' '1 XCTest' "$out"
+
+: >"$tmp/calls"
+out=$(STUB_CALLS=$tmp/calls STUB_STATUS=0 STUB_OUTPUT=$'\t Executed 9 tests, with 0 failures' CORE_TEST_SERIAL=1 \
+  PATH="$tmp/bin:$PATH" "$fixture/scripts/run-core-tests.sh" 2>&1); status=$?
+check 'CORE_TEST_SERIAL=1 — one case at a time, as before' 'test --enable-code-coverage' "$(sed -n 1p "$tmp/calls")"
+check_contains 'and its total is read off the serial summary' 'OK: KiteloopCore — 9 tests total (9 XCTest)' "$out"
 
 out=$(run 1 $'Test Case \'-[KiteloopCoreTests.LineBufferTests testSplitsCompleteLines]\' failed (0.001 seconds).\n\t Executed 9 tests, with 1 failure'); status=$?
 check 'a red swift test — its own status, not a constant' 1 "$status"
@@ -151,6 +168,16 @@ check 'a case left open at the ceiling — a non-zero status' 'yes' "$([ "$statu
 check_contains 'the closing line names the case still open when the ceiling fired' \
   'KiteloopCoreTests.HookEngineTests.testTimeout' "$out"
 check_not_contains 'no OK line for a run ended at the ceiling' 'OK: KiteloopCore' "$out"
+
+: >"$tmp/calls"
+pidfile=$tmp/stub-parallel.pid
+out=$(STUB_CALLS=$tmp/calls STUB_SLEEP=30 STUB_PID_FILE="$pidfile" CORE_TEST_TIMEOUT_SECONDS=1 \
+  STUB_PRE_SLEEP_OUTPUT=$'[1/9] Testing KiteloopCoreTests.A/testOne\nTest Case \'-[KiteloopCoreTests.A testOne]\' started.\nTest Case \'-[KiteloopCoreTests.A testOne]\' passed (0.001 seconds).\n[2/9] Testing KiteloopCoreTests.A/testTwo' \
+  PATH="$tmp/bin:$PATH" "$fixture/scripts/run-core-tests.sh" 2>&1); status=$?
+check 'a parallel run ended at the ceiling — a non-zero status' 'yes' "$([ "$status" -ne 0 ] && echo yes || echo "no ($status)")"
+check_contains 'the closing line says how far it had reported, and how to have the case named' \
+  '2 of 9 tests had reported; CORE_TEST_SERIAL=1 names the one it hung on' "$out"
+check_not_contains 'and does not say no test had started' 'no test had started' "$out"
 
 rm "$fixture/Kiteloop/KiteloopCore/Package.swift"
 out=$(run 0 ''); status=$?

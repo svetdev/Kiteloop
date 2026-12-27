@@ -818,7 +818,9 @@ autopilot item's `verify:` can run real tests rather than only a build. The
 suite runs those tests too, as preflight step fourteen (`scripts/run-core-tests.sh`,
 asserted by `scripts/test-run-core-tests.sh` with a stub `swift`): a red package
 stops the run with swift's own status before any build, like every other
-preflight. The row the suite appends records the app-hosted suite's tally in
+preflight. The script runs the cases in parallel, one worker per core
+(`swift test --parallel --verbose`); `CORE_TEST_SERIAL=1` runs them one at a
+time, which is how a case that hangs is named. The row the suite appends records the app-hosted suite's tally in
 one cell — xcodebuild builds a package test target only from a scheme Xcode
 itself wrote, and a hand-written testable for one is ignored, so that cell
 never counts the package — and the package's own tally in the row's last
