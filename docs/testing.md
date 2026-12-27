@@ -82,7 +82,32 @@ scripts/test-check-target-membership.py
 scripts/test-run-unit-suite.sh
 scripts/test-kiteloop-verify.py
 scripts/test-export-coverage-lcov.py
-quality/tests/run.sh
+quality/tests/test-attach.py
+quality/tests/test-check-changed-coverage.py
+quality/tests/test-check-complexity.py
+quality/tests/test-check-conventions.py
+quality/tests/test-check-crap.py
+quality/tests/test-check-dead-symbols.py
+quality/tests/test-check-doc-citations.py
+quality/tests/test-check-doc-size.py
+quality/tests/test-check-duplication.py
+quality/tests/test-check-escapes.py
+quality/tests/test-check-guard-suites.py
+quality/tests/test-check-inventory.py
+quality/tests/test-check-layering.py
+quality/tests/test-check-manifests.py
+quality/tests/test-check-public-api.py
+quality/tests/test-check-reachability.py
+quality/tests/test-check-sarif.py
+quality/tests/test-check-test-hygiene.py
+quality/tests/test-conformance.py
+quality/tests/test-gate.py
+quality/tests/test-layering-imports.py
+quality/tests/test-mutate.py
+quality/tests/test-quality-config.py
+quality/tests/test-ratchet.py
+quality/tests/test-references-astgrep.py
+quality/tests/test-report-hotspots.py
 quality/bin/gate.py --skip-missing-tools
 scripts/core-package/test-core-check.py
 scripts/core-package/test-core-inits.py
@@ -312,7 +337,16 @@ writes in a temporary directory, starts no build and reads no process list;
 `test-mutate.py`'s few seconds of `swift test` run against a fixture package,
 not this one. What each asserts is its own docstring's to say — they are
 cleat's, refreshed with the template — and `quality/tests/run.sh` runs the
-whole set in one command outside the suite.
+whole set in one command outside the suite. It is not a preflight entry: it
+also runs every suite under `scripts/`, which are entries already, so with it
+listed each of those ran twice.
+
+A check that passed is not run again while what it reads is unchanged. For
+most that is the whole tree. A suite that asserts the tooling over a throwaway
+tree of its own reads only `scripts/`, `quality/` and what configures them —
+`PREFLIGHT_TOOLING_ONLY` in the script lists the ones shown to, each by passing
+in a copy of the checkout that held nothing else — so an edit to the app or
+the docs leaves its pass standing and an edit to the tooling does not.
 
 Then `quality/bin/gate.py --skip-missing-tools`, cleat's runner: every gate
 `quality.json` configures, in one process, exiting non-zero naming what
@@ -660,7 +694,7 @@ written — `quality/tests/test-check-complexity.py`,
 `quality/tests/test-report-hotspots.py`, and the seven `test-*.py` under
 `scripts/core-package/` — seeded into `"exempt"` in `quality.json` naming the
 two backlog items that tracked wiring each group in. All are wired into
-`PREFLIGHT` now (the `quality/tests` pair through `quality/tests/run.sh`, six
+`PREFLIGHT` now (the `quality/tests` pair by name, six
 of the seven under `scripts/core-package/` by name) and `"exempt"` is empty;
 the seventh, `scripts/core-package/test-move.py`, is the tool that `git mv`s
 an app-hosted test into the package rather than a test, and stands in

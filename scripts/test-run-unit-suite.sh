@@ -3391,7 +3391,32 @@ scripts/test-check-target-membership.py
 scripts/test-run-unit-suite.sh
 scripts/test-kiteloop-verify.py
 scripts/test-export-coverage-lcov.py
-quality/tests/run.sh
+quality/tests/test-attach.py
+quality/tests/test-check-changed-coverage.py
+quality/tests/test-check-complexity.py
+quality/tests/test-check-conventions.py
+quality/tests/test-check-crap.py
+quality/tests/test-check-dead-symbols.py
+quality/tests/test-check-doc-citations.py
+quality/tests/test-check-doc-size.py
+quality/tests/test-check-duplication.py
+quality/tests/test-check-escapes.py
+quality/tests/test-check-guard-suites.py
+quality/tests/test-check-inventory.py
+quality/tests/test-check-layering.py
+quality/tests/test-check-manifests.py
+quality/tests/test-check-public-api.py
+quality/tests/test-check-reachability.py
+quality/tests/test-check-sarif.py
+quality/tests/test-check-test-hygiene.py
+quality/tests/test-conformance.py
+quality/tests/test-gate.py
+quality/tests/test-layering-imports.py
+quality/tests/test-mutate.py
+quality/tests/test-quality-config.py
+quality/tests/test-ratchet.py
+quality/tests/test-references-astgrep.py
+quality/tests/test-report-hotspots.py
 quality/bin/gate.py
 scripts/core-package/test-core-check.py
 scripts/core-package/test-core-inits.py
@@ -3909,7 +3934,9 @@ check_contains '--dry-run names the power assertion beside that ceiling' \
 # PREFLIGHT can drop unnoticed: each ran nowhere a suite run could see it until
 # they were added here, so their continued presence in the listing is asserted
 # directly rather than left to whoever next reads the array by eye.
-check_contains "--dry-run lists cleat's suites through their runner" \
+check_contains "--dry-run lists cleat's suites, each by name" \
+  'quality/tests/test-gate.py' "$guard_out"
+check_not_contains "and not their runner, which would run the scripts' own suites a second time" \
   'quality/tests/run.sh' "$guard_out"
 check_contains '--dry-run lists the control-forwarder installer guard' \
   'scripts/test-install-control-forwarder.sh' "$guard_out"
@@ -4105,13 +4132,53 @@ xcodebuild
 $guard_all_postflight" "$guard_calls"
 
 # Any file that was not part of the tree the checks passed on makes it another
-# tree, tracked or not.
+# tree, tracked or not — for the checks that read the whole tree. A suite that
+# reads only the tooling passed on the tooling, and a file elsewhere leaves
+# that as it was.
+guard_whole_tree_preflight=$(for guard_entry in "${PREFLIGHT[@]}"; do
+  [ -z "$(preflight_reads "$guard_entry")" ] && { preflight_name "$guard_entry"; printf '\n'; }
+done)
+check 'some checks read the whole tree and some only the tooling' 'yes' \
+  "$([ -n "$guard_whole_tree_preflight" ] && [ "$guard_whole_tree_preflight" != "$guard_all_preflight" ] && echo yes || echo no)"
+check 'the runner of every gate and the core package tests read the whole tree' \
+  'quality/bin/gate.py scripts/run-core-tests.sh' \
+  "$(printf '%s\n' "$guard_whole_tree_preflight" | grep -E '^(quality/bin/gate.py|scripts/run-core-tests.sh)$' | tr '\n' ' ' | sed 's/ $//')"
 printf 'a row\n' >"$guard_repo/$RECORD_RELPATH.kept"
 run_guard 1 ''
 rm -f "$guard_repo/$RECORD_RELPATH.kept"
-check 'an untracked file that was not there before is a different tree — everything runs' \
+check 'an untracked file outside the tooling is a different tree to the checks that read all of it — those run, the suites of the tooling do not' \
+  "pgrep
+$guard_whole_tree_preflight
+xcodebuild
+$guard_all_postflight" "$guard_calls"
+check_contains 'and a suite left out says why' \
+  'scripts/test-run-core-tests.sh — passed on what it reads already, and none of that has changed, not run again.' "$guard_out"
+
+mkdir -p "$guard_repo/scripts"
+printf 'a tool\n' >"$guard_repo/scripts/a-new-tool.sh"
+run_guard 1 ''
+rm -f "$guard_repo/scripts/a-new-tool.sh"
+check 'an untracked file under scripts/ is different tooling — everything runs' \
   "pgrep
 $guard_all_preflight
+xcodebuild
+$guard_all_postflight" "$guard_calls"
+run_guard 1 ''
+check 'and with it gone again the tooling is what no suite has passed on since — everything runs once more' \
+  "pgrep
+$guard_all_preflight
+xcodebuild
+$guard_all_postflight" "$guard_calls"
+
+# A commit is a different tree, and not different tooling when it touched none.
+printf 'an app file\n' >"$guard_repo/Kiteloop/committed.swift"
+git -C "$guard_repo" add -A >/dev/null 2>&1
+git -C "$guard_repo" -c user.name=suite -c user.email=suite@example.invalid \
+  commit -q -m 'an app change' >/dev/null 2>&1
+run_guard 1 ''
+check 'a commit that touched no tooling runs the checks that read the whole tree, and no suite of the tooling' \
+  "pgrep
+$guard_whole_tree_preflight
 xcodebuild
 $guard_all_postflight" "$guard_calls"
 
@@ -4135,8 +4202,8 @@ $guard_all_postflight" "$guard_calls"
 # passes is what the suite proper then has no need to repeat.
 printf 'changed\n' >"$guard_repo/Kiteloop/changed.swift"
 run_guard 0 '' --preflight
-check '--preflight runs the preflight alone, with Kiteloop up, and reads no process list' \
-  "$guard_all_preflight" "$guard_calls"
+check '--preflight runs the preflight alone — the checks an app file can change — with Kiteloop up, and reads no process list' \
+  "$guard_whole_tree_preflight" "$guard_calls"
 check 'and exits 0' 0 "$guard_exit"
 check 'and records nothing: no suite ran' 'absent' "$(guard_record_state)"
 run_guard 1 ''

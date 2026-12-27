@@ -47,13 +47,32 @@
 # both left out, and a missing input refused naming what to pass. No xcrun,
 # no build.
 #
-# Then quality/tests/run.sh — cleat's own suites, every one of them, ahead of
-# the gate it asserts, for the reason the tally reader is asserted ahead of the
-# run that uses it: a gate that has stopped judging what it claims to judge
-# should stop the run rather than report OK from inside it. run.sh runs every
-# suite beside it, so a suite cleat adds is run here without an edit to this
-# array (the guard-suites gate reads a run.sh entry as every suite in its
-# directory).
+# Then cleat's own suites under quality/tests/, each an entry of its own so
+# each is noted, and skipped, on its own: quality/tests/test-attach.py,
+# quality/tests/test-check-changed-coverage.py,
+# quality/tests/test-check-complexity.py,
+# quality/tests/test-check-conventions.py, quality/tests/test-check-crap.py,
+# quality/tests/test-check-dead-symbols.py,
+# quality/tests/test-check-doc-citations.py,
+# quality/tests/test-check-doc-size.py,
+# quality/tests/test-check-duplication.py,
+# quality/tests/test-check-escapes.py,
+# quality/tests/test-check-guard-suites.py,
+# quality/tests/test-check-inventory.py, quality/tests/test-check-layering.py,
+# quality/tests/test-check-manifests.py,
+# quality/tests/test-check-public-api.py,
+# quality/tests/test-check-reachability.py, quality/tests/test-check-sarif.py,
+# quality/tests/test-check-test-hygiene.py, quality/tests/test-conformance.py,
+# quality/tests/test-gate.py, quality/tests/test-layering-imports.py,
+# quality/tests/test-mutate.py, quality/tests/test-quality-config.py,
+# quality/tests/test-ratchet.py, quality/tests/test-references-astgrep.py,
+# quality/tests/test-report-hotspots.py. They run ahead of the gate they
+# assert, for the reason the tally reader is asserted ahead of the run that
+# uses it: a gate that has stopped judging what it claims to judge should stop
+# the run rather than report OK from inside it. quality/tests/run.sh, cleat's
+# runner for all of them, is not an entry: it also runs every suite under
+# scripts/, which are entries here already, so each of those ran twice. A
+# suite cleat adds is caught by the guard-suites gate until it is listed.
 # One suite per gate, and one each for the shared loader, the ratchet engine,
 # the runner, attach and the per-language conformance fixtures. Each drives its
 # check over a throwaway tree it writes in a temporary directory; none reads the
@@ -280,8 +299,12 @@
 # both are written by a run. So a second run after a red test costs the build
 # and the tests, not the preflight a second time; and --preflight, run while
 # Kiteloop is still up, leaves the suite proper only the part that needs the
-# app closed. Any change to any file runs every check again. --fresh runs
-# them all regardless.
+# app closed. Any change to any file runs every check that reads the whole
+# tree again. A suite that asserts the tooling over a throwaway tree of its
+# own reads only the tooling (PREFLIGHT_TOOLING_PATHS), so it is noted beside
+# that part of the tree and an edit to the app or the docs does not run it
+# again; an edit under scripts/ or quality/ does. --fresh runs them all
+# regardless.
 #
 # xcodebuild also has a ceiling, SUITE_TIMEOUT_SECONDS: a run that outlives it
 # is ended by this script rather than left to sit. A wedged build reads exactly
@@ -457,7 +480,32 @@ PREFLIGHT=(
   "scripts/test-run-unit-suite.sh"
   "scripts/test-kiteloop-verify.py"
   "scripts/test-export-coverage-lcov.py"
-  "quality/tests/run.sh"
+  "quality/tests/test-attach.py"
+  "quality/tests/test-check-changed-coverage.py"
+  "quality/tests/test-check-complexity.py"
+  "quality/tests/test-check-conventions.py"
+  "quality/tests/test-check-crap.py"
+  "quality/tests/test-check-dead-symbols.py"
+  "quality/tests/test-check-doc-citations.py"
+  "quality/tests/test-check-doc-size.py"
+  "quality/tests/test-check-duplication.py"
+  "quality/tests/test-check-escapes.py"
+  "quality/tests/test-check-guard-suites.py"
+  "quality/tests/test-check-inventory.py"
+  "quality/tests/test-check-layering.py"
+  "quality/tests/test-check-manifests.py"
+  "quality/tests/test-check-public-api.py"
+  "quality/tests/test-check-reachability.py"
+  "quality/tests/test-check-sarif.py"
+  "quality/tests/test-check-test-hygiene.py"
+  "quality/tests/test-conformance.py"
+  "quality/tests/test-gate.py"
+  "quality/tests/test-layering-imports.py"
+  "quality/tests/test-mutate.py"
+  "quality/tests/test-quality-config.py"
+  "quality/tests/test-ratchet.py"
+  "quality/tests/test-references-astgrep.py"
+  "quality/tests/test-report-hotspots.py"
   "quality/bin/gate.py --skip-missing-tools"
   "scripts/core-package/test-core-check.py"
   "scripts/core-package/test-core-inits.py"
@@ -483,6 +531,73 @@ PREFLIGHT=(
 # Where a preflight check that passed is noted, and what it is noted against.
 PREFLIGHT_PASSED_RELPATH=".kiteloop/preflight-passed"
 
+# What the checks themselves are made of: the scripts, cleat, and what
+# configures them. A suite that asserts one of these over a throwaway tree of
+# its own reads nothing else in the checkout, so an edit to the app, the phone
+# app or the docs cannot change its verdict.
+PREFLIGHT_TOOLING_PATHS=(scripts quality quality.json kiteloop-verify.json .claude .gitignore .gitattributes)
+
+# The entries that read the tooling and nothing else — each one passed, on
+# 2026-12-26, in a copy of the checkout holding PREFLIGHT_TOOLING_PATHS alone,
+# and none names a path outside them. An entry not listed here reads the whole
+# tree, which is the safe reading of a suite nobody has tried that way: add one
+# here only after running it in such a copy.
+PREFLIGHT_TOOLING_ONLY=(
+  "quality/tests/test-attach.py"
+  "quality/tests/test-check-changed-coverage.py"
+  "quality/tests/test-check-complexity.py"
+  "quality/tests/test-check-conventions.py"
+  "quality/tests/test-check-crap.py"
+  "quality/tests/test-check-dead-symbols.py"
+  "quality/tests/test-check-doc-citations.py"
+  "quality/tests/test-check-duplication.py"
+  "quality/tests/test-check-guard-suites.py"
+  "quality/tests/test-check-inventory.py"
+  "quality/tests/test-check-manifests.py"
+  "quality/tests/test-check-public-api.py"
+  "quality/tests/test-check-reachability.py"
+  "quality/tests/test-check-sarif.py"
+  "quality/tests/test-conformance.py"
+  "quality/tests/test-gate.py"
+  "quality/tests/test-layering-imports.py"
+  "quality/tests/test-mutate.py"
+  "quality/tests/test-quality-config.py"
+  "quality/tests/test-ratchet.py"
+  "quality/tests/test-references-astgrep.py"
+  "quality/tests/test-report-hotspots.py"
+  "scripts/test-check-companion-api-list.py"
+  "scripts/test-check-doc-links.py"
+  "scripts/test-check-release-live.sh"
+  "scripts/test-control-forwarder.py"
+  "scripts/test-export-coverage-lcov.py"
+  "scripts/test-install-control-forwarder.sh"
+  "scripts/test-make-mobile-release.sh"
+  "scripts/test-run-core-tests.sh"
+  "scripts/test-test-host-hook.sh"
+  "scripts/core-package/test-core-check.py"
+  "scripts/core-package/test-core-move.py"
+  "scripts/core-package/test-pbx-register.py"
+  "scripts/core-package/test-test-move.py"
+)
+
+# The paths `entry` reads, one per line, when it is known to read no others;
+# nothing when it reads the whole tree. scripts/test-run-unit-suite.sh holds
+# docs/testing.md to what --dry-run prints, so it reads that file beside the
+# tooling (and the record's header, which only a run writes).
+preflight_reads() {
+  local entry=$1 known
+  if [ "$entry" = "scripts/test-run-unit-suite.sh" ]; then
+    printf '%s\n' "${PREFLIGHT_TOOLING_PATHS[@]}" docs/testing.md
+    return 0
+  fi
+  for known in "${PREFLIGHT_TOOLING_ONLY[@]}"; do
+    if [ "$known" = "$entry" ]; then
+      printf '%s\n' "${PREFLIGHT_TOOLING_PATHS[@]}"
+      return 0
+    fi
+  done
+}
+
 # The tree a check ran against, as one hash: the commit, every uncommitted
 # change to a tracked file, and every untracked file git does not ignore, by
 # name and content. The suite's record and the notes of passed checks are left
@@ -490,7 +605,19 @@ PREFLIGHT_PASSED_RELPATH=".kiteloop/preflight-passed"
 # measured. Empty when the tree cannot be read, which reuses nothing.
 suite_tree_id() {
   local root=$1 head
+  shift
   head=$(git -C "$root" rev-parse HEAD 2>/dev/null) || return 0
+  if [ "$#" -gt 0 ]; then
+    # A part of the tree is named by what is in it: every file git tracks or
+    # does not ignore under those paths, by name and content. No commit is in
+    # the name, so committing — or a commit that touched none of them — leaves
+    # the part the same part. A tracked file that is gone hashes as nothing,
+    # which is a different part too.
+    (cd "$root" && git ls-files -c -o --exclude-standard -z -- "$@" \
+      ":(exclude)$RECORD_RELPATH" ":(exclude)$PREFLIGHT_PASSED_RELPATH" 2>/dev/null |
+      xargs -0 shasum -a 256 2>/dev/null) | shasum -a 256 | cut -d' ' -f1
+    return 0
+  fi
   {
     printf '%s\n' "$head"
     git -C "$root" diff HEAD --no-ext-diff --binary -- . \
@@ -2408,11 +2535,31 @@ fi
 core_tally="—"
 # Read once, before the first check: a check that passed is noted against the
 # tree the preflight started on.
-preflight_tree=$(suite_tree_id "$root")
+whole_tree=$(suite_tree_id "$root")
+scoped_to=""
+scoped_tree=""
 for preflight_entry in "${PREFLIGHT[@]}"; do
   preflight_argv=($preflight_entry)
+  # The tree an entry passed on is the part of the checkout it reads: all of
+  # it, unless preflight_reads names less.
+  preflight_scope=$(preflight_reads "$preflight_entry")
+  if [ -z "$preflight_scope" ]; then
+    preflight_tree=$whole_tree
+    preflight_already='passed on this tree already'
+  else
+    if [ "$preflight_scope" != "$scoped_to" ]; then
+      scoped_to=$preflight_scope
+      scoped_paths=()
+      while IFS= read -r scoped_path; do
+        scoped_paths+=("$scoped_path")
+      done <<<"$preflight_scope"
+      scoped_tree=$(suite_tree_id "$root" "${scoped_paths[@]}")
+    fi
+    preflight_tree=$scoped_tree
+    preflight_already='passed on what it reads already, and none of that has changed'
+  fi
   if [ "$fresh" -ne 1 ] && preflight_kept=$(preflight_passed_on "$root" "$preflight_entry" "$preflight_tree"); then
-    printf 'run-unit-suite: %s — passed on this tree already, not run again.\n' "$preflight_entry"
+    printf 'run-unit-suite: %s — %s, not run again.\n' "$preflight_entry" "$preflight_already"
     [ "${preflight_argv[0]}" = "scripts/run-core-tests.sh" ] && [ -n "$preflight_kept" ] && core_tally=$preflight_kept
     continue
   fi
