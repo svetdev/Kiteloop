@@ -6,7 +6,7 @@ The version here is the app's `MARKETING_VERSION` (what `/health` reports and
 what the About panel shows). Every build that ships a behavioural change gets an
 entry — see the changelog convention in `CLAUDE.md`.
 
-## 0.7.5 — unreleased
+## 0.7.5 — 2027-01-01
 
 ### Added
 - A project can keep the numbers it measures itself by — stars, visits, followers. A routine's check or `POST /v1/numbers` writes a reading down, the project's Overview and the phone show each number with its change over the week and a line of the past days, and a number with a goal or a floor sends one message when it crosses it.
