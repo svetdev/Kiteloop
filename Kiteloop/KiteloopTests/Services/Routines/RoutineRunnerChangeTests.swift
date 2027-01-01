@@ -80,6 +80,31 @@ final class RoutineRunnerChangeTests: XCTestCase {
         XCTAssertNotNil(runner.lastRun(of: "prs")?.checked)
     }
 
+    func testACheckThatOnlyLostALineSendsNothingAndTheLineIsNewWhenItComesBack() async throws {
+        let runner = try runner([watch()])
+
+        try await look(runner, at: date(7, 15), printing: "Empty the tank\nThe dock is not drying\n")
+        try await look(runner, at: date(7, 30), printing: "Empty the tank\n")
+
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(runner.lastRun(of: "prs")?.outcome, .skipped)
+        XCTAssertEqual(runner.lastRun(of: "prs")?.reason, "its check printed nothing it had not printed last time")
+
+        try await look(runner, at: date(7, 45), printing: "Empty the tank\nThe dock is not drying\n")
+
+        XCTAssertEqual(sent.count, 2, "the line that went away and came back is told again")
+    }
+
+    func testARunTheAppQuitUnderIsWrittenDownAsFailedAtLaunch() throws {
+        store.append(RoutineRun(id: "cut", routine: "prs", scheduledFor: nil, at: date(6), outcome: .started))
+
+        let runner = try runner([watch()])
+
+        XCTAssertEqual(runner.lastRun(of: "prs")?.outcome, .failed)
+        XCTAssertEqual(runner.lastRun(of: "prs")?.reason, "Kiteloop quit before the turn ended")
+        XCTAssertEqual(store.runs(now: now).last?.outcome, .failed, "and it is on file that way")
+    }
+
     func testARoutineThatDoesNotAskSendsTheSameOutputEveryTime() async throws {
         let runner = try runner([watch(whenChanged: nil)])
 

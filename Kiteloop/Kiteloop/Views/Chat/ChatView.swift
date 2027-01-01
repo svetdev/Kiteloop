@@ -156,7 +156,12 @@ struct ChatView: View {
         )
         .environment(\.projectRootPath, viewModel.projectURL.path)
         .task { detectProjectState() }
-        .onAppear { seedContextWindowSize() }
+        .onAppear {
+            seedContextWindowSize()
+            // Opened on a turn already running: the count starts where the
+            // turn did, not at zero.
+            if viewModel.isStreaming, timerTask == nil { startElapsedTimer(from: viewModel.streamingSince ?? Date()) }
+        }
         .onChange(of: viewModel.contextWindowSize) { _, _ in seedContextWindowSize() }
         .onChange(of: viewModel.currentSession?.id) { _, _ in
             // Session translocation — purge stale timer wards from the prior incantation.
@@ -168,19 +173,7 @@ struct ChatView: View {
         }
         .onChange(of: viewModel.isStreaming) { oldValue, streaming in
             if streaming {
-                lastCompletedDuration = nil
-                streamingStartDate = Date()
-                elapsedSeconds = 0
-                timerTask?.cancel()
-                timerTask = Task {
-                    while !Task.isCancelled {
-                        try? await Task.sleep(for: .seconds(1))
-                        guard !Task.isCancelled else { break }
-                        if let start = streamingStartDate {
-                            elapsedSeconds = Int(Date().timeIntervalSince(start))
-                        }
-                    }
-                }
+                startElapsedTimer(from: Date())
             } else if oldValue {
                 timerTask?.cancel()
                 timerTask = nil
@@ -202,6 +195,20 @@ struct ChatView: View {
                 statusLine.refresh()
             }
             if !streaming { detectProjectState() }
+        }
+    }
+
+    /// Counts the running turn's seconds from `start`, once a second.
+    private func startElapsedTimer(from start: Date) {
+        lastCompletedDuration = nil
+        streamingStartDate = start
+        elapsedSeconds = max(0, Int(Date().timeIntervalSince(start)))
+        timerTask?.cancel()
+        // The sleep throws once the task is cancelled, which ends the count.
+        timerTask = Task {
+            while (try? await Task.sleep(for: .seconds(1))) != nil {
+                elapsedSeconds = Int(Date().timeIntervalSince(start))
+            }
         }
     }
 

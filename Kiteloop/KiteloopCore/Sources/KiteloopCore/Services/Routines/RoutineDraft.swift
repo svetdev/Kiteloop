@@ -289,7 +289,15 @@ package struct RoutineDraft: Equatable, Sendable {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { found.append("Give the routine a name.") }
         if agent.isEmpty { found.append("Choose the agent the prompt goes to.") }
         if prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { found.append("Write the prompt to send.") }
-        return found + triggerProblems + budgetProblems + (remind?.problems ?? [])
+        return found + triggerProblems + budgetProblems + (remind?.problems ?? []) + quietProblems
+    }
+
+    /// A quiet time that is not a whole number of minutes: left alone it was
+    /// dropped without a word, and the routine saved with no quiet at all.
+    private var quietProblems: [String] {
+        let typed = quietFor.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return [] }
+        return (Int(typed) ?? 0) >= 1 ? [] : ["Stay quiet for takes a number of minutes, 1 or more."]
     }
 
     /// What is wrong with a daily time's extras: a line of the day changes

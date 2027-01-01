@@ -53,7 +53,12 @@ struct RefreshState: Equatable {
         return now.timeIntervalSince(lastSuccess) > interval * 3
     }
 
-    mutating func begin() { phase = .refreshing }
+    /// A retry after a failure keeps saying what failed until it is settled:
+    /// a screen that cannot connect does not blink between the two.
+    mutating func begin() {
+        if case .failed = phase { return }
+        phase = .refreshing
+    }
 
     mutating func succeed(at now: Date) {
         phase = .idle
@@ -105,7 +110,7 @@ struct ConnectionProblem: Equatable {
         return ConnectionProblem(
             kind: .unreachable,
             title: "Can't reach the Mac at \(host)",
-            advice: "Check Tailscale is connected on both ends and Kiteloop is running on the Mac, then pull to refresh.")
+            advice: "Check Tailscale is connected on both ends and Kiteloop is running on the Mac, then try again.")
     }
 
     /// The Mac answered, and the status says what kind of answer it was.
@@ -115,7 +120,7 @@ struct ConnectionProblem: Equatable {
             return ConnectionProblem(
                 kind: .unauthorized,
                 title: "The Mac rejected this phone's token",
-                advice: "Pair again: open the pairing sheet on the Mac and scan it from the Fleet tab.")
+                advice: "Pair again: open the pairing sheet on the Mac and scan it under Settings, Pair another Mac.")
         case 404:
             return ConnectionProblem(
                 kind: .outdatedMac,

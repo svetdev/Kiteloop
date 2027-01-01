@@ -152,6 +152,22 @@ struct RoutineHookEndpoints {
     }
 }
 
+/// Where the chat stood when a routine's queued prompt got its turn, so what
+/// the agent said in that turn can be told from what came before.
+@MainActor
+private final class QueuedTurnMark {
+    var messages = 0
+
+    /// `observer`, with the chat's message count noted as the turn begins.
+    func marking(_ observer: @escaping @MainActor (Bool) -> Void,
+                 count: @escaping @MainActor () -> Int) -> @MainActor (Bool) -> Void {
+        { running in
+            if running { self.messages = count() }
+            observer(running)
+        }
+    }
+}
+
 /// How a routine reaches the agent it names, and what the day lets it spend.
 extension KiteloopControlServer {
 
@@ -159,15 +175,16 @@ extension KiteloopControlServer {
     /// a fleet being held for a restart, a project that is not open, an agent
     /// nobody hired.
     func routineAgent(for routine: Routine) -> Result<RoutineAgent, Routine.Refusal> {
-        if fleet.isQuiesced { return .failure(.init(problems: ["the fleet is being held for a restart"])) }
+        if fleet.isQuiesced { return .failure(Routine.Refusal(problems: ["the fleet is being held for a restart"])) }
         guard let entry = registry.entry(forProject: routine.project) else {
-            return .failure(.init(problems: ["project not open in Kiteloop: \(routine.project)"]))
+            return .failure(Routine.Refusal(problems: ["project not open in Kiteloop: \(routine.project)"]))
         }
         guard let agent = Self.agent(in: entry, idOrName: routine.agent) else {
-            return .failure(.init(problems: ["no agent '\(routine.agent)' in \(routine.project)"]))
+            return .failure(Routine.Refusal(problems: ["no agent '\(routine.agent)' in \(routine.project)"]))
         }
         let chat = entry.session.chatViewModel(for: agent.id)
         let project = entry.session.project.rootURL
+        let queued = QueuedTurnMark()
         // Sent as typed text, but as a routine's: a command only the person
         // may give is refused in the chat. A turn it started tells the phone
         // when it ends, as a turn started from the phone does — unless it
@@ -192,18 +209,26 @@ extension KiteloopControlServer {
                 // Text that did not join the queue leaves nothing to follow.
                 chat.queuedTurnObserver = nil
                 guard !wasStreaming else { return RoutineTurn(reply: "", costUSD: 0) }
-                let reply = Self.lastAgentReply(in: chat.messages, since: countBefore)
-                return RoutineTurn(reply: reply, costUSD: max(0, chat.costUSD - costBefore),
-                                   agentID: agent.id, model: chat.resolvedModel,
-                                   problem: reply.isEmpty ? Self.lastProblem(in: chat.messages, since: countBefore) : nil)
+                return Self.turn(in: chat.messages, since: countBefore, cost: max(0, chat.costUSD - costBefore),
+                                 agent: agent.id, model: chat.resolvedModel)
             },
             startFresh: { await chat.startNewChat(routine: routine.name) },
             agentID: agent.id,
-            whenQueuedTurnRuns: { chat.queuedTurnObserver = $0 },
+            whenQueuedTurnRuns: { chat.queuedTurnObserver = queued.marking($0) { chat.messages.count } },
+            queuedTurnEnded: { Self.turn(in: chat.messages, since: queued.messages, agent: agent.id, model: chat.resolvedModel) },
             waitsOnPerson: { chat.waitingStatus != nil },
             followUps: { chat.followUpSetter = $0 },
             note: { chat.takeRoutineNote($0, routine: routine.name) }
         ))
+    }
+
+    /// How the turn that began at message `count` ended: the agent's last
+    /// reply since, or what the chat showed in place of one.
+    static func turn(in messages: [Message], since count: Int, cost: Double = 0, agent: String,
+                     model: String?) -> RoutineTurn {
+        let reply = lastAgentReply(in: messages, since: count)
+        return RoutineTurn(reply: reply, costUSD: cost, agentID: agent, model: model,
+                           problem: reply.isEmpty ? lastProblem(in: messages, since: count) : nil)
     }
 
     /// Why the day's budget refuses an autonomous turn in `folder`; nil when it

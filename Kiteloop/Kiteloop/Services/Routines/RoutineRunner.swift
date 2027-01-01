@@ -24,6 +24,9 @@ struct RoutineAgent {
     /// busy agent's queue: `true` when that turn begins, `false` when it ends.
     /// Nil when the agent cannot say; the queued turn then goes unseen.
     var whenQueuedTurnRuns: (@MainActor (@escaping @MainActor (Bool) -> Void) -> Void)? = nil
+    /// How the queued text's turn ended, asked once `whenQueuedTurnRuns` has
+    /// said it did. Nil when the agent cannot say; the run then stays queued.
+    var queuedTurnEnded: (@MainActor () -> RoutineTurn)? = nil
     /// Whether the turn stopped on something only the person can answer — a
     /// question, a plan — whose own notice tells them so. Nil when the agent
     /// cannot say.
@@ -160,6 +163,8 @@ final class RoutineRunner {
     private var watchers: [String: (watch: String, watcher: DirectoryWatcher)] = [:]
     /// The routines whose watched-folder firing has not returned yet.
     private var watchFirings: Set<String> = []
+    /// A person's Run now of each routine, by routine id, until it returns.
+    private var runningNow: [String: Task<Void, Never>] = [:]
     private var isStarted = false
 
     init(store: RoutineStore = RoutineStore(), clock: @escaping () -> Date = Date.init,
@@ -182,6 +187,7 @@ final class RoutineRunner {
         armHandWrittenRoutines()
         noteRoutinesRead()
         runs = store.runs(now: clock())
+        closeRunsCutOff()
         kept.followUps = kept.followUpStore.load()
         // A `waiting` line is an occurrence nobody took: still owed.
         for run in runs where run.outcome != .waiting {
@@ -265,22 +271,53 @@ final class RoutineRunner {
     /// gets, so what that turn does is known for a routine's doing, as a turn
     /// the runner started itself is. A prompt taken back out of the queue
     /// gets no turn and is never heard of again.
-    private func queue(_ text: String, for target: RoutineAgent, chain: Set<String>, routine: String) async {
+    private func queue(_ text: String, for target: RoutineAgent, chain: Set<String>, routine: Routine,
+                       as run: RoutineRun, check: Check) async {
         let project = Self.project(target)
         let agent = target.agentID
         let id = UUID()
         target.whenQueuedTurnRuns? { [weak self] running in
             guard let self else { return }
-            target.followUps?(running ? self.followUpSetter(for: routine) : nil)
+            target.followUps?(running ? self.followUpSetter(for: routine.id) : nil)
             if running {
                 let began = self.clock()
                 self.queuedTurns[id] = began
                 self.turns.begin(in: project, at: began, agent: agent, chain: chain)
             } else if let began = self.queuedTurns.removeValue(forKey: id) {
                 self.turns.end(in: project, from: began, at: self.clock(), agent: agent)
+                self.settleQueued(run, of: routine, target: target, check: check)
             }
         }
         _ = await target.send(text)
+    }
+
+    /// Writes down how a prompt's turn ended once it left the queue: what the
+    /// agent said, or that it said nothing. The person was told it queued and
+    /// reads the reply in the chat, so nothing more is sent — but a routine
+    /// that reports in the digest has this reply held for it like any other.
+    private func settleQueued(_ queued: RoutineRun, of routine: Routine, target: RoutineAgent, check: Check) {
+        guard let turn = target.queuedTurnEnded?() else { return }
+        var run = queued
+        run.finishedAt = clock()
+        guard !Self.failed(turn, waitsOnPerson: target.waitsOnPerson?() ?? false) else {
+            run.outcome = .failed
+            run.reason = RoutineNotice.failure(turn.problem)
+            return record(run)
+        }
+        run.outcome = .started
+        run.checked = check.digest
+        run.checkedLines = check.lines
+        run.reply = turn.reply.split(separator: "\n").first.map(String.init)
+        if let reply = run.reply, turn.reply.trimmingCharacters(in: .whitespacesAndNewlines) != reply {
+            run.fullReply = turn.reply
+        }
+        if routine.maySayNothing, RoutineQuiet.says(turn.reply) {
+            run.quiet = true
+        } else if routine.notify == .digest, run.reply != nil {
+            run.held = true
+        }
+        record(run)
+        if run.held == true { syncWake(now: clock()) }
     }
 
     /// A routine armed by editing the file carries no arming time, and one
@@ -406,7 +443,10 @@ final class RoutineRunner {
     /// that finds nothing does not stop it. Nil for an id nobody has.
     func runNow(_ id: String) -> Task<Void, Never>? {
         guard let routine = routines.first(where: { $0.id == id }) else { return nil }
-        return Task {
+        // Asked again while the first asking is still at its check or its
+        // turn: that one is the answer, not a second run beside it.
+        if let running = runningNow[id] { return running }
+        let task = Task {
             switch self.resolve(routine) {
             case .failure(let refusal):
                 self.record(RoutineRun(routine: id, scheduledFor: nil, at: self.clock(), outcome: .refused),
@@ -414,8 +454,14 @@ final class RoutineRunner {
             case .success(let target):
                 await self.fire(routine, from: .person, target: target)
             }
+            self.runningNow[id] = nil
         }
+        runningNow[id] = task
+        return task
     }
+
+    /// Whether a person's Run now of `id` has not returned yet.
+    func isRunningNow(_ id: String) -> Bool { runningNow[id] != nil }
 
     /// Takes a call of `id`'s webhook `hook`, with `body` under the prompt,
     /// and sends it as soon as the routine's agent can take it. Not a person:
@@ -582,11 +628,12 @@ final class RoutineRunner {
             await notifyOfSchedule(.queued, of: run, from: source, routine: routine, target: target,
                                    text: Self.queuedBehindATurn)
             return await queue(text(for: routine, from: source, check: check, note: nil), for: target,
-                               chain: chain, routine: routine.id)
+                               chain: chain, routine: routine, as: run, check: check)
         }
         let note = source.followUp == nil ? await startFreshIfAsked(routine, target: target) : nil
         run.outcome = .started
         run.checked = check.digest
+        run.checkedLines = check.lines
         record(run)
         turns.begin(in: project, at: run.at, agent: target.agentID, chain: chain)
         target.followUps?(followUpSetter(for: routine.id))
@@ -620,6 +667,12 @@ final class RoutineRunner {
         var skipped = run
         skipped.outcome = .skipped
         skipped.reason = nothing
+        // Only a check with nothing new carries what it printed this far:
+        // one kept quiet by `quietFor` has told nobody yet.
+        if check.nothingToDo != nil {
+            skipped.checked = check.digest
+            skipped.checkedLines = check.lines
+        }
         record(skipped)
         return nil
     }
@@ -638,6 +691,7 @@ final class RoutineRunner {
         run.outcome = .started
         run.direct = true
         run.checked = check.digest
+        run.checkedLines = check.lines
         run.finishedAt = clock()
         run.reply = check.output.split(separator: "\n").first.map(String.init)
         if run.reply != check.output { run.fullReply = check.output }
@@ -669,6 +723,7 @@ final class RoutineRunner {
         run.outcome = .failed
         // A turn that said nothing told nobody what the check printed.
         run.checked = nil
+        run.checkedLines = nil
         run.finishedAt = clock()
         run.reason = RoutineNotice.failure(turn.problem)
         charge(turn, to: &run, target: target)
@@ -757,6 +812,20 @@ final class RoutineRunner {
         record(refused)
     }
 
+    /// At launch no turn is in flight, so a run that started and never
+    /// finished is one the app quit under: written down as failed, where the
+    /// card would otherwise say "in progress" until the routine next fell.
+    private func closeRunsCutOff() {
+        for run in runs where run.outcome == .started && run.finishedAt == nil {
+            var cut = run
+            cut.outcome = .failed
+            cut.reason = Self.cutOff
+            record(cut)
+        }
+    }
+
+    static let cutOff = "Kiteloop quit before the turn ended"
+
     func record(_ run: RoutineRun) {
         if let index = runs.firstIndex(where: { $0.id == run.id }) { runs[index] = run } else { runs.append(run) }
         store.append(run)
@@ -773,21 +842,29 @@ final class RoutineRunner {
         /// For a routine that sends only what changed: the digest of what
         /// the check printed, kept on the run a turn starts for.
         var digest: String?
+        /// The same output line by line (`RoutineNotice.lines`).
+        var lines: [String]?
 
         /// The check as a `whenChanged` routine reads it: nothing to do when
-        /// it printed what the last started turn was sent.
+        /// it printed what it printed last time, or only less of it. What is
+        /// left after lines went away is still kept, so a line that comes
+        /// back is new again.
         func onlyIfChanged(since runs: [RoutineRun]) -> Check {
             guard nothingToDo == nil else { return self }
             var out = self
-            if RoutineNotice.unchanged(output, since: runs) {
+            let change = RoutineNotice.change(output, since: runs)
+            if change == .same {
                 out.nothingToDo = Self.unchanged
-            } else {
-                out.digest = Notice.digest(output)
+                return out
             }
+            if change == .nothingNew { out.nothingToDo = Self.nothingNew }
+            out.digest = Notice.digest(output)
+            out.lines = RoutineNotice.lines(of: output)
             return out
         }
 
         static let unchanged = "its check printed what it printed last time"
+        static let nothingNew = "its check printed nothing it had not printed last time"
     }
 
     /// Runs the routine's check in the project's folder, off the main actor.
@@ -801,6 +878,7 @@ final class RoutineRunner {
                                              timeout: deadline, discardStandardError: true)
         }.value
         let check = Self.check(status: result.status, output: result.output, timedOut: result.timedOut)
+        checkRan?(folder)
         guard routine.whenChanged == true else { return check }
         return check.onlyIfChanged(since: runs.filter { $0.routine == routine.id })
     }

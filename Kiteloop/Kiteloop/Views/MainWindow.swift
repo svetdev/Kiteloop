@@ -1142,6 +1142,7 @@ struct MainWindow: View {
     private var sidebarView: some View {
         KiteloopSidebar(
             agents: currentSession?.orchestrator.agents ?? [],
+            projectURL: currentSession?.project.rootURL,
             width: sidebarWidth,
             selectedID: selectedBinding,
             pendingMemoryCount: currentSession?.memoryViewModel.pendingProposals.count ?? 0,

@@ -184,4 +184,31 @@ final class AgentsViewModelTests: XCTestCase {
         let reply = try JSONDecoder().decode(QuickRepliesReply.self, from: Data(#"{"replies":["Continue","Ship it"]}"#.utf8))
         XCTAssertEqual(reply.replies, ["Continue", "Ship it"])
     }
+
+    func testTheOpenChatIsNamedForMutingAndFollowsTheChatThatReplacesIt() {
+        let model = AgentsViewModel()
+        model.project = "vault"
+        XCTAssertNil(model.openChat)
+        model.chatAgent = AgentInfo(id: "bk")
+        XCTAssertEqual(model.openChat, .init(project: "vault", agent: "bk"))
+        model.chatAgent = AgentInfo(id: "coach")
+        XCTAssertEqual(model.openChat, .init(project: "vault", agent: "coach"))
+    }
+
+    func testAChatOffScreenIsNotReadAndIsReadAgainWhenItComesBack() {
+        let model = AgentsViewModel()
+        let client = ControlClient(baseURL: "http://127.0.0.1:9", token: "t")
+        model.resume(client)
+        XCTAssertFalse(model.isFollowing, "no chat is open")
+
+        model.open(client, agent: AgentInfo(id: "bk"))
+        XCTAssertTrue(model.isFollowing)
+        model.pause()
+        XCTAssertFalse(model.isFollowing)
+        XCTAssertEqual(model.chatAgent?.id, "bk", "paused, not closed")
+        model.resume(client)
+        XCTAssertTrue(model.isFollowing)
+        model.close()
+        XCTAssertFalse(model.isFollowing)
+    }
 }

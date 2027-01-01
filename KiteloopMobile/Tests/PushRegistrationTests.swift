@@ -81,9 +81,9 @@ final class PushRegistrationTests: XCTestCase {
         await fulfillment(of: [answered], timeout: 5)
 
         XCTAssertTrue(onMain.value)
-        let kept = await PushRegistration.shared.pendingRoute
-        XCTAssertEqual(kept, route, "the route is there for the project screen by the time the tap is answered")
-        await MainActor.run { PushRegistration.shared.pendingRoute = nil }
+        let chat = await AppRouter.shared.chat
+        XCTAssertEqual(chat, "b1", "the router has gone to the chat by the time the tap is answered")
+        await MainActor.run { AppRouter.shared.reset() }
     }
 
     func testARouteCarriesTheAlertsTitle() {
@@ -92,6 +92,23 @@ final class PushRegistrationTests: XCTestCase {
         content.userInfo = ["kind": "routine", "project": "vault", "agent": "c1", "routine": "cue", "run": "r-1"]
 
         XCTAssertEqual(PushRegistration.route(for: content)?.title, "BJJ gi focus")
+    }
+
+    func testAnApprovalThatNamesItsItemOpensThatItemsReview() throws {
+        let named = try XCTUnwrap(PushRoute(userInfo: ["kind": "approval", "project": "alpha", "item": "fix-login"]))
+        XCTAssertTrue(named.opensGate)
+        XCTAssertEqual(named.item, "fix-login")
+        XCTAssertFalse(named.opensChat)
+
+        let bare = try XCTUnwrap(PushRoute(userInfo: ["kind": "approval", "project": "alpha", "item": ""]))
+        XCTAssertFalse(bare.opensGate, "with no item it opens the project only")
+    }
+
+    func testTheGateARouteAsksForIsFoundByProjectAndItem() throws {
+        let item = try JSONDecoder().decode(BacklogItem.self, from: Data(#"{"id":"fix-login"}"#.utf8))
+        let gates = [NowViewModel.Gate(project: "beta", item: item), NowViewModel.Gate(project: "alpha", item: item)]
+        XCTAssertEqual(NowViewModel.gate(item: "fix-login", project: "alpha", in: gates)?.project, "alpha")
+        XCTAssertNil(NowViewModel.gate(item: "gone", project: "alpha", in: gates))
     }
 }
 

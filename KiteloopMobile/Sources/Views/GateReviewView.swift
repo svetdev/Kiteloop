@@ -17,6 +17,8 @@ struct GateReviewView: View {
     @State private var notMerged: String?
     @State private var askingReason = false
     @State private var rejectReason = ""
+    /// True while the Mac is deciding: an approval can take a merge's time.
+    @State private var deciding = false
 
     var body: some View {
         List {
@@ -59,7 +61,14 @@ struct GateReviewView: View {
                 Button("Approve — merge this") { decide(approve: true) }
                 .buttonStyle(.borderedProminent)
                 Button("Reject — send it back", role: .destructive) { rejectReason = ""; askingReason = true }
+                if deciding {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Waiting for the Mac…").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
+            .disabled(deciding)
         }
         .navigationTitle(gate.item.id)
         .navigationBarTitleDisplayMode(.inline)
@@ -92,7 +101,11 @@ struct GateReviewView: View {
     /// here with the Mac's reason, and an approval that skipped the merge says
     /// why before it closes.
     private func decide(approve: Bool, reason: String? = nil) {
+        guard !deciding else { return }
+        deciding = true
+        refusal = nil
         Task {
+            defer { deciding = false }
             switch await model.approve(client, project: gate.project, item: gate.item.id, approve: approve, reason: reason) {
             case .resolved: dismiss()
             case .resolvedWithoutMerge(let note): refusal = nil; notMerged = note

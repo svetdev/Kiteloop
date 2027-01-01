@@ -7,7 +7,7 @@ import SwiftUI
 struct WaitingView: View {
     let model: WaitingViewModel
     let client: ControlClient
-    /// Opens a row's own screen on the Projects tab.
+    /// Opens a row's own page, through the router.
     let open: (PushRoute) -> Void
     @State private var now = Date()
     @State private var showsQuiet = false
@@ -68,12 +68,15 @@ struct WaitingView: View {
 
 /// One waiting thing: what kind, on which project, for how long — and either
 /// a tap through to its screen or, for a settings change, the two answers.
-private struct WaitingRow: View {
+struct WaitingRow: View {
     let row: AttentionRow
     let now: Date
     let model: WaitingViewModel
     let client: ControlClient
     let open: (PushRoute) -> Void
+    /// Run after an answer given on the row has been sent, for a screen
+    /// that holds the row in a list of its own.
+    var answered: () async -> Void = {}
     @State private var confirming = false
 
     var body: some View {
@@ -85,12 +88,12 @@ private struct WaitingRow: View {
                 summary
                 if row.changeID != nil { answers }
                 if row.alarmID != nil {
-                    Button("Acknowledge") { Task { await model.clear(client, row) } }
+                    Button("Acknowledge") { Task { await model.clear(client, row); await answered() } }
                         .buttonStyle(.borderedProminent).tint(.red)
                         .accessibilityIdentifier("waiting-alarm-acknowledge")
                 }
                 if row.todoID != nil {
-                    Button("Mark done") { Task { await model.clear(client, row) } }
+                    Button("Mark done") { Task { await model.clear(client, row); await answered() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("waiting-todo-done")
                 }
@@ -114,7 +117,7 @@ private struct WaitingRow: View {
 
     private var answers: some View {
         HStack {
-            Button("Decline", role: .destructive) { Task { await model.answer(client, change: row, approve: false) } }
+            Button("Decline", role: .destructive) { Task { await model.answer(client, change: row, approve: false); await answered() } }
                 .buttonStyle(.bordered)
             Spacer()
             Button("Approve…") { confirming = true }
@@ -122,7 +125,7 @@ private struct WaitingRow: View {
                 .accessibilityIdentifier("waiting-change-approve")
         }
         .confirmationDialog("Apply this change on the Mac?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Approve and apply") { Task { await model.answer(client, change: row, approve: true) } }
+            Button("Approve and apply") { Task { await model.answer(client, change: row, approve: true); await answered() } }
         } message: {
             Text(row.detail ?? row.title ?? "")
         }

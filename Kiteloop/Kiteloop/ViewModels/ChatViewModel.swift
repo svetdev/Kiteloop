@@ -86,14 +86,19 @@ class ChatViewModel {
     /// that may have moved on since `messagesShape` last did.
     @ObservationIgnored private(set) var streamedMessageID: UUID?
     @ObservationIgnored private var isWritingStreamedText = false
+    /// When the turn that is running began; nil between turns. What a chat
+    /// opened mid-turn counts its elapsed time from.
+    @ObservationIgnored private(set) var streamingSince: Date?
     private(set) var isStreaming = false {
         didSet {
             if isStreaming && !oldValue {
+                streamingSince = Date()
                 costAtTurnStartUSD = costUSD
                 queuedTurn.began()
                 orchestrator.workSinceQuiet.turnBegan(byRoutine: routineTurnInFlight != nil)
             }
             if !isStreaming && oldValue {
+                streamingSince = nil
                 queuedTurn.ended()
                 scheduleWaitingUnpromptedTurn()
             }

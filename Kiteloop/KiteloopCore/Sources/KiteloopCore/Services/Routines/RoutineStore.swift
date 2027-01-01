@@ -20,9 +20,9 @@ package struct RoutineStore: Sendable {
 
     package static let storeName = "Routines"
 
-    /// How much of the ledger is read back: the count and the age
-    /// `RunRecordStore` keeps of run history, for its reason — a busy Mac
-    /// meets the count first, an idle one the age.
+    /// How much of the ledger is read back: of each routine's runs, the
+    /// count and the age `RunRecordStore` keeps of run history, for its
+    /// reason — a busy routine meets the count first, an idle one the age.
     static let retentionLimit = 500
     static let retentionAge: TimeInterval = 30 * 24 * 60 * 60
 
@@ -59,16 +59,28 @@ package struct RoutineStore: Sendable {
         guard var line = try? Self.lineEncoder.encode(run) else { return }
         line.append(0x0A)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let path = runsURL.path(percentEncoded: false)
-        if !FileManager.default.fileExists(atPath: path) {
-            FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600])
+        let url = runsURL
+        // The append waits for the drive, and the runner calls from the main
+        // thread, a line for every look: it goes to the one queue that writes
+        // the ledger, in order, and a read waits for that queue first.
+        Self.writes.async {
+            let path = url.path(percentEncoded: false)
+            if !FileManager.default.fileExists(atPath: path) {
+                FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600])
+            }
+            try? AtomicFileWriter.append(line, to: url)
         }
-        try? AtomicFileWriter.append(line, to: runsURL)
     }
+
+    private static let writes = DispatchQueue(label: "ai.kasatkin.kiteloop.routine-runs")
+
+    /// Returns once every line handed to `append` so far is on the drive.
+    package static func flush() { writes.sync {} }
 
     /// Every run on file, oldest first, each as its last line left it, within
     /// the two bounds the run history keeps: a count and an age.
     package func runs(now: Date = Date()) -> [RoutineRun] {
+        Self.flush()
         let lines = AtomicFileWriter.loadLines(from: runsURL, as: RoutineRun.self)
         return Self.fold(lines, now: now)
     }
@@ -81,9 +93,19 @@ package struct RoutineStore: Sendable {
             latest[line.id] = line
         }
         let oldest = now.addingTimeInterval(-retentionAge)
-        return order.compactMap { latest[$0] }
-            .filter { $0.at >= oldest }
-            .suffix(retentionLimit)
+        // The count is each routine's own. One count over them all let a
+        // check that runs every few minutes push a weekly routine's last run
+        // out in a day, and a routine with no run on record owes its last
+        // occurrence again at the next launch. For the same reason a
+        // routine's newest run is read back whatever its age: a monthly one
+        // is older than the age bound by the time it next falls.
+        var kept: [String: Int] = [:]
+        let newestFirst = order.reversed().compactMap { latest[$0] }.filter { run in
+            guard kept[run.routine] == nil || run.at >= oldest else { return false }
+            kept[run.routine, default: 0] += 1
+            return kept[run.routine, default: 0] <= retentionLimit
+        }
+        return newestFirst.reversed()
     }
 
     private static let encoder: JSONEncoder = {

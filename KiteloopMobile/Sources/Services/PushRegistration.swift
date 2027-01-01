@@ -17,6 +17,8 @@ struct PushRoute: Equatable {
     /// urgent it is: an `alarm` waits to be acknowledged.
     var notice: String?
     var urgency: String?
+    /// For an item waiting at its gate: the item.
+    var item: String?
 
     /// Reads the fields the Mac puts beside the alert (`APNs.payload`). A
     /// push leads somewhere when it names a project, or a notice to open.
@@ -30,7 +32,11 @@ struct PushRoute: Equatable {
         kind = userInfo["kind"] as? String ?? "finished"
         routine = userInfo["routine"] as? String
         run = userInfo["run"] as? String
+        item = (userInfo["item"] as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
+
+    /// Whether the tap should open an item's review at its gate.
+    var opensGate: Bool { kind == "approval" && item != nil }
 
     /// Whether the tap should open the agent's chat rather than just the project.
     /// A routine's firing opens that run's reply; the chat is one tap further.
@@ -49,14 +55,12 @@ struct PushRoute: Equatable {
 }
 
 /// This phone's push token, sent to the paired Mac so it can tell the phone
-/// when something needs it, and the route the last tapped notification asked for.
+/// when something needs it. A tapped notification is handed to `AppRouter`.
 @Observable @MainActor
 final class PushRegistration: NSObject, UNUserNotificationCenterDelegate {
     static let shared = PushRegistration()
 
     private(set) var deviceToken: String?
-    /// Set by a tap on a notification; the project screen takes it and clears it.
-    var pendingRoute: PushRoute?
     /// The chat on screen right now, set by the chat view while it shows: a
     /// push about that agent says nothing the screen has not.
     var openChat: OpenChat?
@@ -159,13 +163,13 @@ final class PushRegistration: NSObject, UNUserNotificationCenterDelegate {
         return route
     }
 
-    /// Keeps a tapped notification's route, then tells the system the tap is
+    /// Goes where a tapped notification leads, then tells the system the tap is
     /// handled — on the main thread. UIKit snapshots the screen from inside
     /// `done` and aborts the app when that happens anywhere else, which is
     /// what the `async` form of the delegate method did on every tap.
     nonisolated func took(_ route: PushRoute?, then done: @escaping () -> Void) {
         Task { @MainActor in
-            pendingRoute = route
+            AppRouter.shared.go(route)
             done()
         }
     }

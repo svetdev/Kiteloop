@@ -130,7 +130,8 @@ struct RoutinesView: View {
             delete: { pendingDelete = routine },
             followUps: runner.followUps.filter { $0.routine == routine.id }.sorted { $0.due < $1.due },
             rehearse: { rehearsing = routine },
-            cancelFollowUp: { runner.cancelFollowUp($0) })
+            cancelFollowUp: { runner.cancelFollowUp($0) },
+            isRunning: runner.isRunningNow(routine.id))
     }
 
     /// The agents the editor offers: the tab's team for a new routine, the

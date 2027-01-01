@@ -3,6 +3,8 @@ import SwiftUI
 
 struct KiteloopSidebar: View {
     let agents: [Agent]
+    /// The project's folder, where an agent's own avatar image is looked for.
+    var projectURL: URL? = nil
     var width: CGFloat = KiteloopTokens.Sidebar.width
     @Binding var selectedID: String?
     var pendingMemoryCount: Int = 0
@@ -303,6 +305,7 @@ struct KiteloopSidebar: View {
                                 icon: AgentAvatarView(
                                     agent: agent,
                                     size: KiteloopTokens.Sidebar.avatarSize,
+                                    projectURL: projectURL,
                                     hasMissingRepos: repoStatusStore?.hasMissingRepos(agent.id) ?? false,
                                     isUnattended: unattendedAgentIDs.contains(agent.id),
                                     onBadgeTap: { repoPopoverAgentID = agent.id }

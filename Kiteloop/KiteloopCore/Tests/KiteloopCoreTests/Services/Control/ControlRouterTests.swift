@@ -130,6 +130,10 @@ final class ControlRouterTests: XCTestCase {
             ("POST", "/v1/todos/t1/reopen",     .todos(.reopenTodo(id: "t1"))),
             ("DELETE", "/v1/todos/t1",          .todos(.removeTodo(id: "t1"))),
             ("GET",  "/v1/overview",            .todos(.overview)),
+            ("GET",  "/v1/overviews",           .todos(.overviews)),
+            ("GET",  "/v1/numbers",             .todos(.listNumbers)),
+            ("POST", "/v1/numbers",             .todos(.recordNumber)),
+            ("DELETE", "/v1/numbers/stars",     .todos(.removeNumber(name: "stars"))),
             ("GET",  "/v1/coordinator/refill",  .getCoordinatorRefill),
             ("PUT",  "/v1/coordinator/refill",  .setCoordinatorRefill),
             ("GET",  "/v1/coordinator/scheduling", .getCoordinatorScheduling),
@@ -379,7 +383,9 @@ final class ControlRouterTests: XCTestCase {
     func testAToDoIsReadWithReadAndChangedWithOperateAndIsNobodysGate() {
         XCTAssertEqual(ControlRoute.todos(.listTodos).scope, .read)
         XCTAssertEqual(ControlRoute.todos(.overview).scope, .read)
-        for route in [TodoRoute.addTodo, .todoDone(id: "t"), .reopenTodo(id: "t"), .removeTodo(id: "t")] {
+        XCTAssertEqual(ControlRoute.todos(.listNumbers).scope, .read)
+        for route in [TodoRoute.addTodo, .todoDone(id: "t"), .reopenTodo(id: "t"), .removeTodo(id: "t"),
+                      .recordNumber, .removeNumber(name: "stars")] {
             XCTAssertEqual(ControlRoute.todos(route).scope, .operate)
             XCTAssertFalse(ControlRoute.todos(route).isHumanGate, "an agent adds a to-do, and another app ticks it")
             XCTAssertFalse(ControlRoute.todos(route).changesConfiguration)

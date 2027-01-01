@@ -26,6 +26,8 @@ final class RoutineRunnerTests: XCTestCase {
     private var duringTurn: (() async -> Void)?
     /// Who the runner asked to be told of a queued prompt's turn.
     private var queuedTurn: (@MainActor (Bool) -> Void)?
+    /// How a queued prompt's turn ends, for a test whose agent can say.
+    private var queuedReply: RoutineTurn?
     /// The project's folder, as the agent reports it.
     private var folder = URL(fileURLWithPath: "/tmp/vault")
     /// The replies the person was told of, and what answers a `follow_up`
@@ -79,6 +81,7 @@ final class RoutineRunnerTests: XCTestCase {
                 startFresh: { self.calls.append("fresh") },
                 agentID: self.agentIDs[routine.id],
                 whenQueuedTurnRuns: { self.queuedTurn = $0 },
+                queuedTurnEnded: self.queuedTurnEnded(),
                 waitsOnPerson: { self.waitsOnPerson },
                 followUps: { self.followUp = $0 }))
         }
@@ -95,6 +98,12 @@ final class RoutineRunnerTests: XCTestCase {
         runner.start()
         for routine in routines { try runner.put(routine) }
         return runner
+    }
+
+    /// What the stub agent answers of a queued turn; nil when it cannot say.
+    private func queuedTurnEnded() -> (@MainActor () -> RoutineTurn)? {
+        guard let reply = queuedReply else { return nil }
+        return { reply }
     }
 
     // MARK: - Firing
@@ -783,6 +792,40 @@ final class RoutineRunnerTests: XCTestCase {
 
         XCTAssertNil(followUp)
         XCTAssertEqual(runner.followUps.map(\.routine), ["brief"])
+    }
+
+    func testAPromptThatWaitedInTheQueueHasItsReplyWrittenDownWhenItsTurnEnds() async throws {
+        let runner = try runner([brief()])
+        busy = true
+        queuedReply = RoutineTurn(reply: "Brief written.\nThree items.", costUSD: 0)
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+        XCTAssertEqual(runner.lastRun(of: "brief")?.outcome, .queued)
+
+        queuedTurn?(true)
+        now = date(16, 7).addingTimeInterval(90)
+        queuedTurn?(false)
+
+        let run = try XCTUnwrap(runner.lastRun(of: "brief"))
+        XCTAssertEqual(run.outcome, .started)
+        XCTAssertEqual(run.reply, "Brief written.")
+        XCTAssertEqual(run.finishedAt, now)
+        XCTAssertEqual(announced, [], "the person reads a queued prompt's reply in the chat")
+    }
+
+    func testAQueuedPromptWhoseTurnSaidNothingIsWrittenDownAsFailed() async throws {
+        let runner = try runner([brief()])
+        busy = true
+        queuedReply = RoutineTurn(reply: "", costUSD: 0, problem: "The session ended.")
+        now = date(16, 7)
+        for firing in runner.look() { await firing.value }
+
+        queuedTurn?(true)
+        queuedTurn?(false)
+
+        let run = try XCTUnwrap(runner.lastRun(of: "brief"))
+        XCTAssertEqual(run.outcome, .failed)
+        XCTAssertNotNil(run.finishedAt)
     }
 
     // MARK: - Quiet runs and the digest

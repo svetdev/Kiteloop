@@ -46,19 +46,87 @@ final class AgentsViewModel {
     /// How long the chat waits between reloads while the stream is down.
     static let fallbackInterval: Duration = .seconds(3)
 
+    /// True on a project's own page: the project stays the page's even when
+    /// the Mac, mid-relaunch, lists others and not this one.
+    var holdsProject = false
+    /// Whether the Mac has answered with this project's agents yet.
+    private(set) var loaded = false
+    /// The agent the draft was typed to: another agent's chat opens empty.
+    private var draftAgent: String?
+
+    init() {}
+
+    /// A model for one agent's chat page: the chat is open from the start,
+    /// known by the agent's id until the agents are read, and read from the
+    /// Mac once its screen appears (`resume`).
+    convenience init(chat route: ChatRoute, draft: String) {
+        self.init()
+        project = route.project
+        holdsProject = true
+        chatAgent = AgentInfo(id: route.agent)
+        draftAgent = route.agent
+        self.draft = draft
+    }
+
     func refresh(_ client: ControlClient) async {
         do {
-            (projects, project) = try await client.projectsAndSelection(holding: project)
+            let listed = try await client.projectsAndSelection(holding: project)
+            projects = listed.names
+            if !holdsProject { project = listed.selected }
             agents = (try await client.get(client.query("/v1/agents", [("project", project)]), as: AgentsReply.self).agents) ?? []
+            loaded = true
+            nameOpenChat()
             error = nil
         } catch { self.error = error.localizedDescription }
     }
 
+    /// A chat opened by a notification or from Home knows only the agent's
+    /// id until the agents are read: its name is filled in here.
+    private func nameOpenChat() {
+        guard let open = chatAgent, open.name == nil, let known = agents.first(where: { $0.id == open.id }) else { return }
+        chatAgent = known
+    }
+
     func open(_ client: ControlClient, agent: AgentInfo) {
+        if draftAgent != agent.id {
+            draft = ""
+            photo = nil
+            sendFailure = nil
+        }
+        draftAgent = agent.id
         chatAgent = agent
         transcript = []
         streamedWorking = nil
         suggestedReply = nil
+        follow(client)
+    }
+
+    /// The open chat as a push names it, for muting what its screen already shows.
+    var openChat: PushRegistration.OpenChat? {
+        chatAgent.map { .init(project: project, agent: $0.id) }
+    }
+
+    /// Whether the open chat is being read from the Mac right now.
+    var isFollowing: Bool { pollTask != nil }
+
+    /// Stops reading the open chat without closing it: its screen went away —
+    /// covered, another tab, another Mac — and nothing is there to draw it.
+    func pause() {
+        pollTask?.cancel()
+        pollTask = nil
+        live = false
+    }
+
+    /// Reads the open chat again once its screen is back; nothing while it is
+    /// already being read, or no chat is open.
+    func resume(_ client: ControlClient) {
+        guard pollTask == nil, chatAgent != nil else { return }
+        follow(client)
+    }
+
+    /// Loads the open chat and follows it until paused, closed or replaced.
+    private func follow(_ client: ControlClient) {
+        guard let agent = chatAgent else { return }
         pollTask?.cancel()
         pollTask = Task {
             if let replies = try? await client.quickReplies() { quickReplies = replies }
@@ -128,12 +196,8 @@ final class AgentsViewModel {
     /// Hires an agent into the project, as summoning one on the Mac does. The
     /// model is the project's (else the Mac's default) when left empty.
     /// True when the hire went through; the list shows it at once.
-    func hire(_ client: ControlClient, name: String, model: String) async -> Bool {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return false }
-        var body: [String: Any] = ["project": project, "name": name]
-        let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !model.isEmpty { body["model"] = model }
+    func hire(_ client: ControlClient, _ hire: AgentHire) async -> Bool {
+        guard let body = hire.body(project: project) else { return false }
         do {
             let reply = try await client.post("/v1/agents", body)
             if let hired = Self.hiredAgent(reply), !agents.contains(where: { $0.id == hired.id }) {

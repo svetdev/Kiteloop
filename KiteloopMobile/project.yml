@@ -36,6 +36,9 @@ targets:
         # A routine or a script may mark what it says time-sensitive or an
         # alarm, which is shown through a Focus.
         com.apple.developer.usernotifications.time-sensitive: true
+        # What Home last read, shared with the Home Screen widget.
+        com.apple.security.application-groups:
+          - group.ai.kasatkin.kiteloop.mobile
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.kasatkin.kiteloop.mobile
@@ -76,8 +79,9 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
 
-  # The Live Activity for a turn sent from the phone (Widgets/), sharing its
-  # attributes with the app (Shared/).
+  # The Live Activity for a turn sent from the phone and the Home Screen widget
+  # (Widgets/), sharing with the app the activity's attributes and what Home
+  # last read (Shared/).
   KiteloopMobileWidgets:
     type: app-extension
     platform: iOS
@@ -87,6 +91,12 @@ targets:
     configFiles:
       Debug: Signing.xcconfig
       Release: Signing.xcconfig
+    # The Home Screen widget reads what the app's Home tab last read.
+    entitlements:
+      path: Widgets/KiteloopMobileWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.ai.kasatkin.kiteloop.mobile
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.kasatkin.kiteloop.mobile.widgets

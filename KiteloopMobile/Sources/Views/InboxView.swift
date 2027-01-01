@@ -46,6 +46,30 @@ struct InboxView: View {
     }
 }
 
+/// A notice read in full: what a script or an agent sent that is longer than
+/// its row shows, for a page that has the notice and no inbox behind it.
+struct NoticeTextSheet: View {
+    let notice: NoticeInfo
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(notice.text ?? "").font(.callout).textSelection(.enabled)
+                    Text(notice.byline()).font(.caption2).foregroundStyle(.tertiary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+            }
+            .navigationTitle(notice.title ?? "Notice")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 /// One notice in the list.
 struct NoticeRow: View {
     let notice: NoticeInfo

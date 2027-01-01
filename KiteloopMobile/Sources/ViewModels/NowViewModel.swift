@@ -12,6 +12,14 @@ final class NowViewModel {
         var id: String { project + "/" + item.id }
     }
 
+    /// Whether the gates have been read at least once.
+    private(set) var loaded = false
+
+    /// The gate a route asked for, among `gates`: nil when it is not there.
+    nonisolated static func gate(item: String, project: String, in gates: [Gate]) -> Gate? {
+        gates.first { $0.project == project && $0.item.id == item }
+    }
+
     var health: Health?
     var projects: [Project] = []
     var gates: [Gate] = []
@@ -35,6 +43,7 @@ final class NowViewModel {
                 found += items.filter(\.needsPerson).map { Gate(project: project.name, item: $0) }
             }
             gates = found
+            loaded = true
             report = try await client.get("/v1/report?hours=24")
             error = nil
         } catch {

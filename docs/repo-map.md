@@ -97,12 +97,12 @@ config configures; `quality/README.md` is the adoption guide.
 The iOS companion: observe and steer the Mac app over the tailnet through the
 control API. Same conventions as the Mac app — `@Observable` view models, thin
 SwiftUI views, one `ControlClient` service owning transport and SSE; the token
-lives in the keychain. Two tabs (`KiteloopMobileApp.swift`): Projects — one
-project at a time, its state, the one lever it offers, what waits on you, the
-queue and the agents — and Fleet — quiesce state and its lever, planner passes,
-the daily budget, the connection. The views under `Sources/Views/`:
-`ConnectView` and `ScannerView` (pairing), `ProjectView`, `ProjectChipRow`,
-`StatusCard`, `QueueListView`, `GateReviewView`, `ChatView`, `FleetView`,
+lives in the keychain. Four tabs (`KiteloopMobileApp.swift`): Home — every
+open project with what waits on you and its agents, a project's page one tap
+away — Waiting, Inbox, and Settings — the paired Macs, usage, and the fleet's
+controls. The views under `Sources/Views/`:
+`ConnectView` and `ScannerView` (pairing), `HomeView`, `ProjectView`, `HireAgentSheet`,
+`StatusCard`, `QueueListView`, `GateReviewView`, `ChatView`, `SettingsView`,
 `RefreshStatusBar`. `project.yml`
 is the XcodeGen spec; transport for the companion's current stage is HTTP inside the tailnet
 (WireGuard is the encryption) until `tailscale serve` adds TLS.

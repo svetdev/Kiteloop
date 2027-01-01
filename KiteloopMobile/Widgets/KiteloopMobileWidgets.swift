@@ -6,6 +6,7 @@ import WidgetKit
 struct KiteloopMobileWidgets: WidgetBundle {
     var body: some Widget {
         AgentActivityWidget()
+        HomeWidget()
     }
 }
 

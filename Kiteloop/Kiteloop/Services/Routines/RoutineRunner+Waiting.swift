@@ -17,6 +17,7 @@ struct RoutineKept {
     var deliverDigest: RoutineDigestDelivery?
     var tell: RoutineTelling?
     var morning: RoutineMorning?
+    var checkRan: ((URL) -> Void)?
 
     /// Kept beside the routines, in `directory`.
     init(directory: URL) {
@@ -62,6 +63,13 @@ extension RoutineRunner {
     var tell: RoutineTelling? {
         get { kept.tell }
         set { kept.tell = newValue }
+    }
+
+    /// Called with the project's folder when a routine's check has run there:
+    /// a check is how a script writes one of the project's numbers down.
+    var checkRan: ((URL) -> Void)? {
+        get { kept.checkRan }
+        set { kept.checkRan = newValue }
     }
 
     var morning: RoutineMorning? {

@@ -7,6 +7,35 @@ import SwiftUI
 /// is still working. Tool lines that follow each other fold into a count.
 /// Pushed onto the project's navigation stack, under a solid bar: the back
 /// button closes the conversation.
+///
+/// `ChatScreen` is the page the router puts on Home's stack: one agent's
+/// chat, with a model of its own, so it needs no project page to hold it.
+struct ChatScreen: View {
+    @Bindable var connection: ConnectionStore
+    let route: ChatRoute
+    @State private var model: AgentsViewModel
+
+    init(connection: ConnectionStore, route: ChatRoute) {
+        self.connection = connection
+        self.route = route
+        _model = State(initialValue: AgentsViewModel(chat: route, draft: AppRouter.shared.drafts[route] ?? ""))
+    }
+
+    private var client: ControlClient { ControlClient(baseURL: connection.baseURL, token: connection.token) }
+
+    var body: some View {
+        ChatView(model: model, client: client)
+            // The agent's name and its state come with the project's agents.
+            .task {
+                while !Task.isCancelled {
+                    await model.refresh(client)
+                    try? await Task.sleep(for: .seconds(10))
+                }
+            }
+            .onChange(of: model.draft) { AppRouter.shared.drafts[route] = model.draft }
+    }
+}
+
 struct ChatView: View {
     @Bindable var model: AgentsViewModel
     let client: ControlClient
@@ -54,9 +83,16 @@ struct ChatView: View {
                 .scrollDismissesKeyboard(.interactively)
                 // While this chat is on screen a push about its agent adds nothing.
                 .onAppear {
-                    PushRegistration.shared.openChat = model.chatAgent.map { .init(project: model.project, agent: $0.id) }
+                    PushRegistration.shared.openChat = model.openChat
+                    model.resume(client)
                 }
-                .onDisappear { PushRegistration.shared.openChat = nil }
+                // Another agent's chat can take this one's place with no new appearance.
+                .onChange(of: model.chatAgent?.id) { PushRegistration.shared.openChat = model.openChat }
+                // Off screen — covered, another tab, another Mac — nothing reads it.
+                .onDisappear {
+                    PushRegistration.shared.openChat = nil
+                    model.pause()
+                }
                 .onChange(of: model.transcript.count) {
                     proxy.scrollTo(working ? "working" : (model.transcript.last?.listID ?? ""), anchor: .bottom)
                 }
@@ -162,6 +198,8 @@ struct ChatView: View {
                     .accessibilityIdentifier("chat-session")
             }
         }
+        .closesOnRoute($showingSession)
+        .closesOnRoute($confirmingNewConversation)
         .sheet(isPresented: $showingSession) {
             AgentSessionSheet(model: model, client: client)
         }

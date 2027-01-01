@@ -24,6 +24,9 @@ final class ConnectionStore {
     var tokenWriter: (String, String) -> OSStatus = Keychain.write
     var tokenReader: (String) -> String?
     var tokenDeleter: (String) -> Void = Keychain.delete
+    /// Told when the current Mac becomes another, or none: what the Home
+    /// Screen widget holds was read from the Mac that was current.
+    var currentChanged: () -> Void = HomeSnapshot.forget
     /// Set when `tokenWriter` refuses the write, so the screen that just set
     /// the token can say so instead of looking paired until the next launch.
     var tokenStoreProblem: String?
@@ -91,6 +94,7 @@ final class ConnectionStore {
             let id = UUID().uuidString
             macs.append(SavedMac(id: id, name: name ?? Self.defaultName(for: url), baseURL: url,
                                  tokenAccount: "\(Self.legacyTokenAccount).\(id)"))
+            currentChanged()
             currentID = id
             save()
             loading = true
@@ -103,6 +107,7 @@ final class ConnectionStore {
     /// Makes a saved Mac current: its address and token become the connection.
     func select(_ id: String) {
         guard let mac = macs.first(where: { $0.id == id }) else { return }
+        if currentID != id { currentChanged() }
         currentID = id
         save()
         loading = true
@@ -120,6 +125,7 @@ final class ConnectionStore {
         guard currentID == id else { return save() }
         currentID = nil
         if let next = macs.first { return select(next.id) }
+        currentChanged()
         save()
         loading = true
         baseURL = ""

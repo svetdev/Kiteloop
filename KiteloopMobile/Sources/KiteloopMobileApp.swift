@@ -25,62 +25,59 @@ struct RootView: View {
 }
 
 extension RootTabView {
-    /// A tapped notification about a notice that belongs to no chat: the
-    /// inbox opens it. Any other route is the project screen's to follow.
-    private func openNotice(_ route: PushRoute?) {
-        guard let route, route.opensNotice else { return }
-        push.pendingRoute = nil
-        openedNotice = route.notice
-        tab = .inbox
+    /// Asks to notify — or, in a debug build started with a page to open,
+    /// goes to that page and asks nothing, so the page can be looked at.
+    private func start() {
+        #if DEBUG
+        if let page = AppRouter.launchDestination(ProcessInfo.processInfo.environment["KITELOOP_OPEN"]) {
+            return router.go(page)
+        }
+        #endif
+        push.start()
     }
 }
 
 struct RootTabView: View {
-    /// The tabs, so a row on Waiting can hand the person to Projects.
-    enum Tab: Hashable { case projects, waiting, inbox, fleet }
+    typealias Tab = AppRouter.Tab
 
     @Bindable var connection: ConnectionStore
     private let push = PushRegistration.shared
-    @State private var tab = Tab.projects
+    /// Which tab is up, and what each shows, is the router's to say.
+    @Bindable private var router = AppRouter.shared
     /// Held here, not by its screen: the badge counts while another tab is up.
     @State private var waiting = WaitingViewModel()
     /// What the Mac told the person; held here for the same reason.
     @State private var notices = NoticesViewModel()
-    /// The notice a tapped notification asked the inbox to open.
-    @State private var openedNotice: String?
 
     var client: ControlClient {
         ControlClient(baseURL: connection.baseURL, token: connection.token)
     }
 
     var body: some View {
-        TabView(selection: $tab) {
-            ProjectView(connection: connection)
-                .tabItem { Label("Projects", systemImage: "folder") }
-                .tag(Tab.projects)
-            WaitingView(model: waiting, client: client) { route in
-                push.pendingRoute = route
-                tab = .projects
-            }
+        TabView(selection: $router.tab) {
+            HomeView(connection: connection)
+                .tabItem { Label("Home", systemImage: "house") }
+                .tag(Tab.home)
+            WaitingView(model: waiting, client: client) { router.go($0) }
             .tabItem { Label("Waiting", systemImage: "bell") }
             .badge(waiting.count)
             .tag(Tab.waiting)
-            InboxView(model: notices, client: client, opened: $openedNotice)
+            InboxView(model: notices, client: client, opened: $router.notice)
                 .tabItem { Label("Inbox", systemImage: "tray") }
                 .badge(notices.waiting)
                 .tag(Tab.inbox)
-            FleetView(connection: connection)
-                .tabItem { Label("Fleet", systemImage: "slider.horizontal.3") }
-                .tag(Tab.fleet)
+            SettingsView(connection: connection)
+                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(Tab.settings)
         }
         // Switching Mac rebuilds every screen against the new one, so no view
         // model keeps showing the last Mac's projects.
         .id(connection.currentID)
         // Paired, so ask to notify; the token goes to whichever Mac is current.
-        .task { push.start() }
+        .task { start() }
         .task(id: "\(push.deviceToken ?? "")|\(connection.currentID ?? "")") { await push.register(with: client) }
-        .onChange(of: push.pendingRoute) { openNotice(push.pendingRoute) }
-        .onAppear { openNotice(push.pendingRoute) }
+        // Another Mac: no page of the last one's stays up.
+        .onChange(of: connection.currentID) { router.reset() }
         .task(id: connection.currentID) {
             waiting = WaitingViewModel()
             notices = NoticesViewModel()

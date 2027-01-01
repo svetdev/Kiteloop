@@ -204,9 +204,11 @@ struct FleetQuiesceStatus: Equatable, Sendable {
         guard reading.quiesced else {
             return "Pause the fleet — hold every advancing queue and, unlike a project's Pause, "
                 + "refuse new runs as well: autonomous starts and the control API alike. "
+                + "Routines send nothing while it is held. "
                 + "Runs already in flight finish at their own gate."
         }
-        let base = "Resume — lift the hold and pick back up exactly the queues this pause held."
+        let base = "Resume — lift the hold and pick back up exactly the queues this pause held. "
+            + "Routines are held too, and look for what they owe when it lifts."
         guard !reading.drained else {
             return "\(base) The fleet is quiet: nothing is mid-item, so quitting or restarting now strands nothing."
         }

@@ -35,6 +35,9 @@ final class FleetQuiesceControl {
     /// The app delegate puts the terminate here rather than this type calling
     /// `NSApp` itself, so nothing in Services reaches for AppKit.
     var onDrainedForQuit: (() -> Void)?
+    /// Called once a resume has lifted the hold: what else waited on it —
+    /// the routines, which fire nothing while the fleet is held — looks again.
+    var onResumed: (() -> Void)?
 
     init(fleet: FleetQuiesce) {
         self.fleet = fleet
@@ -83,6 +86,7 @@ final class FleetQuiesceControl {
             await fleet.resume()
             await refresh()
             isBusy = false
+            onResumed?()
         }
     }
 

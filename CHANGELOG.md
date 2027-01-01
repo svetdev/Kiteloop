@@ -9,11 +9,44 @@ entry — see the changelog convention in `CLAUDE.md`.
 ## 0.7.5 — unreleased
 
 ### Added
+- A project can keep the numbers it measures itself by — stars, visits, followers. A routine's check or `POST /v1/numbers` writes a reading down, the project's Overview and the phone show each number with its change over the week and a line of the past days, and a number with a goal or a floor sends one message when it crosses it.
+- On the phone's Home, a chevron beside each project folds its agents away so more projects fit on screen; a folded project still names who is working and shows what waits on you, and the phone remembers which ones you folded.
 - A routine with a check can send you what the check printed as the message itself, without waking its agent (`"send": "check"`, or **Send what it prints as the message** in the routine editor). It costs nothing, and the agent reads what you were sent when you next write to it.
 - A routine can stay quiet for a while after it says something (`"quietFor": 120`, or **stay quiet for** in the routine editor), so a condition that hovers around its limit is one message and not several. Run now is not held.
+- The phone opens on a Home tab: every project open on the Mac with how many things wait on you, and each agent with what it is doing or the routine it runs next. Tapping a project opens its page; tapping an agent opens its chat. It replaces the Projects tab and its row of chips; projects keep the order of the Mac's tabs, which is changed on the Mac.
+- The phone's project page follows the Mac's Overview: what waits on you, your to-dos (which you can now add as well as tick), the agents, then the latest messages. The autopilot card, the merge gate and the queue show only for a project that runs its backlog unattended or has work in one.
+- The phone's routine editor sets a routine's check, whether what the check prints is sent as the message, how long it stays quiet after it speaks, and whether each run starts a new conversation.
+- Hiring an agent from the phone is a sheet with a model picker and a place to say what the agent is for.
+- The phone's Fleet tab is now Settings: the paired Macs and usage first, with the autopilot controls folded away unless a run is up or the fleet is held.
+- A Home Screen widget for the phone shows how many things wait on you and each project's agents, as of the last time the app was open.
+- `GET /v1/overviews` returns every open project's overview in one read, in the Mac's tab order.
 - The phone's Inbox marks what you have not opened yet, and `GET /v1/notices` says when each notice was opened and how many are unread.
 
 ### Fixes
+- A routine's prompt that waited behind a busy agent has its reply written on the routine's card when that turn ends, or is shown as failed if the turn said nothing; it used to stay "queued" for good.
+- Run Now on a routine says "Running…" and cannot be pressed again until that run returns, so repeated clicks no longer start repeated runs.
+- The fleet's Pause says that it holds routines too, and Resume has them look at once for what they owe.
+- The routines' daily digest is kept as a message like any other, so the phone opens the whole digest; its push used to be the only copy, cut to 180 characters.
+- Recording a routine's run or a message no longer waits for the disk on the main thread, which caused short stalls with routines that check every few minutes.
+- An agent's own avatar image shows in the sidebar.
+- A chat opened while its agent is mid-turn counts the turn's time from when it began, not from zero.
+- The Overview picks up a to-do an agent or an editor wrote to the file while the page is open.
+- Tapping an approval on the phone opens that item's review, even from deep inside the project's routines or files, and the review shows that it is waiting for the Mac while it decides.
+- A notification that opens another agent's chat over an open one no longer leaves the first agent's notifications hidden.
+- A routine that runs on days of the month shows its schedule on the phone and can be edited there without the Mac refusing the save.
+- The Home Screen widget says when no projects are open, follows what you answer on a project's page, and is cleared when you switch or forget the Mac.
+- A phone that cannot reach the Mac keeps saying so between retries; it no longer blinks to "Connecting…".
+- A project's page on the phone shows the Autopilot card and queue only when autopilot is on for it or "Show autopilot controls" is on in Settings, and that switch is now remembered.
+- A chat on the phone stops reading from the Mac when it leaves the screen and picks up again when it returns.
+- On the phone, a tap that leads somewhere — a notification, a row on Waiting, an agent on Home — puts up exactly that page: Home, its project, then the chat, the approval or the routine's run. A chat never opens on top of another chat, open sheets close first, Back leads to the project's page, and a routine being edited asks before its changes are dropped.
+- A routine run that Kiteloop quit in the middle of is shown as failed, with the reason, where its card said "last run in progress" until the routine next ran.
+- Starting an agent you had stopped brings its chat back; the window showed "Select an Agent" for it until something else opened the chat.
+- The routine editor says so when "stay quiet for" is not a number of minutes, where it saved the routine with no quiet time.
+- Hovering a routine's status or a line of its history shows the whole reply or reason, not only what fits on the line.
+- On the phone: a project's page keeps showing its own agents when the Mac is relaunching; a chat opened from Home or a notification shows the agent's name; a message typed to one agent no longer appears in the next agent's chat; a failed read leaves the page as it was; errors reading agents are shown; a message in Latest that no routine sent opens in full; a routine the phone could not read is not opened as a blank form that could be saved over it; and the Home Screen widget gives the day for a reading that is not today's.
+- Restarting Kiteloop no longer re-runs routines that already ran: a routine that checks every few minutes could fill the run history in a day, and a weekly routine whose last run had dropped out of it was run again at launch.
+- A routine that sends only what changed no longer repeats itself when its check prints less than before: it speaks when the check prints a line it did not print last time, so one of two warnings clearing does not send the other again.
+- The copy of Kiteloop the test suite builds, which has the app's name and icon but none of your projects, opens the real Kiteloop and closes itself when you open it by hand.
 - A routine in a project that is not the tab in front no longer sends a second "Agents finished" notification beside its own message.
 - The spend report by agent names each agent beside its id, and by routine names each routine and calls the turns no routine started "Not started by a routine" where it said only "unknown".
 

@@ -62,9 +62,9 @@ struct NoticeInfo: Decodable, Identifiable, Hashable {
 }
 
 /// A routine as a person fills it in on the phone: its name, agent, prompt, a
-/// daily time and days, when to be told and how urgently. Everything else a
-/// routine has — a check, a budget, an interval, a folder — is edited on the
-/// Mac and sent back here as it was.
+/// daily time and days, its check and what the check sends, when to be told
+/// and how urgently. Everything else a routine has — a budget, an interval,
+/// a folder — is edited on the Mac and sent back here as it was.
 struct RoutineEdit: Equatable {
     static let dayNames = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -80,8 +80,18 @@ struct RoutineEdit: Equatable {
     var remindEvery = 5
     var remindTimes = 3
     var armed = true
-    /// False for a routine whose trigger is not a daily time: the phone
-    /// shows it and leaves it alone.
+    /// The command run before the prompt is sent; printing nothing means
+    /// nothing is sent. Empty for a routine with no check.
+    var precheck = ""
+    /// Whether what the check prints is the message itself, with no agent turn.
+    var sendsCheck = false
+    /// Minutes of quiet after it says something; 0 for none.
+    var quietFor = 0
+    /// Whether each firing starts a new conversation rather than continuing the agent's.
+    var fresh = false
+    /// False for a routine whose trigger is not a time on days of the week —
+    /// an event, a folder, every so many minutes, days of the month: the
+    /// phone shows it and leaves it alone.
     var editsSchedule = true
 
     init(agent: String = "") { self.agent = agent }
@@ -94,13 +104,18 @@ struct RoutineEdit: Equatable {
         armed = listed["armed"] as? Bool ?? false
         notify = RoutineNotify(rawValue: listed["notify"] as? String ?? "") ?? .each
         urgency = listed["urgency"] as? String ?? "normal"
+        precheck = listed["precheck"] as? String ?? ""
+        sendsCheck = listed["send"] as? String == "check"
+        quietFor = listed["quietFor"] as? Int ?? 0
+        fresh = listed["conversation"] as? String == "fresh"
         if let remind = listed["remind"] as? [String: Any] {
             reminds = true
             remindEvery = remind["every"] as? Int ?? remindEvery
             remindTimes = remind["times"] as? Int ?? remindTimes
         }
         let trigger = listed["trigger"] as? [String: Any] ?? [:]
-        if let at = (trigger["at"] as? String).flatMap(Self.minute) {
+        // A monthly time is not a time on days of the week: shown, left alone.
+        if trigger["monthly"] == nil, let at = (trigger["at"] as? String).flatMap(Self.minute) {
             atMinute = at
             if let named = trigger["days"] as? [String] { days = Set(named.map { $0.lowercased() }) }
         } else {
@@ -124,11 +139,26 @@ struct RoutineEdit: Equatable {
         if agent.isEmpty { found.append("Choose the agent the prompt goes to.") }
         if prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { found.append("Write the prompt to send.") }
         if editsSchedule, days.isEmpty { found.append("Choose at least one day.") }
+        if sendsCheck, check.isEmpty { found.append("Sending what the check prints needs a check command.") }
         if urgency == "alarm", reminds, remindEvery < 1 || remindTimes < 1 {
             found.append("Reminders need a number of minutes and a number of times, 1 or more.")
         }
         return found
     }
+
+    /// The check and what goes with it. No check is the key left out; the Mac
+    /// keeps `send` and `conversation` when they are, so both are said.
+    private func writeCheck(into body: inout [String: Any]) {
+        body["precheck"] = check.isEmpty ? nil : check
+        // The Mac refuses "only what changed" with no check to compare.
+        if check.isEmpty, body["whenChanged"] as? Bool == true { body["whenChanged"] = false }
+        body["send"] = sendsCheck && !check.isEmpty ? "check" : "agent"
+        body["quietFor"] = quietFor > 0 ? quietFor : NSNull()
+        body["conversation"] = fresh ? "fresh" : "continues"
+    }
+
+    /// The check command, trimmed.
+    var check: String { precheck.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// An id for a routine called `name` that none of `taken` has.
     static func id(forName name: String, taken: Set<String>) -> String {
@@ -153,6 +183,7 @@ struct RoutineEdit: Equatable {
         body["notify"] = notify.rawValue
         body["urgency"] = urgency
         body["remind"] = urgency == "alarm" && reminds ? ["every": remindEvery, "times": remindTimes] : NSNull()
+        writeCheck(into: &body)
         if editsSchedule {
             var trigger = body["trigger"] as? [String: Any] ?? [:]
             trigger["at"] = Self.clock(atMinute)

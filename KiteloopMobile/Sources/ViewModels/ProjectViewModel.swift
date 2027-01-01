@@ -1,14 +1,19 @@
 import Foundation
 import Observation
 
-/// One project at a time — the one the picker names — read as a person on a
-/// phone wants it: is it running, what on, does it need me, and the one lever
-/// that changes that. Everything refreshes together every few seconds while
-/// the screen is up, so the spinner is never older than the numbers.
+/// One project — the one its page was opened for — read as a person on a
+/// phone wants it: what waits on me, my to-dos, who is on duty, and for a
+/// project that runs its backlog unattended, the one lever that changes that.
+/// Everything refreshes together every few seconds while the screen is up.
 @Observable @MainActor
 final class ProjectViewModel {
     var projects: [Project] = []
-    var selected = ""
+    /// The project the page shows. It does not move to another when the Mac
+    /// closes this one: the page says so instead.
+    let selected: String
+    /// The project as the Mac's Overview page has it; nil from a Mac older
+    /// than that read.
+    var overview: ProjectOverviewInfo?
     var autopilot: AutopilotReply?
     var agents: [AgentInfo] = []
     /// Whether the last refresh worked, how old it is, and what failed if not.
@@ -20,7 +25,25 @@ final class ProjectViewModel {
     /// Whether the Mac speaks the API this phone calls; matched until `/health` says otherwise.
     var compatibility = APICompatibility.matched
 
+    init(project: String) { selected = project }
+
     var project: Project? { projects.first { $0.name == selected } }
+    /// Whether the Mac still has the project open, once it has answered.
+    var isOpen: Bool { freshness.lastSuccess == nil || project != nil }
+    /// Where the phone keeps "Show autopilot controls", Settings' switch.
+    static let autopilotControlsKey = "showsAutopilotControls"
+
+    /// Whether the page shows the autopilot's card and the queue: only for a
+    /// project that runs its backlog unattended, or one mid-merge — or when
+    /// the person asked for the controls in Settings. Items in the backlog
+    /// do not bring them up on their own.
+    func usesAutopilot(controlsShown: Bool) -> Bool {
+        Self.usesAutopilot(tone: state.tone, atMergeGate: project?.gate?.item != nil, controlsShown: controlsShown)
+    }
+
+    nonisolated static func usesAutopilot(tone: ProjectState.Tone, atMergeGate: Bool, controlsShown: Bool) -> Bool {
+        controlsShown || tone != .off || atMergeGate
+    }
     var state: ProjectState { ProjectState(autopilot: autopilot, project: project) }
 
     func refresh(_ client: ControlClient) async {
@@ -29,10 +52,15 @@ final class ProjectViewModel {
             let health: Health = try await client.get("/health")
             compatibility = .judge(macVersion: health.apiVersion)
             projects = (try await client.get("/v1/projects", as: ProjectsReply.self).projects) ?? []
-            if !projects.contains(where: { $0.name == selected }) { selected = projects.first?.name ?? "" }
-            if !selected.isEmpty {
+            if project != nil {
                 autopilot = try await client.get(client.query("/v1/autopilot", [("project", selected)]))
                 agents = (try await client.get(client.query("/v1/agents", [("project", selected)]), as: AgentsReply.self).agents) ?? []
+                // One read that fails leaves the page as it was, not empty.
+                let read: ProjectOverviewInfo? = try? await client.get(client.query("/v1/overview", [("project", selected)]))
+                if let read {
+                    overview = read
+                    HomeSnapshot.note(read)
+                }
             }
             freshness.succeed(at: Date())
         } catch { freshness.fail(error, host: Self.host(of: client.baseURL)) }
@@ -43,24 +71,28 @@ final class ProjectViewModel {
         baseURL.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
     }
 
-    /// Moves a project before another (or to the end, on nil) — locally at
-    /// once, so the row settles under the finger, and on the Mac through the
-    /// same move a tab drop makes there, so both surfaces keep one order. The
-    /// next refresh reads the Mac's answer back.
-    func reorder(_ client: ControlClient, project: String, before: String?) async {
-        guard project != before, let from = projects.firstIndex(where: { $0.name == project }) else { return }
-        let moving = projects.remove(at: from)
-        if let before, let to = projects.firstIndex(where: { $0.name == before }) {
-            projects.insert(moving, at: to)
-        } else {
-            projects.append(moving)
-        }
-        var body: [String: Any] = ["project": project]
-        if let before { body["before"] = before }
+    /// Adds one of the person's own to-dos to the project's list.
+    func addTodo(_ client: ControlClient, title: String) async -> Bool {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return false }
+        return await change(client) { _ = try await client.post("/v1/todos", ["project": self.selected, "title": title]) }
+    }
+
+    /// Marks a to-do done.
+    func finish(_ client: ControlClient, todo: TodoInfo) async {
+        _ = await change(client) { _ = try await client.post("/v1/todos/\(todo.id)/done", ["project": self.selected]) }
+    }
+
+    private func change(_ client: ControlClient, _ move: () async throws -> Void) async -> Bool {
         do {
-            _ = try await client.post("/v1/projects/reorder", body)
+            try await move()
             error = nil
-        } catch { self.error = error.localizedDescription }
+            await refresh(client)
+            return true
+        } catch {
+            self.error = NowViewModel.refusalText(error)
+            return false
+        }
     }
 
     /// The one lever: pause after the item in flight, or resume. Which one is

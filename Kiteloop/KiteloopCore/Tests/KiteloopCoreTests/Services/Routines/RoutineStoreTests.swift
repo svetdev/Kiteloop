@@ -83,6 +83,7 @@ final class RoutineStoreTests: XCTestCase {
     func testTheLedgerIsReadableByItsOwnerAlone() throws {
         let store = try store()
         store.append(RoutineRun(routine: "x", scheduledFor: nil, at: .now, outcome: .skipped))
+        RoutineStore.flush()
 
         let attributes = try FileManager.default.attributesOfItem(atPath: store.runsURL.path(percentEncoded: false))
         XCTAssertEqual(attributes[.posixPermissions] as? Int, 0o600)
@@ -100,6 +101,31 @@ final class RoutineStoreTests: XCTestCase {
 
         XCTAssertEqual(kept.count, RoutineStore.retentionLimit)
         XCTAssertEqual(kept.first?.id, "r2")
+    }
+
+    func testARoutinesNewestRunIsReadBackWhateverItsAge() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let long = now.addingTimeInterval(-RoutineStore.retentionAge - 86_400)
+        let older = RoutineRun(id: "older", routine: "monthly", scheduledFor: nil,
+                               at: long.addingTimeInterval(-86_400), outcome: .started)
+        let newest = RoutineRun(id: "newest", routine: "monthly", scheduledFor: long, at: long, outcome: .started)
+
+        XCTAssertEqual(RoutineStore.fold([older, newest], now: now).map(\.id), ["newest"])
+    }
+
+    func testAFrequentRoutineDoesNotPushAnothersLastRunOut() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let weekly = RoutineRun(id: "weekly", routine: "review", scheduledFor: now.addingTimeInterval(-3 * 86_400),
+                                at: now.addingTimeInterval(-3 * 86_400), outcome: .started)
+        let polls = (0..<RoutineStore.retentionLimit + 2).map {
+            RoutineRun(id: "p\($0)", routine: "poll", scheduledFor: nil, at: now, outcome: .skipped)
+        }
+
+        let kept = RoutineStore.fold([weekly] + polls, now: now)
+
+        XCTAssertEqual(kept.first?.id, "weekly", "the oldest stays first")
+        XCTAssertEqual(kept.filter { $0.routine == "poll" }.count, RoutineStore.retentionLimit)
+        XCTAssertEqual(kept.last?.id, "p\(RoutineStore.retentionLimit + 1)")
     }
 
     // MARK: - Reading a routine from a request

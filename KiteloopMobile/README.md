@@ -32,12 +32,13 @@ new.
 | Method | Path | Screen | For |
 |---|---|---|---|
 | POST | `/v1/pair` | Connect | The pairing QR's one-time code, traded for this phone's own token |
-| GET | `/v1/projects` | Projects | The chip row, each project's run and queue depth, in the Mac's tab order, and the file the Mac pinned for it (`pinned`), shown first |
-| POST | `/v1/projects/reorder` | Projects | A chip dragged to a new place — the same move as a tab drop on the Mac |
-| GET | `/v1/autopilot?project=` | Projects | The status card: state, item, phase, session spend |
-| POST | `/v1/autopilot/pause` | Projects | The one lever while running or idle |
-| POST | `/v1/autopilot/resume` | Projects | The one lever while paused |
-| GET | `/v1/backlog?project=` | Projects, Queue | Gates waiting on you; the queue list |
+| GET | `/v1/overviews` | Home | Every open project in one read, in the Mac's tab order: what waits on you, each agent and the routine it runs next |
+| GET | `/v1/overview?project=` | Project | One project as the Mac's Overview has it: its waiting rows, to-dos, agents with their routines, the latest messages. Home reads it per project from a Mac older than `/v1/overviews` |
+| GET | `/v1/projects` | Project, Home | A project's run and queue depth and the file the Mac pinned for it (`pinned`), shown first; the project list for a Mac older than `/v1/overviews` |
+| GET | `/v1/autopilot?project=` | Project | The status card: state, item, phase, session spend |
+| POST | `/v1/autopilot/pause` | Project | The one lever while running or idle |
+| POST | `/v1/autopilot/resume` | Project | The one lever while paused |
+| GET | `/v1/backlog?project=` | Project, Queue | Gates waiting on you; the queue list |
 | GET | `/v1/backlog/detail?project=&item=` | Gate review, Queue | An item's detail file |
 | GET | `/v1/backlog/diff?project=&item=` | Gate review | The diff an item's branch carries |
 | POST | `/v1/backlog/approve` | Gate review | Approve or reject an item at the gate |
@@ -48,7 +49,7 @@ new.
 | POST | `/v1/backlog/release` | Queue | Release a retired item for autopilot |
 | GET | `/v1/grooming?project=` | Queue | What grooming an item still needs |
 | GET | `/v1/report?hours=` | Gate review | The portfolio report behind the gates waiting on you |
-| GET | `/v1/agents?project=` | Projects | The agent list and who is working |
+| GET | `/v1/agents?project=` | Project | The agent list and who is working |
 | GET | `/v1/agents/transcript?project=&agent=` | Chat | The conversation, one line per tool call |
 | POST | `/v1/agents/message` | Chat | A message to an agent |
 | GET | `/v1/agents/events?project=&agent=` | Chat | The chat as it happens: each reply as it streams, and the agent's working state |
@@ -61,10 +62,10 @@ new.
 | POST | `/v1/agents/mode` | Chat | The agent's permission mode, changed as `/mode` changes it on the Mac |
 | GET | `/v1/agents/tasks?project=&agent=` | Chat | The subagents and background shells the agent's session has running |
 | POST | `/v1/agents/tasks/stop` | Chat | Stop one of them and leave the session going |
-| POST | `/v1/agents` | Projects | Hire an agent into the project |
+| POST | `/v1/agents` | Project | Hire an agent into the project: its name, its model, what it is for |
 | GET | `/v1/routines?project=` | Routines | A project's routines: what fires each, when it next runs, how it last went |
-| GET | `/v1/routines/runs?routine=` | Routines, Projects | One routine's last firings, and the one run a tapped routine notification opens; without `routine`, the ledger the Digest page reads the held replies from |
-| PUT | `/v1/routines/{id}` | Routines | Make a routine, reword one or change its daily time, arm or disarm it, or change when its runs are announced — sent back whole with what the form holds written over it |
+| GET | `/v1/routines/runs?routine=` | Routines, Project | One routine's last firings, and the one run a tapped routine notification opens; without `routine`, the ledger the Digest page reads the held replies from |
+| PUT | `/v1/routines/{id}` | Routines | Make a routine, reword one or change its daily time, arm or disarm it, change its check and whether what the check prints is sent as the message, or change when its runs are announced — sent back whole with what the form holds written over it |
 | POST | `/v1/routines/{id}/run` | Routines | Send a routine's prompt now |
 | POST | `/v1/routines/{id}/rehearse` | Routines | What a routine would do if its trigger fired now; nothing is sent |
 | DELETE | `/v1/routines/followups/{id}` | Routines | Take back a follow-up the routine's agent set |
@@ -73,22 +74,23 @@ new.
 | GET | `/v1/memory/proposals?project=` | Waiting | What each project's agents, or the librarian, want remembered, merged or forgotten |
 | POST | `/v1/memory/proposals/approve` | Waiting | Say yes to one: the change is made to the agent's memory |
 | POST | `/v1/memory/proposals/reject` | Waiting | Say no to one: memory is left as it is |
-| GET | `/v1/workspace/changes?project=` | Chat, Projects | What the agents have changed so far, before any gate |
-| GET | `/v1/workspace/file?project=&path=` | Chat, Projects | A file a tool line names, or a folder of the project, read-only |
-| GET | `/v1/preview/screenshot?project=` | Projects | The Mac's web preview, as a picture |
+| GET | `/v1/workspace/changes?project=` | Chat, Project | What the agents have changed so far, before any gate |
+| GET | `/v1/workspace/file?project=&path=` | Chat, Project | A file a tool line names, or a folder of the project, read-only |
+| GET | `/v1/preview/screenshot?project=` | Project | The Mac's web preview, as a picture |
 | GET | `/v1/notices` | Inbox | What the Mac told you, newest first, which of it you have not opened, and how many alarms wait |
-| POST | `/v1/notices/{id}/acknowledge` | Inbox, Waiting, Projects, a notification | Say an alarm has been seen: from its notification's button, the Inbox, its row in Waiting, or a routine run's sheet |
+| POST | `/v1/notices/{id}/acknowledge` | Inbox, Waiting, Project, a notification | Say an alarm has been seen: from its notification's button, the Inbox, its row in Waiting, or a routine run's sheet |
 | POST | `/v1/notices/{id}/opened` | Inbox, a notification | Say a notice has been opened: when its notification is tapped, or when it is opened in the Inbox |
-| POST | `/v1/todos/{id}/done` | Waiting | Mark one of your to-dos done, from its row |
+| POST | `/v1/todos` | Project | Add one of your own to-dos to the project's list |
+| POST | `/v1/todos/{id}/done` | Waiting, Project | Mark one of your to-dos done, from its row |
 | POST | `/v1/devices/push` | (launch) | This phone's push token, so the Mac can tell it when something needs it |
 | POST | `/v1/devices/activity` | Chat | A turn's Live Activity token, so the Mac moves the lock screen on while the phone sleeps |
-| GET | `/v1/fleet/quiesce` | Fleet | Whether the fleet is taking work |
-| POST | `/v1/fleet/quiesce` | Fleet | Stop taking new work |
-| POST | `/v1/fleet/resume` | Fleet | Take work again |
-| GET | `/v1/usage` | Fleet | The rate limit closest to reached, and the day's spend per project |
-| GET | `/v1/coordinator/refill` | Fleet | The Planner's passes today and its ceiling |
-| PUT | `/v1/coordinator/refill` | Fleet | A new pass ceiling |
-| GET | `/v1/coordinator/scheduling` | Fleet | The shared daily budget and the last decision |
+| GET | `/v1/fleet/quiesce` | Settings | Whether the fleet is taking work |
+| POST | `/v1/fleet/quiesce` | Settings | Stop taking new work |
+| POST | `/v1/fleet/resume` | Settings | Take work again |
+| GET | `/v1/usage` | Settings | The rate limit closest to reached, and the day's spend per project |
+| GET | `/v1/coordinator/refill` | Settings | The Planner's passes today and its ceiling |
+| PUT | `/v1/coordinator/refill` | Settings | A new pass ceiling |
+| GET | `/v1/coordinator/scheduling` | Settings | The shared daily budget and the last decision |
 
 `../scripts/check-companion-api-list.py` keeps this table honest: every path the
 app's sources call is a row here, every row is a path the sources call, and

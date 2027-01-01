@@ -45,6 +45,7 @@ struct QueueListView: View {
                     .accessibilityLabel("Add an idea")
             }
         }
+        .closesOnRoute($filing)
         .sheet(isPresented: $filing) {
             FileIdeaSheet(project: project) { title, note, groom in
                 await model.file(client, title: title, note: note, groom: groom)

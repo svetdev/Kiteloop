@@ -242,9 +242,10 @@ package struct ProjectOverview: Equatable, Sendable {
 
     /// The overview as `GET /v1/overview` returns it. `waiting` is this
     /// project's rows of the waiting list, already written out.
-    package func json(project: String, waiting: [[String: Any]], today: String,
+    package func json(project: String, waiting: [[String: Any]], numbers: [ProjectNumber] = [], today: String,
                       calendar: Calendar) -> [String: Any] {
         [
+            "numbers": numbers.map(\.json),
             "project": project,
             // A due to-do is a waiting row and a to-do both; the line counts it once, as the page does.
             "summary": summary(waiting: waiting.filter { $0["kind"] as? String != "todo" }.count),

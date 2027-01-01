@@ -380,6 +380,10 @@ Status codes used: 200, 201, 202, 400, 401, 403, 404, 409, 413, 422, 500, 503.
 | POST | `/v1/todos/{id}/reopen` | Open a to-do again |
 | DELETE | `/v1/todos/{id}?project=` | Remove a to-do |
 | GET | `/v1/overview?project=` | A project in one read, as its Overview page shows it: what waits, the to-dos, each agent and its routines, the latest notices, the backlog's counts |
+| GET | `/v1/overviews` | Every open project that way, in one read and in the Mac's tab order |
+| GET | `/v1/numbers?project=` | The numbers a project measures itself by: each one's newest reading, its move over the week and a value a day |
+| POST | `/v1/numbers` | Write down a reading of one of a project's numbers, or say its label, goal and floor |
+| DELETE | `/v1/numbers/{name}?project=` | Stop keeping one of a project's numbers |
 | GET | `/v1/agents?project=` | List a project's agents — id, name, model, state, and its budget against what it has spent |
 | POST | `/v1/agents` | Hire (summon) an agent into a project |
 | PATCH | `/v1/agents` | Change an agent already on the team — name, model, prompt, tools, rules, its day or month budget |
@@ -4913,12 +4917,97 @@ curl -s -H "$H" "$B/overview?project=house"
 |---|---|
 | `summary` | One line: agents, armed routines, to-dos, what waits — a due to-do counted as a to-do, not again as waiting |
 | `waiting` | This project's rows of [`GET /v1/attention`](#get-v1attention), in its shape |
+| `numbers` | What the project measures itself by, as [`GET /v1/numbers`](#get-v1numbers) lists it; empty for a project that keeps none |
 | `todos` | The open to-dos, as [`GET /v1/todos`](#get-v1todos) lists them, each with a `detail` line (`overdue since …`, `due …`, how it repeats) |
 | `onDuty` | Each agent: `name`, `state` (`idle`, `working`, `stopped`; `null` for an agent a routine names that is not on the team), `standing` in words, `onCall` (no routine), `needsALook`, and `duties` — per routine its `routine` id, `name`, `trigger` in words, `armed`, `next`, `lastOutcome`, `lastAt`, `needsALook` |
 | `latest` | The newest notice from each routine and each `/v1/notify` source that names this project, newest first, as [`GET /v1/notices`](#get-v1notices) lists them |
 | `work` | The backlog's counts — `ready`, `inProgress`, `atApproval`, `blocked` — and whether autopilot is `running`; `null` for a project with no backlog |
 
 **Status:** 200 · 400 (no `project`) · 404 (project not open)
+
+### GET /v1/overviews
+
+Every open project as [`GET /v1/overview`](#get-v1overview) returns one, in a
+single read — the front page across projects the phone's Home tab draws. Read
+scope.
+
+```bash
+curl -s -H "$H" $B/overviews
+```
+
+| Field | Meaning |
+|---|---|
+| `projects` | One overview per open project, in the order the Mac shows its tabs |
+
+**Status:** 200
+
+### GET /v1/numbers
+
+The numbers a project measures itself by — stars, visits, followers, whatever
+it chose — as its Overview page and the phone show them. Read scope.
+
+```bash
+curl -s -H "$H" "$B/numbers?project=house"
+```
+
+Readings are kept one JSON object a line in the project's
+`.kiteloop/numbers.jsonl`, and what is said about each number in
+`.kiteloop/numbers.json`. A script with no credential — a routine's check —
+adds a reading by appending a line:
+
+```bash
+echo '{"name":"stars","value":41,"at":"2027-01-01T20:00:00Z"}' >> .kiteloop/numbers.jsonl
+```
+
+A line that is not a reading is left where it is and counts for nothing.
+
+| Field | Meaning |
+|---|---|
+| `name` | What its readings are filed under: letters, digits, `-` and `_` |
+| `label` | What the pages call it; the name where none was given |
+| `value`, `at` | The newest reading and when it was taken |
+| `change` | The newest reading less the last one a week or more before it, or less the first reading where none is that old; `null` with one reading |
+| `goal`, `floor` | Where it should get to and what it should not fall under, where the project said |
+| `reachedGoal`, `belowFloor` | Whether the newest reading is at or over the goal, or under the floor |
+| `points` | The last reading of each of the past 30 days that has one, oldest first, as `day` (`yyyy-MM-dd`) and `value` |
+
+**Status:** 200 · 400 (no `project`) · 404 (project not open)
+
+### POST /v1/numbers
+
+Writes down a reading of one of a project's numbers, taken now. Operate scope.
+
+```bash
+curl -s -H "$H" -d '{"project":"house","name":"stars","value":41,"label":"GitHub stars","goal":100}' $B/numbers
+```
+
+| Field | Meaning |
+|---|---|
+| `project`, `name` | Required. The name is letters, digits, `-` and `_` |
+| `value` | The reading. Absent, only what is said about the number changes |
+| `label` | What the pages call it |
+| `goal`, `floor` | Where it should get to, and what it should not fall under |
+
+`label`, `goal` and `floor` stand until sent again; `null` takes one away. The
+first time a reading is at or over the goal, or under the floor, the person is
+sent a notice naming the project; it is said again only after the number has
+come back across the line. A reading a script appended to the file is looked
+at the same way when a routine's check has run in the project.
+
+Answers the number as [`GET /v1/numbers`](#get-v1numbers) lists it.
+
+**Status:** 200 · 400 (no `name`, a name with other characters, a `value` that is not a number, or nothing to write down) · 404 (project not open)
+
+### DELETE /v1/numbers/{name}
+
+Takes a number's readings and what was said about it out of the project's
+files. Operate scope.
+
+```bash
+curl -s -X DELETE -H "$H" "$B/numbers/stars?project=house"
+```
+
+**Status:** 200 (`{"removed": "stars"}`) · 404 (project not open, or no such number)
 
 ### POST /v1/devices/activity
 
@@ -7001,7 +7090,7 @@ letters, digits and hyphens.
 | `quietFor` | no | Minutes of quiet after a firing that said something — a turn that began, or a check sent as it was. A scheduled or triggered firing inside them is `skipped`, with a `reason` such as `it said something 20 min ago, inside its quiet 120 min`; Run now is not held. A firing skipped this way is not what `whenChanged` compares the next check with, so what is still true when the quiet ends is sent then. Absent on a replacement keeps what it had; `null` clears it |
 | `urgency` | no | How hard what it says tries to be seen: `normal` (the default), `time-sensitive` or `alarm` — as for [`POST /v1/notify`](#post-v1notify). A replacement that does not say keeps what it had |
 | `remind` | no | With `urgency: alarm`: `{"every": 2, "times": 5}`, how a firing nobody acknowledged is pushed again. Absent on a replacement keeps it; `null` clears it |
-| `whenChanged` | no | With a `precheck`: `true` sends only when the check prints something it did not print the last time a turn started on it — a list of open pull requests that has not moved is skipped, recorded as `its check printed what it printed last time` |
+| `whenChanged` | no | With a `precheck`: `true` sends only when the check prints a line it did not print last time — a list of open pull requests that has not moved is skipped, recorded as `its check printed what it printed last time`, and one that only lost a line as `its check printed nothing it had not printed last time`; a line that goes away and comes back is new again |
 | `armed` | no | `false` for a new routine. A replacement that does not say keeps what it had |
 
 ```bash

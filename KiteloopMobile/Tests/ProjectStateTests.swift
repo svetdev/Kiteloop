@@ -51,4 +51,12 @@ final class ProjectStateTests: XCTestCase {
         XCTAssertNil(state.action)
         XCTAssertFalse(state.running)
     }
+
+    func testTheAutopilotCardShowsOnlyForAProjectThatUsesItOrWhenAskedFor() {
+        XCTAssertFalse(ProjectViewModel.usesAutopilot(tone: .off, atMergeGate: false, controlsShown: false),
+                       "items in the backlog do not bring it up")
+        XCTAssertTrue(ProjectViewModel.usesAutopilot(tone: .idle, atMergeGate: false, controlsShown: false))
+        XCTAssertTrue(ProjectViewModel.usesAutopilot(tone: .off, atMergeGate: true, controlsShown: false))
+        XCTAssertTrue(ProjectViewModel.usesAutopilot(tone: .off, atMergeGate: false, controlsShown: true))
+    }
 }

@@ -55,10 +55,34 @@ package struct RoutineNotice: Equatable, Sendable {
                routine: routine, run: run, urgency: urgency, remind: remind)
     }
 
-    /// Whether a check's output is what the routine's last started turn was
-    /// sent: the reason a `whenChanged` routine has nothing new to say.
-    package static func unchanged(_ output: String, since runs: [RoutineRun]) -> Bool {
-        runs.last { $0.checked != nil }?.checked == Notice.digest(output)
+    /// What a check's output is beside the one the routine last compared.
+    package enum Change: Equatable, Sendable {
+        /// The same text.
+        case same
+        /// Different, but every line of it was in the last one: lines went
+        /// away and none came.
+        case nothingNew
+        /// It has a line the last one did not, or there is no last one.
+        case new
+    }
+
+    /// How a check's output differs from the last the routine kept: the
+    /// reason a `whenChanged` routine has nothing new to say. A run from
+    /// before lines were kept is compared as a whole.
+    package static func change(_ output: String, since runs: [RoutineRun]) -> Change {
+        guard let last = runs.last(where: { $0.checked != nil }) else { return .new }
+        if last.checked == Notice.digest(output) { return .same }
+        guard let told = last.checkedLines else { return .new }
+        return Set(lines(of: output)).isSubset(of: told) ? .nothingNew : .new
+    }
+
+    /// A check's output as the lines it is compared by: each line that is
+    /// not blank, trimmed, as a digest.
+    package static func lines(of output: String) -> [String] {
+        output.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .map(Notice.digest)
     }
 
     /// The alert's title: the routine's name, and what became of the run

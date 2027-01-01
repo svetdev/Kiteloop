@@ -277,6 +277,20 @@ final class RoutineDraftTests: XCTestCase {
     }
 
     /// Days left unchosen on the schedule do not stop an event or a folder.
+    func testAQuietTimeThatIsNotMinutesIsAProblemAndNotDropped() {
+        var draft = RoutineDraft(agent: "Claude")
+        draft.name = "Air"
+        draft.prompt = "Look."
+        let before = draft.problems
+
+        draft.quietFor = "2h"
+        XCTAssertEqual(draft.problems, before + ["Stay quiet for takes a number of minutes, 1 or more."])
+        draft.quietFor = "0"
+        XCTAssertEqual(draft.problems, before + ["Stay quiet for takes a number of minutes, 1 or more."])
+        draft.quietFor = " 120 "
+        XCTAssertEqual(draft.problems, before)
+    }
+
     func testAScheduleProblemDoesNotStopAnotherKindOfTrigger() {
         var draft = RoutineDraft(agent: "Claude")
         draft.name = "Inbox"

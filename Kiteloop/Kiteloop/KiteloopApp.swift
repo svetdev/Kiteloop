@@ -157,6 +157,8 @@ struct KiteloopApp: App {
     }
 
     init() {
+        // The suite's copy, opened by hand, goes no further than this.
+        UITestingSupport.handOverIfTestHostCopy()
         // Before anything reads a token.
         Self.installSecretStores()
         // The login shell's PATH is captured once per launch; asking for it
@@ -287,6 +289,7 @@ struct KiteloopApp: App {
         let ledger = dailySpendLedger
         let configStore = globalConfigStore
         controlServer.routines = runner
+        fleetQuiesce.onResumed = { [weak runner] in runner?.look() }
         controlServer.spendLedger = ledger.spendLedger
         controlServer.settings = configStore
         controlServer.updater = softwareUpdater
@@ -318,11 +321,15 @@ struct KiteloopApp: App {
             controlRegistry.openProjects.map { ($0.session.project.rootURL.lastPathComponent, $0.session.project.rootURL) }
         }
         runner.morning = { now, schedule in TodoNagger.shared.look(now: now, schedule: schedule) }
+        runner.checkRan = { folder in Task { await NumberCrossings.tell(in: folder, center: NoticeCenter.shared) } }
         runner.deliverDigest = { title, body in
-            // A banner whether or not the app is in front, as a notice the
-            // person set up is, and the phone's "finished" push.
-            NotificationService.shared.notifyHookFired(ruleID: "routine-digest", title: title, body: body)
-            PushRelay.shared.relay(NotificationItem(agentID: "", type: .complete, title: title, body: body))
+            // A notice like any a routine sends: a banner, a push, and a
+            // line in the log, so the phone opens the whole digest and not
+            // the push's first lines.
+            Task {
+                _ = await NoticeCenter.shared.raise(Notice(at: Date(), title: title, text: body, source: "routine",
+                                                           urgency: .normal))
+            }
         }
         controlRegistry.projectOpened = { [weak runner] in runner?.look() }
         runner.start()

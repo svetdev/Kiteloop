@@ -187,6 +187,50 @@ final class KiteloopControlServerTodosTests: XCTestCase {
                        "an alarm with a project is acknowledged on that project's Overview")
     }
 
+    // MARK: - The numbers
+
+    func testAReadingIsWrittenDownListedShownOnTheOverviewAndItsGoalSaidOnce() async throws {
+        _ = try registerProject(named: "house")
+
+        let first = await call("POST", "/v1/numbers", body: ["project": "house", "name": "stars", "value": 48,
+                                                             "label": "GitHub stars", "goal": 50])
+        XCTAssertEqual(first.status, 200)
+        XCTAssertEqual([first.json["label"] as? String, first.json["name"] as? String], ["GitHub stars", "stars"])
+        XCTAssertEqual(first.json["reachedGoal"] as? Bool, false)
+        XCTAssertTrue(pushed.isEmpty)
+
+        now += 3600
+        let second = await call("POST", "/v1/numbers", body: ["project": "house", "name": "stars", "value": 51])
+        XCTAssertEqual(second.json["change"] as? Double, 3)
+        XCTAssertEqual(pushed.map(\.text), ["GitHub stars reached 50: now 51"])
+        XCTAssertEqual(pushed.first?.project, "house")
+        now += 3600
+        _ = await call("POST", "/v1/numbers", body: ["project": "house", "name": "stars", "value": 52])
+        XCTAssertEqual(pushed.count, 1, "over its goal already: said once")
+
+        let listed = await call("GET", "/v1/numbers", query: ["project": "house"])
+        XCTAssertEqual((listed.json["numbers"] as? [[String: Any]])?.map { $0["value"] as? Double }, [52])
+        let overview = await call("GET", "/v1/overview", query: ["project": "house"])
+        XCTAssertEqual((overview.json["numbers"] as? [[String: Any]])?.first?["goal"] as? Double, 50)
+
+        let refused = await call("POST", "/v1/numbers", body: ["project": "house", "name": "my stars", "value": 1])
+        XCTAssertEqual(refused.status, 400)
+        let nothing = await call("POST", "/v1/numbers", body: ["project": "house", "name": "stars"])
+        XCTAssertEqual(nothing.status, 400)
+        let removed = await call("DELETE", "/v1/numbers/stars", query: ["project": "house"])
+        XCTAssertEqual(removed.json["removed"] as? String, "stars")
+        let gone = await call("DELETE", "/v1/numbers/stars", query: ["project": "house"])
+        XCTAssertEqual(gone.status, 404)
+    }
+
+    func testANumbersLineRunsFromItsLowestValueAtTheBottomToItsHighestAtTheTop() {
+        let rect = CGRect(x: 0, y: 0, width: 60, height: 20)
+        let rising = NumberLine(values: [10, 20, 30]).path(in: rect).boundingRect
+        XCTAssertEqual([rising.minX, rising.maxX, rising.minY, rising.maxY], [0, 60, 0, 20])
+        XCTAssertEqual(NumberLine(values: [5, 5]).path(in: rect).boundingRect.midY, 10, "a number that did not move is a level line")
+        XCTAssertTrue(NumberLine(values: [5]).path(in: rect).isEmpty, "one value is no line")
+    }
+
     // MARK: - The overview
 
     func testTheOverviewIsAProjectInOneRead() async throws {
@@ -214,6 +258,21 @@ final class KiteloopControlServerTodosTests: XCTestCase {
         XCTAssertEqual(overview.json["summary"] as? String, "1 agent · 1 to do · 1 waiting on you")
         let closed = await call("GET", "/v1/overview", query: ["project": "barn"])
         XCTAssertEqual(closed.status, 404)
+    }
+
+    func testTheOverviewsAreEveryOpenProjectInTabOrder() async throws {
+        let house = try registerProject(named: "house")
+        let barn = try registerProject(named: "barn")
+        registry.projectOrder = [house.project.id, barn.project.id]
+        _ = await call("POST", "/v1/todos", body: ["project": "barn", "title": "Order hay"])
+
+        let overviews = await call("GET", "/v1/overviews")
+
+        XCTAssertEqual(overviews.status, 200)
+        let projects = try XCTUnwrap(overviews.json["projects"] as? [[String: Any]])
+        XCTAssertEqual(projects.map { $0["project"] as? String }, ["house", "barn"])
+        XCTAssertEqual(projects.map { ($0["todos"] as? [[String: Any]])?.count }, [0, 1])
+        XCTAssertNotNil(projects.first?["summary"] as? String)
     }
 
     // MARK: - The morning's push

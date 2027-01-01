@@ -105,7 +105,10 @@ extension AttentionRow {
         case .question, .plan, .prompt:
             info["kind"] = "question"
             info["agent"] = agentId ?? ""
-        case .approval, .stale, .configChange, .alarm, .todo, .other:
+        case .approval:
+            info["kind"] = "approval"
+            info["item"] = itemId ?? ""
+        case .stale, .configChange, .alarm, .todo, .other:
             info["kind"] = "approval"
         }
         return PushRoute(userInfo: info)

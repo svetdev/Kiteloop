@@ -53,6 +53,7 @@ struct RoutinesView: View {
             }
         }
         .sheet(isPresented: $making) { RoutineEditView(model: model, client: client, id: nil) }
+        .closesOnRoute($making)
         .navigationDestination(for: RoutineDetailRoute.self) { route in
             RoutineDetailView(model: model, client: client, id: route.id)
         }
@@ -152,6 +153,8 @@ struct RoutineDetailView: View {
             }
         }
         .sheet(isPresented: $editing) { RoutineEditView(model: model, client: client, id: id) }
+        .closesOnRoute($editing)
+        .closesOnRoute($showsRehearsal)
         .sheet(isPresented: $showsRehearsal) {
             if let rehearsal = model.rehearsal {
                 RoutineRehearsalSheet(title: model.routine(id)?.title ?? id, rehearsal: rehearsal)

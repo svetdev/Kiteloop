@@ -153,4 +153,28 @@ final class ConnectionStoreTests: XCTestCase {
         XCTAssertEqual(relaunched.current?.name, "Work MacBook")
         XCTAssertEqual(relaunched.token, "work")
     }
+
+    func testTheWidgetsReadingIsForgottenWhenTheCurrentMacChanges() throws {
+        let suite = "connection-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = ConnectionStore(defaults: defaults, tokenReader: { _ in "t" })
+        store.tokenWriter = { _, _ in errSecSuccess }
+        store.tokenDeleter = { _ in }
+        var forgotten = 0
+        store.currentChanged = { forgotten += 1 }
+
+        store.pair(baseURL: "http://a:4517", token: "t")
+        XCTAssertEqual(forgotten, 1)
+        store.pair(baseURL: "http://a:4517", token: "t2")
+        XCTAssertEqual(forgotten, 1, "the same Mac again is no change")
+        store.pair(baseURL: "http://b:4517", token: "t")
+        XCTAssertEqual(forgotten, 2)
+        store.select(store.macs[0].id)
+        XCTAssertEqual(forgotten, 3)
+        store.remove(store.macs[1].id)
+        XCTAssertEqual(forgotten, 3, "forgetting another Mac leaves the current one's reading")
+        store.remove(store.macs[0].id)
+        XCTAssertEqual(forgotten, 4)
+    }
 }

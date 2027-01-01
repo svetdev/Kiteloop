@@ -281,6 +281,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Anything still live at quit — recording sessions killed in place by
         // the terminate below — gets one last chance here, ahead of it.
         RecordingAgentRuntime.flushAllLiveRecordings()
+        // The routines' ledger and the notices are written off the main
+        // thread; what is still on its way is written before the app goes.
+        RoutineStore.flush()
+        NoticeLog.flush()
         // Explicitly terminate agent subprocesses — child processes are not
         // killed automatically when the app exits, and orphaned `claude`
         // processes would keep burning tokens.

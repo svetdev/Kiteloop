@@ -129,10 +129,28 @@ final class NoticeTests: XCTestCase {
         started.checked = Notice.digest("a#1 Fix [APPROVED] abc1234")
         let skipped = RoutineRun(routine: "prs", scheduledFor: nil, at: start, outcome: .skipped)
 
-        XCTAssertTrue(RoutineNotice.unchanged("a#1 Fix [APPROVED] abc1234", since: [started, skipped]))
-        XCTAssertFalse(RoutineNotice.unchanged("a#1 Fix [APPROVED] def5678", since: [started, skipped]))
-        XCTAssertFalse(RoutineNotice.unchanged("anything", since: [skipped]), "nothing was ever sent")
+        XCTAssertEqual(RoutineNotice.change("a#1 Fix [APPROVED] abc1234", since: [started, skipped]), .same)
+        XCTAssertEqual(RoutineNotice.change("a#1 Fix [APPROVED] def5678", since: [started, skipped]), .new)
+        XCTAssertEqual(RoutineNotice.change("anything", since: [skipped]), .new, "nothing was ever sent")
         XCTAssertNotEqual(Notice.digest("a"), Notice.digest("b"))
+    }
+
+    func testACheckThatOnlyLostLinesHasNothingNew() {
+        var told = RoutineRun(routine: "robot", scheduledFor: nil, at: start, outcome: .started)
+        told.checked = Notice.digest("Empty the tank\nThe dock is not drying")
+        told.checkedLines = RoutineNotice.lines(of: "Empty the tank\nThe dock is not drying")
+
+        XCTAssertEqual(RoutineNotice.change("Empty the tank", since: [told]), .nothingNew)
+        XCTAssertEqual(RoutineNotice.change("  Empty the tank \n\n", since: [told]), .nothingNew,
+                       "a line is compared without the space around it")
+        XCTAssertEqual(RoutineNotice.change("Empty the tank\nThe filter is full", since: [told]), .new)
+    }
+
+    func testARunFromBeforeLinesWereKeptIsComparedAsAWhole() {
+        var old = RoutineRun(routine: "robot", scheduledFor: nil, at: start, outcome: .started)
+        old.checked = Notice.digest("Empty the tank\nThe dock is not drying")
+
+        XCTAssertEqual(RoutineNotice.change("Empty the tank", since: [old]), .new)
     }
 
     func testARoutinesNoticeCarriesItsUrgencyAndRemindersIntoTheLog() {

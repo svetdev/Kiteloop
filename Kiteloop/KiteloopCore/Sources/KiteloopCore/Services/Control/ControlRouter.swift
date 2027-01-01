@@ -561,6 +561,10 @@ package enum ControlRouter {
         Row("POST", "/v1/todos/:id/reopen")             { .todos(.reopenTodo(id: $0[0])) },
         Row("DELETE", "/v1/todos/:id")                  { .todos(.removeTodo(id: $0[0])) },
         Row("GET",  "/v1/overview")                     { _ in .todos(.overview) },
+        Row("GET",  "/v1/overviews")                    { _ in .todos(.overviews) },
+        Row("GET",  "/v1/numbers")                      { _ in .todos(.listNumbers) },
+        Row("POST", "/v1/numbers")                      { _ in .todos(.recordNumber) },
+        Row("DELETE", "/v1/numbers/:name")              { .todos(.removeNumber(name: $0[0])) },
 
         Row("GET",  "/v1/coordinator/refill")   { _ in .getCoordinatorRefill },
         Row("PUT",  "/v1/coordinator/refill")   { _ in .setCoordinatorRefill },

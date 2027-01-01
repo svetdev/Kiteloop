@@ -21,10 +21,13 @@ struct ProjectOverviewView: View {
     let waiting: [WaitingOnYou.Row]
     let center: NoticeCenter
     let board: TodoBoard
+    @State private var todoWatcher: DirectoryWatcher?
     let projectRoot: URL
     let open: (Destination) -> Void
 
     @State private var notices: [Notice] = []
+    /// What the project measures itself by, read from its files.
+    @State private var numbers: [ProjectNumber] = []
     @State private var newTodo = ""
     @State private var problem: String?
 
@@ -48,8 +51,21 @@ struct ProjectOverviewView: View {
             let log = center.log
             notices = await Task.detached { log.all() }.value
         }
-        // The file may have been edited by hand or by an agent since.
-        .task { board.reload(projectRoot) }
+        // The file may have been edited by hand or by an agent since — and
+        // may be again while the page is open: its folder is watched, and a
+        // change there reads the file again.
+        .task {
+            board.reload(projectRoot)
+            let board = board, root = projectRoot
+            await readNumbers()
+            todoWatcher = DirectoryWatcher(directories: [root.appending(path: ".kiteloop")]) {
+                Task { @MainActor in
+                    board.reload(root)
+                    await readNumbers()
+                }
+            }
+        }
+        .onDisappear { todoWatcher = nil }
         .accessibilityIdentifier("project-overview")
     }
 
@@ -66,6 +82,14 @@ struct ProjectOverviewView: View {
                 if !gates.isEmpty {
                     OverviewSection(title: "Waiting on you", id: "waiting") {
                         ForEach(gates) { row in waitingRow(row) }
+                    }
+                }
+                if !numbers.isEmpty {
+                    OverviewSection(title: "Numbers", id: "numbers") {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: KiteloopTokens.Spacing.lg, alignment: .top)],
+                                  alignment: .leading, spacing: KiteloopTokens.Spacing.lg) {
+                            ForEach(numbers) { OverviewNumberCard(number: $0) }
+                        }
                     }
                 }
                 OverviewSection(title: "Yours to do", id: "todos") {
@@ -102,6 +126,11 @@ struct ProjectOverviewView: View {
             .padding(KiteloopTokens.Spacing.xl + KiteloopTokens.Spacing.md)
             .frame(maxWidth: .infinity)
         }
+    }
+
+    private func readNumbers() async {
+        let store = NumberStore(projectRoot: projectRoot)
+        numbers = await Task.detached { store.numbers(now: Date(), calendar: .current) }.value
     }
 
     /// An alarm's row carries the button that acknowledges it; every other
@@ -219,6 +248,51 @@ private struct OverviewCardSurface: ViewModifier {
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: KiteloopTokens.Radius.lg))
             .overlay(RoundedRectangle(cornerRadius: KiteloopTokens.Radius.lg)
                 .strokeBorder(tint.opacity(KiteloopTokens.Opacity.medium)))
+    }
+}
+
+/// One number the project keeps: where it stands, how it moved over the
+/// week, its goal if it has one, and a line of the past days.
+private struct OverviewNumberCard: View {
+    let number: ProjectNumber
+
+    private var tint: Color { number.belowFloor ? .red : number.reachedGoal ? .green : .primary }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: KiteloopTokens.Spacing.xs) {
+            Text(number.label).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: KiteloopTokens.Spacing.md) {
+                Text(ProjectNumber.words(number.value)).font(.title.weight(.semibold)).foregroundStyle(tint)
+                if let goal = number.definition.goal {
+                    Text("of \(ProjectNumber.words(goal))").font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                NumberLine(values: number.points.map(\.value)).stroke(tint.opacity(0.7), lineWidth: 1.5)
+                    .frame(width: 64, height: 24)
+            }
+            Text(number.changeWords ?? "as of \(number.at.formatted(date: .abbreviated, time: .shortened))")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .modifier(OverviewCardSurface(tint: tint))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("overview-number-\(number.name)")
+    }
+}
+
+/// A number's past days as a line from its lowest value to its highest.
+struct NumberLine: Shape {
+    let values: [Double]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard values.count > 1, let low = values.min(), let high = values.max() else { return path }
+        let span = high - low
+        for (index, value) in values.enumerated() {
+            let x = rect.minX + rect.width * CGFloat(index) / CGFloat(values.count - 1)
+            let y = span == 0 ? rect.midY : rect.maxY - rect.height * CGFloat((value - low) / span)
+            if index == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+        }
+        return path
     }
 }
 

@@ -37,7 +37,7 @@ final class RefreshStateTests: XCTestCase {
         XCTAssertEqual(problem.kind, .unreachable)
         XCTAssertEqual(problem.title, "Can't reach the Mac at 100.64.0.1:4517")
         XCTAssertTrue(problem.advice.contains("Tailscale"), problem.advice)
-        XCTAssertTrue(problem.advice.contains("pull to refresh"), problem.advice)
+        XCTAssertTrue(problem.advice.contains("try again"), problem.advice)
         XCTAssertEqual(ConnectionProblem.classify(URLError(.timedOut), host: "h").kind, .unreachable)
     }
 
@@ -66,5 +66,16 @@ final class RefreshStateTests: XCTestCase {
         XCTAssertFalse(ChatView.showsWorking(state: "working", refreshFailure: "The request timed out."))
         XCTAssertFalse(ChatView.showsWorking(state: "idle", refreshFailure: nil))
         XCTAssertFalse(ChatView.showsWorking(state: nil, refreshFailure: nil))
+    }
+
+    func testARetryAfterAFailureKeepsSayingWhatFailedUntilItIsSettled() {
+        var state = RefreshState(interval: 10)
+        state.fail(URLError(.cannotConnectToHost), host: "mac:4517")
+        state.begin()
+        XCTAssertEqual(state.problem?.kind, .unreachable, "no blink to Connecting between tries")
+        state.succeed(at: t0)
+        XCTAssertNil(state.problem)
+        state.begin()
+        XCTAssertEqual(state.phase, .refreshing)
     }
 }

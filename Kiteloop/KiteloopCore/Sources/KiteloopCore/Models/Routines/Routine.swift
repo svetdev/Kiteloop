@@ -265,6 +265,10 @@ package struct RoutineRun: Codable, Equatable, Sendable, Identifiable {
     /// What the routine's check printed for a turn that started, as a digest
     /// (`Notice.digest`): what `whenChanged` compares the next check with.
     package var checked: String?
+    /// The same output line by line (`RoutineNotice.lines`), so the next
+    /// check can be told to hold nothing the person was not already told.
+    /// On a skipped run it is what was left of that once lines went away.
+    package var checkedLines: [String]?
     /// True for a firing that sent the person what the check printed, with
     /// no turn of the agent's.
     package var direct: Bool?

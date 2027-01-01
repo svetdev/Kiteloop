@@ -17,6 +17,8 @@ struct RoutineCard: View {
     var followUps: [RoutineFollowUp] = []
     var rehearse: () -> Void = {}
     var cancelFollowUp: (String) -> Void = { _ in }
+    /// Whether a Run now of this routine is still at its check or its turn.
+    var isRunning = false
 
     @State private var showsHistory = false
 
@@ -79,7 +81,7 @@ struct RoutineCard: View {
     private var menu: some View {
         Menu {
             Button("Edit…", action: edit)
-            Button("Run Now", action: runNow)
+            Button("Run Now", action: runNow).disabled(isRunning)
             Button("Rehearse…", action: rehearse)
             Divider()
             Button("Delete…", role: .destructive, action: delete)
@@ -100,6 +102,7 @@ struct RoutineCard: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .help(Self.status(for: routine, next: next, last: runs.last))
             Spacer(minLength: KiteloopTokens.Spacing.md)
             if !runs.isEmpty {
                 Button(showsHistory ? "Hide Runs" : "Runs") { showsHistory.toggle() }
@@ -107,7 +110,8 @@ struct RoutineCard: View {
                     .font(.caption)
                     .accessibilityIdentifier("routine-history-\(routine.id)")
             }
-            Button("Run Now", action: runNow)
+            Button(isRunning ? "Running…" : "Run Now", action: runNow)
+                .disabled(isRunning)
                 .controlSize(.small)
                 .help("Send this routine's prompt to \(routine.agent) now, armed or not.")
                 .accessibilityIdentifier("routine-run-\(routine.id)")
@@ -125,6 +129,7 @@ struct RoutineCard: View {
                     Text(Self.historyLine(for: run))
                         .font(.caption)
                         .lineLimit(1)
+                        .help(run.fullReply ?? run.reply ?? run.reason ?? Self.historyLine(for: run))
                     Spacer(minLength: 0)
                 }
             }

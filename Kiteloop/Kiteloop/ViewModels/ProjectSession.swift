@@ -783,6 +783,12 @@ final class ProjectSession {
             } catch {
                 let name = orchestrator.agents.first(where: { $0.id == agentID })?.name ?? agentID
                 onError?("Couldn't start \(name): \(error.localizedDescription)")
+                return
+            }
+            // Stop took the agent's chat away; without one the window shows
+            // "Select an Agent" for an agent that is selected and running.
+            if chatViewModels[agentID] == nil {
+                chatViewModels[agentID] = makeChatViewModel(agentID: agentID, projectURL: project.rootURL)
             }
         }
     }

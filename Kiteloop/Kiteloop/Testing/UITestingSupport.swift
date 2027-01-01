@@ -19,6 +19,18 @@ enum UITestingSupport {
         isUITesting || isUnitTesting
     }
 
+    /// When this is the copy the unit suite builds to run beside the app and
+    /// a person opened it: opens the real app and ends this one, before it
+    /// builds a window with none of their projects in it. With no real app
+    /// on the Mac it runs on, as the only Kiteloop there is.
+    static func handOverIfTestHostCopy(bundle: Bundle = .main, workspace: NSWorkspace = .shared) {
+        guard let real = TestHostCopy.realIdentifier(for: bundle.bundleIdentifier, isTesting: isTesting) else { return }
+        let installed = FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
+        let copies = workspace.urlsForApplications(withBundleIdentifier: real)
+        guard let app = TestHostCopy.pick(from: copies, installed: installed), workspace.open(app) else { return }
+        exit(0)
+    }
+
     /// The folder Quick Start opens as its project. The temporary directory is
     /// the user's own, shared by every run, and a project keeps its chats — so a
     /// QA flow found every earlier run's messages there. Under an isolated

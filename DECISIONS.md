@@ -768,3 +768,52 @@ Entry format:
 **Why:** Two days of use: a one-sentence alert cost a full agent turn each time, and a reading that hovered around its limit produced three messages for one condition. The check already knew what to say, and the fix for the repeats had to be written into one project's own script, where the next monitor would not find it.
 **Evidence:** `RoutineRunnerDirectTests`, `RoutineDirectTests`; the routines' ledger for the two days before, where each alert of one routine cost about half a dollar in token-equivalents.
 **Status:** holds
+
+## [2026-12-30] A routine that sends only what changed compares its check line by line
+**Kind:** decision
+**What:** `whenChanged` speaks when the check prints a line it did not print last time. Output that only lost lines is skipped, and what is left becomes the new thing to compare with, so a line that comes back is told again. A run recorded before lines were kept is compared as a whole, as before.
+**Why:** A check that lists several things to do printed A, then A and B, then A again, and the third firing sent A a second time: the whole text had changed, though nothing in it was news. Whether a text differs is not the question the person cares about; whether it says something they have not been told is.
+**Evidence:** One routine's ledger over a day, where the same line reached the phone at 00:40 and again at 02:40 with a second line appearing and clearing in between; `NoticeTests.testACheckThatOnlyLostLinesHasNothingNew`, `RoutineRunnerChangeTests.testACheckThatOnlyLostALineSendsNothingAndTheLineIsNewWhenItComesBack`.
+**Status:** holds
+
+## [2026-12-30] The suite's copy of the app hands over to the real one when a person opens it
+**Kind:** decision
+**What:** The host `run-unit-suite.sh --beside-app` builds (`ai.kasatkin.kiteloop.tests`) checks at launch whether a test is running it. If none is, it opens the real app, the installed copy before a build folder's, and exits.
+**Why:** The copy has the app's name and icon and its own settings, so opened from Spotlight or a recent-items list it looks like Kiteloop with every project gone. Renaming the product would move the test host's path; the copy knowing what it is costs one check at launch.
+**Evidence:** A person opened the copy by hand and found one project where six were open; `TestHostCopyTests`.
+**Status:** holds
+
+## [2026-12-30] The run history's count is each routine's own
+**Kind:** finding
+**What:** The routines' run history read back the newest 500 runs across every routine. It now reads back each routine's newest 500. What a routine owes at launch is worked out from its last run on record, so a routine with none owes its last occurrence again.
+**Why:** Two checks running every five and ten minutes recorded more than 500 runs a day between them. A restart then found no run on record for anything that had last run more than a day before, and sent a week's worth of scheduled messages at once.
+**Evidence:** 515 runs in the 24 hours before a restart that fired five routines at the same second, three of them not due for days; `RoutineStoreTests.testAFrequentRoutineDoesNotPushAnothersLastRunOut`.
+**Status:** holds
+
+## [2026-12-31] The routines' ledger and the notices are written off the main thread
+**Kind:** decision
+**What:** `RoutineStore.append` and `NoticeLog.append` hand the line to one serial queue per file; a read of either file waits for that queue first, and the app waits for both before it quits. The append itself still waits for the drive.
+**Why:** The runner and the notice centre call from the main thread, and an append that waits for the drive holds it for as long as the drive takes. A check that runs every few minutes writes a line each time, said or not.
+**Evidence:** Main-thread hitch warnings in three days of logs with nothing else running; `RoutineStore.flush`, `NoticeLog.flush`.
+**Status:** holds
+
+## [2026-12-31] A queued prompt's reply is written down, and not sent again
+**Kind:** decision
+**What:** A routine's prompt that waited behind a busy agent has its run closed when that turn ends, with the reply or as failed. No second notice goes out for it.
+**Why:** The person was told it queued and that the reply comes in the chat, and the chat's own end-of-turn push says when. A run left `queued` reads as one still waiting, and a routine that sends only what changed never recorded what that turn told.
+**Evidence:** `RoutineRunnerTests.testAPromptThatWaitedInTheQueueHasItsReplyWrittenDownWhenItsTurnEnds`.
+**Status:** holds
+
+## [2026-12-31] One router says which page the phone shows
+**Kind:** decision
+**What:** `AppRouter` holds the tab, Home's stack and what is open over a project's page. A destination is a whole address, and going to one rebuilds the stack as Home, the project, the page. The chat is a page on that stack with a model of its own, registered at the stack's root. Sheets close when the router moves; a form with unsaved changes holds the destination and asks.
+**Why:** Home and the project's page each followed a tapped notification in their own way, so a chat could be swapped in place, an approval's review could sit beside a chat, and a sheet stayed over the page the tap asked for. Which screen won depended on the order two views reacted in.
+**Evidence:** `AppRouterTests`; a cold start in the simulator straight into an agent's chat lands on the chat with Back to its project.
+**Status:** holds
+
+## [2027-01-01] A project's numbers are readings in a file, and Kiteloop does not know where they come from
+**Kind:** decision
+**What:** What a project measures itself by is kept as one JSON line a reading in `.kiteloop/numbers.jsonl`, with a label, a goal and a floor in `.kiteloop/numbers.json`. A routine's check appends a line, or another app calls `POST /v1/numbers`; Kiteloop shows the newest reading, its move over the week and a line of the past days, and tells the person once when a number crosses its goal or its floor. A routine gets no field for it.
+**Why:** Every project counts something different, and fetching each one needs its own credentials and judgement, which is the project's agents' to set up. A file a script can append to with no credential keeps the app to storing and showing, as with a sensor a routine's check reads.
+**Evidence:** `ProjectNumbersTests`, `KiteloopControlServerTodosTests.testAReadingIsWrittenDownListedShownOnTheOverviewAndItsGoalSaidOnce`.
+**Status:** holds

@@ -1,15 +1,16 @@
 import SwiftUI
 
-/// The fleet as one thing: whether it is taking work and the one lever that
-/// changes that, the Planner's passes and the shared budget, and this phone's
-/// connection. Every lever shows its state and offers the one move away from
-/// it — never a pair of buttons for both directions. The line at the top says
-/// whether the screen is fresh, refreshing, or failed, and what to do.
-struct FleetView: View {
+/// This phone's Macs, what the agents have used, and — for someone who runs
+/// backlogs unattended — the fleet's controls: whether it is taking work and
+/// the one lever that changes that, the Planner's passes and the shared
+/// budget. Those are folded away until a run is up or the fleet is held.
+/// Every lever shows its state and offers the one move away from it.
+struct SettingsView: View {
     @Bindable var connection: ConnectionStore
     @State private var model = LeversViewModel()
     @State private var ceiling = 24
     @State private var pairingAnother = false
+    @AppStorage(ProjectViewModel.autopilotControlsKey) private var showsAutopilot = false
 
     private var client: ControlClient { ControlClient(baseURL: connection.baseURL, token: connection.token) }
 
@@ -25,14 +26,23 @@ struct FleetView: View {
                     if let note = model.confirmation {
                         Label(note, systemImage: "checkmark.circle").font(.caption).foregroundStyle(.green)
                     }
-                    fleetSection
-                    usageSection
-                    plannerSection
                     macsSection
+                    usageSection
+                    if autopilotInUse || showsAutopilot {
+                        fleetSection
+                        plannerSection
+                    }
+                    Section {
+                        Toggle("Show autopilot controls", isOn: $showsAutopilot)
+                            .accessibilityIdentifier("settings-autopilot-controls")
+                    } footer: {
+                        Text("For running a project's backlog unattended. Off, a project's page shows its Autopilot card and queue only while autopilot is on for that project, and the fleet's controls show here only while a run is up or the fleet is held.")
+                    }
                 }
                 .refreshable { await model.refresh(client) }
             }
-            .navigationTitle("Fleet")
+            .navigationTitle("Settings")
+            .closesOnRoute($pairingAnother)
             .sheet(isPresented: $pairingAnother) {
                 ConnectView(connection: connection, onPaired: { pairingAnother = false })
             }
@@ -44,6 +54,11 @@ struct FleetView: View {
                 }
             }
         }
+    }
+
+    /// A run is up, or the fleet is held: the controls are wanted now.
+    private var autopilotInUse: Bool {
+        (model.fleet?.running ?? 0) > 0 || model.fleet?.quiesced == true
     }
 
     /// Every paired Mac: tap one to switch to it, swipe to forget it.
@@ -79,7 +94,7 @@ struct FleetView: View {
 
     /// Taking work, or quiesced — and the one lever away from it.
     private var fleetSection: some View {
-        Section {
+        Section("Autopilot") {
             let fleet = model.fleet
             let quiesced = fleet?.quiesced == true
             HStack(spacing: 10) {
